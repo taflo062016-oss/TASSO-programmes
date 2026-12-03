@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programmes TASSO'</title>
+<style>
+:root{--fond:#EEF3FA;--surface:#fff;--texte:#10223D;--doux:#4A5B75;--primaire:#0B4F9C;--accent:#D4A017;--bordure:#D5DEEB;--taille:16px}
+[data-theme="clair"]{--fond:#F7F8FA;--surface:#fff;--texte:#1D2330;--doux:#55607A;--primaire:#1F5FAD;--accent:#E0A100;--bordure:#E1E5EC}
+[data-theme="sombre"]{--fond:#14171E;--surface:#1E232D;--texte:#E6E9EF;--doux:#A4ACBC;--primaire:#5B9BEA;--accent:#F2C14E;--bordure:#2E3542}
+[data-res="compact"]{--taille:14px}[data-res="grand"]{--taille:19px}
+*{box-sizing:border-box}
+body{margin:0;font:var(--taille)/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte)}
+header{background:var(--primaire);color:#fff;padding:18px 20px}
+header h1{margin:0;font-size:1.5em}
+header p{margin:4px 0 0;opacity:.9}
+.barre{display:flex;gap:10px;flex-wrap:wrap;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--bordure)}
+.barre label{font-size:.9em;color:var(--doux)}
+select{font:inherit;padding:4px 6px;border:1px solid var(--bordure);border-radius:6px;background:var(--surface);color:var(--texte)}
+main{max-width:980px;margin:0 auto;padding:20px}
+h2{font-size:1.1em;color:var(--doux);margin:24px 0 10px;text-transform:uppercase;letter-spacing:.04em}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+a.carte,div.carte{display:block;background:var(--surface);border:1px solid var(--bordure);border-left:5px solid var(--accent);border-radius:8px;padding:16px;color:var(--texte);text-decoration:none}
+a.carte:hover{border-color:var(--primaire);border-left-color:var(--primaire)}
+.carte b{display:block;font-size:1.1em;color:var(--primaire);margin-bottom:4px}
+.carte span{color:var(--doux);font-size:.92em}
+.tag{display:inline-block;margin-top:8px;font-size:.78em;padding:2px 8px;border-radius:10px;background:var(--fond);color:var(--doux)}
+footer{max-width:980px;margin:10px auto 30px;padding:0 20px;color:var(--doux);font-size:.9em}
+details{background:var(--surface);border:1px solid var(--bordure);border-radius:8px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;color:var(--texte)}
+dt{font-weight:600;margin-top:8px}dd{margin:2px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Programmes TASSO'</h1>
+  <p>Logiciels conçus par NKENLIFACK Florent TASSO' NDOMBOU</p>
+</header>
+<div class="barre">
+  <label>Thème
+    <select id="theme"><option value="bleu">Bleu professionnel</option><option value="clair">Clair</option><option value="sombre">Sombre</option></select>
+  </label>
+  <label>Affichage
+    <select id="res"><option value="compact">Compact</option><option value="normal" selected>Normal</option><option value="grand">Grand</option></select>
+  </label>
+</div>
+<main>
+  <h2>Programmes en ligne</h2>
+  <div class="grille">
+    <a class="carte" href="https://taflo062016-oss.github.io/TASSO-/"><b>TASSO' DOC/SCAN manager</b><span>Scan de documents, photos d'identité (IRCC, DV, Schengen…), PDF, cachets, QR codes.</span><div class="tag">Téléphone et ordinateur</div></a>
+    <a class="carte" href="gestion-association/"><b>Gestion d'association</b><span>Membres, séances, cotisations, tontines, comptes, prêts et remboursements.</span><div class="tag">Hors ligne</div></a>
+    <a class="carte" href="gestion-immobiliere/"><b>Gestion immobilière</b><span>Biens, achat, vente, location, gage, hypothèque, immatriculation.</span><div class="tag">Hors ligne</div></a>
+    <a class="carte" href="arbre-genealogique/"><b>Arbre généalogique</b><span>Construire et consulter l'arbre de la famille.</span><div class="tag">Hors ligne</div></a>
+  </div>
+  <h2>Autres programmes</h2>
+  <div class="grille">
+    <div class="carte"><b>TENKALA CARE SOFTWARE</b><span>Logiciel de gestion des formations sanitaires. « Votre santé nous oblige ».</span><div class="tag">Programme Windows</div></div>
+    <div class="carte"><b>TASSO' PARTITION SPIDER</b><span>Lecture de partitions et styles pour clavier Yamaha.</span><div class="tag">En préparation</div></div>
+  </div>
+</main>
+<footer>
+  <details>
+    <summary>À propos</summary>
+    <dl>
+      <dt>Conçu, vérifié et approuvé par</dt><dd>NKENLIFACK Florent TASSO' NDOMBOU : idée, choix des programmes, cahiers des charges et validation.</dd>
+      <dt>Réalisé avec</dt><dd>Claude (Anthropic), assistant IA, pour l'écriture du code.</dd>
+      <dt>Hébergé et distribué via</dt><dd>GitHub Pages, compte taflo062016-oss.</dd>
+      <dt>Données</dt><dd>Chaque programme garde ses données dans le navigateur de l'appareil utilisé. Rien n'est envoyé sur ce site.</dd>
+    </dl>
+  </details>
+</footer>
+<script>
+const r=document.documentElement,t=document.getElementById('theme'),s=document.getElementById('res');
+function get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}}
+function set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+t.value=get('tasso_theme','bleu');s.value=get('tasso_res','normal');
+function apply(){r.dataset.theme=t.value;r.dataset.res=s.value;set('tasso_theme',t.value);set('tasso_res',s.value)}
+t.onchange=s.onchange=apply;apply();
+</script>
+</body>
+</html>

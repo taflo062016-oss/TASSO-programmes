@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion immobilière Tasso</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1d2533;background:#eef1f5}
+button,input,select,textarea{font:inherit}
+[hidden]{display:none!important}
+/* ---------- Connexion ---------- */
+.login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(135deg,#0d3b66,#1f6f8b)}
+.lbox{background:#fff;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.3);width:100%;max-width:400px;padding:22px}
+.lbox h1{margin:0 0 4px;font-size:20px;color:#0d3b66;text-align:center}
+.lbox .sub{text-align:center;color:#667;margin-bottom:16px;font-size:13px}
+.ltabs{display:flex;margin-bottom:14px;border:1px solid #c8d0db;border-radius:6px;overflow:hidden}
+.ltabs button{flex:1;padding:9px;border:0;background:#f3f5f8;cursor:pointer}
+.ltabs button.on{background:#0d3b66;color:#fff}
+.lbox label{display:block;margin:8px 0 3px;font-weight:600;font-size:13px}
+.lbox input,.lbox select{width:100%;padding:9px;border:1px solid #c8d0db;border-radius:5px}
+.lbox .go{width:100%;margin-top:14px;padding:10px;border:0;border-radius:5px;background:#0d3b66;color:#fff;font-weight:600;cursor:pointer}
+.lerr{color:#c0392b;margin-top:10px;min-height:18px;text-align:center}
+.hint{font-size:12px;color:#778;margin-top:8px}
+/* ---------- Barre de menus ---------- */
+.menubar{display:flex;background:#f0f0f0;border-bottom:1px solid #c9c9c9;position:sticky;top:0;z-index:30;overflow-x:auto}
+.menu{position:relative}
+.menu>button{background:none;border:0;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.menu>button:hover,.menu.open>button{background:#cce4f7}
+.drop{display:none;position:fixed;background:#fff;border:1px solid #aaa;box-shadow:2px 3px 8px rgba(0,0,0,.25);min-width:230px;padding:3px 0;z-index:40}
+.menu.open .drop{display:block}
+.drop button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 16px;cursor:pointer;white-space:nowrap}
+.drop button:hover:not(:disabled){background:#cce4f7}
+.drop button:disabled{color:#aaa;cursor:default}
+.drop hr{border:0;border-top:1px solid #ddd;margin:3px 0}
+/* ---------- Barre d'outils ---------- */
+.toolbar{display:flex;gap:2px;padding:4px 6px;background:#fafafa;border-bottom:1px solid #d4d4d4;overflow-x:auto;position:sticky;top:33px;z-index:29}
+.toolbar button{display:flex;flex-direction:column;align-items:center;min-width:62px;padding:4px 6px;background:none;border:1px solid transparent;border-radius:4px;cursor:pointer;font-size:11px;white-space:nowrap}
+.toolbar button span{font-size:19px;line-height:1.2}
+.toolbar button:hover:not(:disabled){background:#e5f1fb;border-color:#9cc9ef}
+.toolbar button:disabled{opacity:.35;cursor:default}
+.toolbar .sep{width:1px;background:#d4d4d4;margin:2px 4px}
+/* ---------- Bandeau ---------- */
+.bandeau{background:linear-gradient(90deg,#0d3b66,#1f6f8b);color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.bandeau b{font-size:15px}
+.bandeau .warn{background:#f39c12;color:#000;padding:2px 8px;border-radius:4px;font-size:12px}
+/* ---------- Onglets ---------- */
+.tabs{display:flex;gap:2px;padding:6px 8px 0;background:#dde3ea;overflow-x:auto}
+.tabs button{padding:7px 12px;border:1px solid #b9c3cf;border-bottom:0;border-radius:5px 5px 0 0;background:#eef1f5;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:#fff;font-weight:600}
+main{padding:12px;max-width:1400px;margin:0 auto}
+.panel{background:#fff;border:1px solid #d5dbe3;border-radius:6px;padding:12px;margin-bottom:12px}
+.panel h2{margin:0 0 10px;font-size:17px;color:#0d3b66}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar input[type=search]{flex:1;min-width:160px;padding:7px;border:1px solid #c8d0db;border-radius:5px}
+.btn{padding:7px 12px;border:1px solid #0d3b66;border-radius:5px;background:#0d3b66;color:#fff;cursor:pointer;white-space:nowrap}
+.btn.sec{background:#fff;color:#0d3b66}
+.btn.red{background:#c0392b;border-color:#c0392b}
+.btn.sm{padding:3px 7px;font-size:12px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid #dde2e8;padding:6px 7px;text-align:left;vertical-align:top}
+th{background:#f1f4f8;white-space:nowrap}
+tr:hover td{background:#f8fbff}
+td.act{white-space:nowrap}
+td.num,th.num{text-align:right;white-space:nowrap}
+.lnk{color:#1f6f8b;cursor:pointer;text-decoration:underline}
+.badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;margin:1px;color:#fff;white-space:nowrap}
+.b-green{background:#27ae60}.b-red{background:#c0392b}.b-blue{background:#2980b9}.b-orange{background:#e67e22}.b-purple{background:#8e44ad}.b-gray{background:#7f8c8d}
+.empty{color:#889;padding:14px;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.card{background:#fff;border:1px solid #d5dbe3;border-left:4px solid #1f6f8b;border-radius:6px;padding:10px}
+.card .v{font-size:19px;font-weight:700;color:#0d3b66}
+.card .l{font-size:12px;color:#667}
+.alert{padding:6px 9px;border-radius:5px;margin:4px 0;background:#fff4e5;border-left:4px solid #e67e22}
+.alert.r{background:#fdecea;border-color:#c0392b}
+.prog{background:#e3e8ee;border-radius:6px;height:10px;width:110px;display:inline-block;vertical-align:middle;overflow:hidden}
+.prog i{display:block;height:100%;background:#27ae60}
+/* ---------- Fenêtres ---------- */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:10px}
+.win{background:#fff;border-radius:7px;box-shadow:0 10px 30px rgba(0,0,0,.4);width:100%;max-width:760px;max-height:94vh;display:flex;flex-direction:column}
+.win.sm{max-width:420px}
+.win header{background:#0d3b66;color:#fff;padding:9px 12px;border-radius:7px 7px 0 0;display:flex;justify-content:space-between;align-items:center}
+.win header button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1}
+.win .bd{padding:12px;overflow:auto}
+.win footer{padding:9px 12px;border-top:1px solid #e1e5ea;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.fld{display:flex;flex-direction:column;font-size:13px}
+.fld span{font-weight:600;margin-bottom:3px}
+.fld input,.fld select,.fld textarea{padding:7px;border:1px solid #c8d0db;border-radius:5px;width:100%}
+.fld textarea{min-height:60px;resize:vertical}
+.fld.full{grid-column:1/-1}
+.ferr{color:#c0392b;margin-top:8px}
+.kv td:first-child{font-weight:600;background:#f6f8fa;width:38%}
+.etape{display:grid;grid-template-columns:28px 1fr 140px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #eee}
+.etape input[type=text]{grid-column:2/4;padding:5px;border:1px solid #d5dbe3;border-radius:4px;font-size:12px}
+.etape input[type=date]{padding:4px;border:1px solid #c8d0db;border-radius:4px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2533;color:#fff;padding:9px 16px;border-radius:6px;z-index:200;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#print{display:none}
+@media(max-width:640px){.form{grid-template-columns:1fr}.win{max-height:100vh}.ov{padding:0}.win{border-radius:0;height:100%;max-height:100%}}
+@media print{
+  body>*:not(#print){display:none!important}
+  #print{display:block;padding:10px;font-size:12px}
+  #print table{font-size:11px}
+  .noprint{display:none}
+}
+/* ---------- AFFICHAGE MOBILE ---------- */
+#mbar,#bnav,#fab,#drawer{display:none}
+.lk{display:block;margin:14px auto 0;background:none;border:0;color:#1f6f8b;text-decoration:underline;cursor:pointer;font-size:13px}
+body.mobile{font-size:15px}
+body.mobile #app{max-width:560px;margin:0 auto;min-height:100%;padding-bottom:72px}
+body.mobile .menubar,body.mobile .toolbar,body.mobile .tabs{display:none!important}
+body.mobile #mbar{display:flex;position:sticky;top:0;z-index:30;background:#0d3b66;color:#fff;align-items:center;gap:4px;padding:4px 6px}
+#mbar button{background:none;border:0;color:#fff;font-size:22px;padding:6px 10px;cursor:pointer}
+#mbar .t{flex:1;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mobile .bandeau{font-size:12px;padding:6px 10px;gap:2px 10px;background:#1f6f8b}
+body.mobile .bandeau b{display:none}
+body.mobile #bnav{display:flex;position:fixed;bottom:0;left:0;right:0;max-width:560px;margin:0 auto;background:#fff;border-top:1px solid #ccd;z-index:30;overflow-x:auto;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+#bnav button{flex:1;min-width:56px;border:0;border-top:3px solid transparent;background:none;padding:5px 2px 6px;font-size:10.5px;display:flex;flex-direction:column;align-items:center;color:#556;cursor:pointer;white-space:nowrap}
+#bnav button span{font-size:20px;line-height:1.3}
+#bnav button.on{color:#0d3b66;font-weight:700;border-top-color:#0d3b66}
+body.mobile #fab{display:flex;position:fixed;right:max(16px,calc(50% - 264px));bottom:78px;width:56px;height:56px;border-radius:50%;background:#e67e22;color:#fff;font-size:30px;border:0;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.3);z-index:31;cursor:pointer}
+body.mobile #drawer.open{display:block;position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45)}
+#drawer .dw{background:#fff;width:82%;max-width:320px;height:100%;overflow:auto;box-shadow:2px 0 10px rgba(0,0,0,.3)}
+#drawer .dwh{background:#0d3b66;color:#fff;padding:16px 14px;font-weight:600;font-size:16px}
+#drawer h4{margin:0;padding:12px 14px 4px;color:#1f6f8b;font-size:12px;text-transform:uppercase;border-top:1px solid #eee}
+#drawer button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 18px;font-size:15px;cursor:pointer;color:#1d2533}
+#drawer button:disabled{color:#bbb}
+#drawer hr{display:none}
+body.mobile main{padding:8px}
+body.mobile .panel{padding:10px}
+body.mobile .panel h2{font-size:16px}
+body.mobile .cards{grid-template-columns:1fr 1fr;gap:8px}
+body.mobile .card{padding:8px}
+body.mobile .card .v{font-size:15px}
+body.mobile .panel>.bar>.btn{display:none}
+body.mobile .ov{padding:0}
+body.mobile .win{max-width:560px;border-radius:0;height:100%;max-height:100%}
+body.mobile .form{grid-template-columns:1fr}
+body.mobile .fld input,body.mobile .fld select,body.mobile .fld textarea,body.mobile .bar input[type=search]{padding:10px;font-size:16px}
+body.mobile .win footer .btn{flex:1;padding:11px}
+body.mobile .etape{grid-template-columns:30px 1fr}
+body.mobile .etape input[type=date],body.mobile .etape input[type=text]{grid-column:2/3}
+.mc{background:#fff;border:1px solid #d5dbe3;border-radius:8px;padding:10px;margin-bottom:8px}
+.mc .mt{font-weight:700;color:#0d3b66;font-size:15px;margin-bottom:4px}
+.mc .ml{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0;border-bottom:1px dashed #e6eaf0}
+.mc .ml>span:first-child{color:#667;flex-shrink:0}
+.mc .ml>span:last-child{text-align:right}
+.mc .ma{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mc .ma .btn{padding:7px 11px;font-size:13px}
+.mc.tot{background:#f1f4f8;font-weight:600}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-weight:400}
+.checks label{display:flex;gap:6px;align-items:flex-start;font-size:13px;cursor:pointer;text-align:left}
+.fld .checks input{width:auto;flex:none;margin-top:2px;padding:0}
+body.mobile .checks{grid-template-columns:1fr}
+.plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.plan{border:1px solid #d5dbe3;border-radius:6px;padding:6px;background:#fff;font-size:12px}
+.plan .th{height:100px;background:#eef1f5 center/cover no-repeat;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;color:#c0392b;font-weight:700}
+.plan .pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.plan .pc{color:#667}
+.plan .pa{margin-top:4px}
+body.mobile .plans{grid-template-columns:1fr 1fr}
+.ligne{display:grid;grid-template-columns:1fr 130px 34px;gap:6px;margin-bottom:5px}
+.ligne input{padding:7px;border:1px solid #c8d0db;border-radius:5px;width:100%;font-weight:400}
+.vcalc{padding:7px;background:#f3f6f9;border:1px solid #e1e6ec;border-radius:5px;font-weight:600;min-height:34px}
+.total-line{margin-top:8px;padding:8px 10px;background:#e8f0f8;border-radius:5px;font-size:15px}
+body.mobile .ligne{grid-template-columns:1fr 100px 34px}
+.sect{font-weight:700;color:#0d3b66;margin:14px 0 6px;border-bottom:2px solid #e3e8ee;padding-bottom:3px}
+.sect:first-of-type{margin-top:0}
+.radios{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.radios label{flex:1;min-width:150px;border:1px solid #c8d0db;border-radius:6px;padding:10px;cursor:pointer}
+.radios label:has(input:checked){border-color:#0d3b66;background:#e8f0f8;font-weight:600}
+.hintbox{background:#eef6fb;border-left:4px solid #1f6f8b;padding:6px 9px;margin-top:8px;font-size:12.5px;border-radius:4px;line-height:1.45}
+.hintbox:empty{display:none}
+i.auto{font-style:normal;background:#27ae60;color:#fff;border-radius:8px;padding:0 6px;font-size:10px;margin-left:6px;font-weight:400}
+.fld input:disabled{background:#f1f1f1;color:#999}
+.quit{border:2px solid #0d3b66;padding:18px;max-width:700px;margin:0 auto}
+.quit h1{text-align:center;color:#0d3b66;margin:0 0 4px}
+.quit .row{display:flex;justify-content:space-between;margin:8px 0}
+.quit .sig{display:flex;justify-content:space-between;margin-top:40px}
+</style>
+</head>
+<body>
+
+<!-- ================= CONNEXION ================= -->
+<div id="login" class="login">
+  <div class="lbox">
+    <h1>🏠 Gestion immobilière Tasso</h1>
+    <div class="sub">Achat · Vente · Location · Gage &amp; hypothèque · Immatriculation</div>
+    <div class="ltabs">
+      <button id="ltUser" class="on">Utilisateur</button>
+      <button id="ltAdm">Administrateur</button>
+    </div>
+    <div id="lUser">
+      <label>Compte</label>
+      <select id="luCompte"></select>
+      <label>Mot de passe du compte</label>
+      <input id="luMdp" type="password" autocomplete="current-password">
+      <label>Votre nom (pour le journal)</label>
+      <input id="luNom" type="text" placeholder="Facultatif">
+      <button class="go" id="luGo">Ouvrir le compte</button>
+      <div class="hint" id="luHint"></div>
+    </div>
+    <div id="lAdm" hidden>
+      <label>Identifiant adm</label>
+      <input id="laLogin" type="text" autocomplete="username">
+      <label>Mot de passe adm</label>
+      <input id="laMdp" type="password" autocomplete="current-password">
+      <button class="go" id="laGo">Se connecter</button>
+      <div class="hint">L'adm ouvre tous les comptes sans leur mot de passe. Compte adm par défaut : <b>admin / admin</b> (à changer).</div>
+    </div>
+    <div class="lerr" id="lErr"></div>
+    <button class="lk" data-act="basculer" id="lMode"></button>
+  </div>
+</div>
+
+<!-- ================= APPLICATION ================= -->
+<div id="app" hidden>
+  <div id="mbar"><button id="mMenu" title="Menu">☰</button><div class="t" id="mTitle"></div><button data-act="basculer" data-fixe="1" title="Affichage ordinateur">🖥</button></div>
+  <nav class="menubar" id="menubar">
+    <div class="menu"><button>Fichier</button><div class="drop">
+      <button data-act="ouvrirCompte" data-role="adm">📂 Ouvrir un compte…</button>
+      <button data-act="fermerCompte" data-role="adm" data-need="compte">✖ Fermer le compte</button>
+      <hr>
+      <button data-act="imprimer" data-need="compte">🖨 Imprimer la page</button>
+      <hr data-role="adm">
+      <button data-act="exporter" data-role="adm">💾 Sauvegarder les données (.json)</button>
+      <button data-act="importer" data-role="adm">📥 Restaurer une sauvegarde…</button>
+      <button data-act="ajouterFichier" data-need="compte">➕ Ajouter des biens depuis un fichier…</button>
+      <hr>
+      <button data-act="deconnexion">🚪 Fermer la session</button>
+    </div></div>
+    <div class="menu"><button>Comptes</button><div class="drop">
+      <button data-act="nouveauCompte" data-role="adm">➕ Nouveau compte…</button>
+      <button data-act="listeComptes" data-role="adm">📋 Liste des comptes</button>
+      <hr data-role="adm">
+      <button data-act="modifierCompte" data-need="compte">✏️ Modifier le compte ouvert…</button>
+      <button data-act="mdpCompte" data-need="compte">🔒 Changer le mp du compte…</button>
+      <button data-act="supprimerCompte" data-role="adm" data-need="compte">🗑 Supprimer le compte ouvert…</button>
+    </div></div>
+    <div class="menu"><button>Biens</button><div class="drop">
+      <button data-act="nouveau" data-coll="biens" data-need="compte">➕ Nouveau bien…</button>
+      <button data-act="voir" data-tab="biens" data-need="compte">🏘 Liste des biens</button>
+    </div></div>
+    <div class="menu"><button>Opérations</button><div class="drop">
+      <button data-act="nouveau" data-coll="achats" data-need="compte">🛒 Nouvel achat…</button>
+      <button data-act="nouveau" data-coll="ventes" data-need="compte">🤝 Nouvelle vente…</button>
+      <button data-act="nouveau" data-coll="locations" data-need="compte">🔑 Nouvelle location…</button>
+      <button data-act="nouveau" data-coll="garanties" data-need="compte">🏦 Nouveau gage / hypothèque…</button>
+      <button data-act="nouveau" data-coll="immatriculations" data-need="compte">📜 Nouvelle immatriculation…</button>
+      <hr>
+      <button data-act="nouveau" data-coll="vendeurs" data-need="compte">👥 Nouveau vendeur…</button>
+    </div></div>
+    <div class="menu"><button>Affichage</button><div class="drop">
+      <button data-act="voir" data-tab="dash" data-need="compte">📊 Tableau de bord</button>
+      <button data-act="voir" data-tab="biens" data-need="compte">🏘 Biens</button>
+      <button data-act="voir" data-tab="achats" data-need="compte">🛒 Achats</button>
+      <button data-act="voir" data-tab="ventes" data-need="compte">🤝 Ventes</button>
+      <button data-act="voir" data-tab="locations" data-need="compte">🔑 Locations</button>
+      <button data-act="voir" data-tab="garanties" data-need="compte">🏦 Gages &amp; hypothèques</button>
+      <button data-act="voir" data-tab="immatriculations" data-need="compte">📜 Immatriculations</button>
+      <button data-act="voir" data-tab="vendeurs" data-need="compte">👥 Vendeurs / cédants</button>
+      <hr>
+      <button data-act="basculer"></button>
+    </div></div>
+    <div class="menu" data-role="adm"><button>Administration</button><div class="drop">
+      <button data-act="admins">👤 Administrateurs…</button>
+      <button data-act="journal">🧾 Journal des modifications</button>
+      <button data-act="parametres">⚙ Paramètres et localités…</button>
+    </div></div>
+    <div class="menu"><button>Aide</button><div class="drop">
+      <button data-act="apropos">ℹ️ À propos</button>
+    </div></div>
+  </nav>
+
+  <div class="toolbar" id="toolbar">
+    <button data-act="ouvrirCompte" data-role="adm"><span>📂</span>Ouvrir</button>
+    <button data-act="voir" data-tab="dash" data-need="compte"><span>📊</span>Bord</button>
+    <div class="sep"></div>
+    <button data-act="nouveau" data-coll="biens" data-need="compte"><span>🏘</span>Bien</button>
+    <button data-act="nouveau" data-coll="achats" data-need="compte"><span>🛒</span>Achat</button>
+    <button data-act="nouveau" data-coll="ventes" data-need="compte"><span>🤝</span>Vente</button>
+    <button data-act="nouveau" data-coll="locations" data-need="compte"><span>🔑</span>Location</button>
+    <button data-act="nouveau" data-coll="garanties" data-need="compte"><span>🏦</span>Gage/Hyp.</button>
+    <button data-act="nouveau" data-coll="immatriculations" data-need="compte"><span>📜</span>Immat.</button>
+    <div class="sep"></div>
+    <button data-act="imprimer" data-need="compte"><span>🖨</span>Imprimer</button>
+    <button data-act="exporter" data-role="adm"><span>💾</span>Sauver</button>
+    <button data-act="journal" data-role="adm"><span>🧾</span>Journal</button>
+    <button data-act="basculer" data-fixe="1"><span>📱</span>Mobile</button>
+    <button data-act="deconnexion"><span>🚪</span>Quitter</button>
+  </div>
+
+  <div class="bandeau" id="bandeau"></div>
+  <div class="tabs" id="tabs"></div>
+  <main id="view"></main>
+  <button id="fab" title="Ajouter">＋</button>
+  <nav id="bnav"></nav>
+</div>
+<div id="drawer"></div>
+
+<div id="print"></div>
+<input type="file" id="fileImport" accept=".json,application/json" hidden>
+<input type="file" id="fileAjout" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* =====================================================================
+   DONNÉES
+   ===================================================================== */
+const KEY = 'gestionImmoTasso_v1';
+const VERSION = '1.0';
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
+let DB = load() || { admins:[{login:'admin', mdp:'admin'}], comptes:[], journal:[] };
+DB.admins = DB.admins || [{login:'admin', mdp:'admin'}];
+DB.comptes = DB.comptes || [];
+DB.journal = DB.journal || [];
+/* Référentiel des localités (zone urbaine / rurale), complété automatiquement par les saisies */
+const LOCALITES_INIT = [
+  ['Yaoundé','Centre'],['Douala','Littoral'],['Bafoussam','Ouest'],['Bamenda','Nord-Ouest'],['Bertoua','Est'],
+  ['Ebolowa','Sud'],['Edéa','Littoral'],['Garoua','Nord'],['Kribi','Sud'],['Kumba','Sud-Ouest'],['Limbé','Sud-Ouest'],
+  ['Maroua','Extrême-Nord'],['Ngaoundéré','Adamaoua'],['Nkongsamba','Littoral'],['Buea','Sud-Ouest']
+].map(([nom,region])=>({nom, zone:'Urbaine', region, commune:nom, departement:'', arrondissement:''})).concat([
+  {nom:'Ndoumbi', zone:'Rurale', commune:'Diang', arrondissement:'Diang', departement:'Lom-et-Djérem', region:'Est'},
+  {nom:'Ndoumbi 1', zone:'Rurale', commune:'Diang', arrondissement:'Diang', departement:'Lom-et-Djérem', region:'Est'},
+  {nom:'Diang', zone:'Rurale', commune:'Diang', arrondissement:'Diang', departement:'Lom-et-Djérem', region:'Est'}]);
+function initRef(){
+  DB.localites = DB.localites || [];
+  LOCALITES_INIT.forEach(l=>{
+    const ex = DB.localites.find(x=>x.nom.toLowerCase()===l.nom.toLowerCase());
+    if(!ex) DB.localites.push(Object.assign({}, l));
+    else ['arrondissement','departement','region'].forEach(k=>{ if(!ex[k]) ex[k] = l[k]; });
+  });
+  DB.params = Object.assign({seuilAgricoleHa:1, seuilConcessionHa:50}, DB.params||{});
+}
+initRef();
+
+const COLLS = ['biens','achats','ventes','locations','garanties','immatriculations'];
+function normCompte(c){ COLLS.forEach(k=>{ c[k] = c[k] || []; }); c.vendeurs = c.vendeurs || []; c.qSeq = c.qSeq || 0; return c; }
+DB.comptes.forEach(normCompte);
+
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(DB)); }
+  catch(e){ toast('Enregistrement impossible : ' + e.message); }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+let session = null;   // {role:'adm'|'user', nom, compteId}
+let current = null;   // id du compte ouvert
+let tab = 'dash';
+let filtre = {};      // texte de recherche par liste
+
+const compte = () => DB.comptes.find(c => c.id === current) || null;
+const isAdm = () => session && session.role === 'adm';
+function sessionName(){
+  if(!session) return '';
+  return session.role === 'adm' ? 'Adm ' + session.nom : session.nom + ' (utilisateur)';
+}
+function log(action){
+  const c = compte();
+  DB.journal.unshift({ d:new Date().toISOString(), s:sessionName(), c:c ? c.nom : '', a:action });
+  if(DB.journal.length > 3000) DB.journal.length = 3000;
+}
+
+/* =====================================================================
+   OUTILS
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const money = n => (Number(n)||0).toLocaleString('fr-FR') + ' FCFA';
+const fdate = d => d ? String(d).slice(0,10).split('-').reverse().join('/') : '';
+function todayISO(){ const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); }
+function daysUntil(d){ if(!d) return null; return Math.round((new Date(d) - new Date(todayISO())) / 86400000); }
+function toast(msg){
+  const t = document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(), 2800);
+}
+
+/* Mode d'affichage : mobile ou ordinateur (mémorisé sur l'appareil) */
+const MODEKEY = 'gestionImmoTasso_affichage';
+const estTelephone = () => Math.min(screen.width, screen.height) < 768;
+let mode = (()=>{ try { return localStorage.getItem(MODEKEY); } catch(e){ return null; } })() || (estTelephone() ? 'mobile' : 'ordinateur');
+const isMobile = () => mode === 'mobile';
+function applyMode(){
+  document.body.classList.toggle('mobile', isMobile());
+  // Sur téléphone, l'affichage ordinateur reproduit une page large (comme « version ordinateur » du navigateur)
+  document.querySelector('meta[name=viewport]').setAttribute('content',
+    (!isMobile() && estTelephone()) ? 'width=1200' : 'width=device-width, initial-scale=1');
+  document.querySelectorAll('[data-act="basculer"]:not([data-fixe])').forEach(b=>{
+    b.textContent = isMobile() ? "🖥 Passer à l'affichage ordinateur" : "📱 Passer à l'affichage mobile";
+  });
+  $('#drawer').classList.remove('open');
+}
+
+/* Montant en lettres (français) */
+function enLettres(n){
+  n = Math.floor(Math.abs(Number(n)||0)); if(n===0) return 'zéro';
+  const u=['','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+  const d=['','dix','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];
+  function c99(x){
+    if(x<20) return u[x];
+    let t=Math.floor(x/10), r=x%10;
+    if(t===7||t===9) r+=10;
+    let s=d[t];
+    if(r===0) return t===8 ? s+'s' : s;
+    if((r===1||r===11) && t<8) return s+' et '+u[r];
+    return s+'-'+u[r];
+  }
+  function c999(x){
+    const c=Math.floor(x/100), r=x%100; let s='';
+    if(c>1) s=u[c]+' cent'+(r===0?'s':''); else if(c===1) s='cent';
+    if(r) s+=(s?' ':'')+c99(r);
+    return s;
+  }
+  const b=Math.floor(n/1e9), m=Math.floor(n%1e9/1e6), k=Math.floor(n%1e6/1000), r=n%1000, p=[];
+  if(b) p.push(c999(b)+' milliard'+(b>1?'s':''));
+  if(m) p.push(c999(m)+' million'+(m>1?'s':''));
+  if(k) p.push(k===1 ? 'mille' : c999(k).replace(/(cent|vingt)s$/,'$1')+' mille');
+  if(r) p.push(c999(r));
+  return p.join(' ');
+}
+
+/* =====================================================================
+   SCHÉMAS DES FICHES
+   ===================================================================== */
+const MODES_ACQ = ['Achat par acte notarié (terrain titré)','Cession de droits coutumiers (terrain non titré)','Héritage / succession','Donation','Concession de l\'État','Échange','Autre'];
+const MODES_VENTE = ['Vente par acte notarié (terrain titré)','Cession de droits coutumiers (terrain non titré)','Donation','Échange','Autre'];
+const PIECES = [
+  'Acte notarié de vente','Copie du titre foncier / certificat de propriété','Convention de cession sous seing privé',
+  'Attestation de vente visée par le chef de village','Procès-verbal de vente établi à la chefferie','Liste des notables présents avec signatures','Signatures légalisées (mairie ou sous-préfecture)','Procès-verbal de bornage ou plan de situation',
+  "Certificat d'abandon de droits coutumiers (CADC)",'CPDFC-AR (certificat de possession des droits fonciers coutumiers)',
+  'ARDFC (attestation de reconnaissance des droits fonciers coutumiers)','AJPTER (attestation de jouissance paisible des terres)',
+  'Lettre de non-objection du chef de 1er degré (plus de 10 ha)',"Certificat d'urbanisme",'Reçus de paiement','Jugement d\'hérédité / acte de notoriété'];
+const REGUL = ['À régulariser','Immatriculation engagée',"Titre foncier obtenu au nom de l'acquéreur",'Sans objet (terrain déjà titré)'];
+const TYPES_VENDEUR = ['Particulier','Famille / communauté familiale','Collectivité coutumière','Chef traditionnel','Société','État / commune','Autre'];
+const QUALITES_VENDEUR = ['Propriétaire titré','Détenteur de droits coutumiers','Héritier','Mandataire','Concessionnaire','Autre'];
+const coutAchat = a => (+a.prix||0)+(+a.fraisNotaire||0)+(+a.droits||0)+(+a.autresFrais||0)+(+a.fraisCoutumiers||0);
+const estCoutumier = m => /coutumiers/i.test(m||'');
+const estNotarie = m => /notarié/i.test(m||'');
+function achatsDe(v){ const n = norm(v.nom); return compte().achats.filter(a=>a.vendeurId===v.id || (!a.vendeurId && norm(a.vendeur)===n)); }
+
+const NOUV = {biens:'Nouveau bien', achats:'Nouvel achat', ventes:'Nouvelle vente', locations:'Nouvelle location', garanties:'Nouveau gage / hypothèque', immatriculations:'Nouvelle immatriculation', vendeurs:'Nouveau vendeur'};
+const SCHEMAS = {
+  biens:{ titre:'Biens immobiliers', sing:'bien', icone:'🏘', fields:[
+    {k:'code', l:'Référence'},
+    {k:'ref', l:'Nom / désignation'},
+    {k:'categorie', l:'Catégorie', t:'select', o:['Bâti','Non bâti']},
+    {k:'nature', l:'Nature'},
+    {k:'typeConstruction', l:'Type de construction'},
+    {k:'destination', l:'Destination'},
+    {k:'niveaux', l:'Nombre de niveaux', t:'number'},
+    {k:'pieces', l:'Nombre de pièces', t:'number'},
+    {k:'annee', l:'Année de construction'},
+    {k:'etat', l:'État'},
+    {k:'permis', l:'N° permis de construire'},
+    {k:'region', l:'Région'},
+    {k:'departement', l:'Département'},
+    {k:'arrondissement', l:'Arrondissement'},
+    {k:'ville', l:'Ville / commune / village'},
+    {k:'quartier', l:'Quartier / lieu-dit'},
+    {k:'superficie', l:'Superficie', t:'surface'},
+    {k:'zone', l:'Zone'},
+    {k:'usage', l:'Usage'},
+    {k:'statutJuridique', l:'Situation foncière'},
+    {k:'occupation', l:'Occupation (domaine national)'},
+    {k:'tf', l:'N° titre foncier'},
+    {k:'description', l:'Description (limites, voisins, aménagements…)', t:'textarea'}
+  ], cols:['code','ref','nature','ville','quartier','zone','usage','superficie','statutJuridique'],
+     computed:[{l:'Valeur estimée', num:1, f:b=>{ const v = valeurBien(b); return v ? money(v) : ''; }},
+       {l:'Plans', f:b=>(b.plans||[]).length ? `<span class="lnk" data-a="fiche" data-id="${b.id}">📐 ${(b.plans||[]).length}</span>` : ''},
+       {l:'Situation', f:b=>situation(b).map(s=>`<span class="badge b-${s[1]}">${s[0]}</span>`).join('')}] },
+
+  achats:{ titre:'Achats', sing:'achat', icone:'🛒', fields:[
+    {k:'bien', l:'Bien acquis', t:'bien', req:1},
+    {k:'mode', l:"Mode d'acquisition", t:'select', o:MODES_ACQ, req:1},
+    {k:'date', l:"Date de l'acquisition", t:'date', req:1},
+    {k:'vendeur', l:'Vendeur / cédant', req:1, list:'dlVend'},
+    {k:'vendeurContact', l:'Contact du vendeur'},
+    {k:'lieuCeremonie', l:'Lieu de la vente (chefferie, terrain…)', grp:'cout'},
+    {k:'chefVillage', l:'Chef de village présent', grp:'cout'},
+    {k:'notables', l:'Notables présents (noms et qualités)', t:'textarea', grp:'cout'},
+    {k:'famille', l:'Membres de la famille du cédant ayant consenti', t:'textarea', grp:'cout'},
+    {k:'temoins', l:'Témoins du cédant', t:'textarea', grp:'cout'},
+    {k:'temoinsAcq', l:"Témoins de l'acquéreur", t:'textarea', grp:'cout'},
+    {k:'descente', l:'Visite des limites sur le terrain', t:'select', o:['Oui, avec le chef et les notables','Oui, sans les autorités coutumières','Non'], grp:'cout'},
+    {k:'limites', l:'Limites reconnues (voisins, repères, piquets)', t:'textarea', grp:'cout'},
+    {k:'pvChefferie', l:'Référence du procès-verbal de la chefferie', grp:'cout'},
+    {k:'fraisCoutumiers', l:'Frais coutumiers (chefferie, notables, présents)', t:'money', grp:'cout'},
+    {k:'detailCoutumier', l:'Détail des présents et frais coutumiers (boissons, enveloppes…)', t:'textarea', grp:'cout'},
+    {k:'prix', l:"Prix convenu", t:'money', req:1},
+    {k:'montantVerse', l:'Montant déjà versé', t:'money'},
+    {k:'fraisNotaire', l:'Frais de notaire', t:'money'},
+    {k:'droits', l:"Droits d'enregistrement / mutation", t:'money'},
+    {k:'autresFrais', l:'Autres frais (géomètre, chefferie, démarches…)', t:'money'},
+    {k:'notaire', l:'Notaire'},
+    {k:'numActe', l:"N° de l'acte ou de la convention"},
+    {k:'pieces', l:'Pièces détenues', t:'checks', o:PIECES},
+    {k:'mutation', l:'Mutation du titre', t:'select', o:['Non commencée','En cours','Effectuée','Sans objet (non titré)']},
+    {k:'regularisation', l:'Régularisation foncière', t:'select', o:REGUL},
+    {k:'observations', l:'Observations', t:'textarea'}
+  ], cols:['date','bien','mode','vendeur','prix','numActe','regularisation'],
+     computed:[{l:'Coût total', num:1, f:a=>money(coutAchat(a))},
+       {l:'Reste à payer', num:1, f:a=>{ if(a.montantVerse===''||a.montantVerse===undefined) return ''; const r=(+a.prix||0)-(+a.montantVerse||0); return r>0?`<span class="badge b-orange">${money(r)}</span>`:'<span class="badge b-green">Payé</span>'; }}],
+     actions:[{a:'pv', l:'🖨 PV de cession', cond:a=>estCoutumier(a.mode)}, {a:'regul', l:'📜 Régulariser', cond:a=>estCoutumier(a.mode) && a.regularisation==='À régulariser'}],
+     onForm:(ov,d,id)=>formTransaction(ov,d,id,'achat') },
+
+  ventes:{ titre:'Ventes', sing:'vente', icone:'🤝', fields:[
+    {k:'bien', l:'Bien vendu', t:'bien', req:1},
+    {k:'mode', l:'Mode de cession', t:'select', o:MODES_VENTE, req:1},
+    {k:'date', l:'Date de la vente', t:'date', req:1},
+    {k:'acheteur', l:'Acheteur', req:1},
+    {k:'acheteurContact', l:"Contact de l'acheteur"},
+    {k:'lieuCeremonie', l:'Lieu de la vente (chefferie, terrain…)', grp:'cout'},
+    {k:'chefVillage', l:'Chef de village présent', grp:'cout'},
+    {k:'notables', l:'Notables présents (noms et qualités)', t:'textarea', grp:'cout'},
+    {k:'famille', l:'Membres de votre famille ayant consenti', t:'textarea', grp:'cout'},
+    {k:'temoins', l:'Témoins du vendeur (vous)', t:'textarea', grp:'cout'},
+    {k:'temoinsAcq', l:"Témoins de l'acquéreur", t:'textarea', grp:'cout'},
+    {k:'descente', l:'Visite des limites sur le terrain', t:'select', o:['Oui, avec le chef et les notables','Oui, sans les autorités coutumières','Non'], grp:'cout'},
+    {k:'limites', l:'Limites reconnues (voisins, repères, piquets)', t:'textarea', grp:'cout'},
+    {k:'pvChefferie', l:'Référence du procès-verbal de la chefferie', grp:'cout'},
+    {k:'fraisCoutumiers', l:'Frais coutumiers (chefferie, notables, présents)', t:'money', grp:'cout'},
+    {k:'detailCoutumier', l:'Détail des présents et frais coutumiers (boissons, enveloppes…)', t:'textarea', grp:'cout'},
+    {k:'prix', l:'Prix de vente', t:'money', req:1},
+    {k:'montantRecu', l:'Montant déjà reçu', t:'money'},
+    {k:'frais', l:'Frais à la charge du vendeur', t:'money'},
+    {k:'notaire', l:'Notaire'},
+    {k:'numActe', l:"N° de l'acte ou de la convention"},
+    {k:'pieces', l:'Pièces remises', t:'checks', o:PIECES},
+    {k:'mutation', l:'Mutation du titre', t:'select', o:['Non commencée','En cours','Effectuée','Sans objet (non titré)']},
+    {k:'observations', l:'Observations', t:'textarea'}
+  ], cols:['date','bien','mode','acheteur','prix','montantRecu','mutation'],
+     computed:[{l:'Reste à percevoir', num:1, f:v=>{const r=(+v.prix||0)-(+v.montantRecu||0); return r>0?`<span class="badge b-orange">${money(r)}</span>`:'<span class="badge b-green">Soldé</span>';}}],
+     actions:[{a:'pvV', l:'🖨 PV de cession', cond:v=>estCoutumier(v.mode)}],
+     onForm:(ov,d,id)=>formTransaction(ov,d,id,'vente') },
+
+  vendeurs:{ titre:'Vendeurs / cédants', sing:'vendeur', icone:'👥', fields:[
+    {k:'nom', l:'Nom (personne, famille ou collectivité)', req:1},
+    {k:'type', l:'Type de vendeur', t:'select', o:TYPES_VENDEUR},
+    {k:'qualite', l:'Qualité / droit invoqué', t:'select', o:QUALITES_VENDEUR},
+    {k:'piece', l:"Pièce d'identité (type, n°, date)"},
+    {k:'contact', l:'Téléphone'},
+    {k:'adresse', l:'Village / quartier de résidence'},
+    {k:'chefferie', l:'Chefferie / communauté de rattachement'},
+    {k:'representant', l:'Représentant ou mandataire'},
+    {k:'observations', l:'Observations (fiabilité, litiges…)', t:'textarea'}
+  ], cols:['nom','type','qualite','contact','adresse','chefferie'],
+     computed:[
+       {l:'Terrains acquis', f:v=>{const a=achatsDe(v); return a.length ? a.map(x=>`<span class="lnk" data-a="fiche" data-id="${x.bien}">${esc((compte().biens.find(b=>b.id===x.bien)||{}).code||'?')}</span>`).join(', ') : '—';}},
+       {l:'Total payé', num:1, f:v=>money(achatsDe(v).reduce((s,a)=>s+(+a.prix||0),0))}],
+     actions:[{a:'ficheV', l:'📄 Fiche'}] },
+
+  locations:{ titre:'Locations', sing:'location', icone:'🔑', fields:[
+    {k:'bien', l:'Bien loué', t:'bien', req:1},
+    {k:'locataire', l:'Locataire', req:1},
+    {k:'contact', l:'Contact du locataire'},
+    {k:'piece', l:"Pièce d'identité (type et n°)"},
+    {k:'usage', l:'Usage', t:'select', o:['Habitation','Commercial','Professionnel','Agricole','Mixte']},
+    {k:'debut', l:'Début du bail', t:'date', req:1},
+    {k:'fin', l:'Fin du bail', t:'date'},
+    {k:'loyer', l:'Loyer par période', t:'money', req:1},
+    {k:'periodicite', l:'Périodicité du loyer', t:'select', o:['Mensuel','Trimestriel','Semestriel','Annuel']},
+    {k:'caution', l:'Caution versée', t:'money'},
+    {k:'statut', l:'Statut', t:'select', o:['En cours','Terminé','Résilié']},
+    {k:'observations', l:'Observations', t:'textarea'}
+  ], cols:['bien','locataire','contact','debut','fin','loyer','periodicite','statut'],
+     computed:[{l:'Solde', num:1, f:l=>{const s=soldeLoc(l); return s.solde>0?`<span class="badge b-red">Impayé ${money(s.solde)}</span>`:(s.solde<0?`<span class="badge b-blue">Avance ${money(-s.solde)}</span>`:'<span class="badge b-green">À jour</span>');}}],
+     actions:[{a:'pay', l:'💰 Paiements'}] },
+
+  garanties:{ titre:'Gages & hypothèques', sing:'gage / hypothèque', icone:'🏦', fields:[
+    {k:'type', l:'Type de sûreté', t:'select', o:['Mise en gage','Hypothèque conventionnelle','Hypothèque judiciaire','Hypothèque légale','Nantissement'], req:1},
+    {k:'bien', l:'Bien grevé', t:'bien', req:1},
+    {k:'creancier', l:'Créancier (banque, particulier…)', req:1},
+    {k:'debiteur', l:'Débiteur'},
+    {k:'montant', l:'Montant garanti', t:'money', req:1},
+    {k:'taux', l:"Taux d'intérêt (%)", t:'number'},
+    {k:'dateConstitution', l:'Date de constitution', t:'date'},
+    {k:'dateInscription', l:"Date d'inscription", t:'date'},
+    {k:'numInscription', l:"N° d'inscription / bordereau"},
+    {k:'echeance', l:'Échéance', t:'date'},
+    {k:'statut', l:'Statut', t:'select', o:['Active','Mainlevée donnée','Réalisée (saisie / vente forcée)']},
+    {k:'dateMainlevee', l:'Date de mainlevée', t:'date'},
+    {k:'observations', l:'Observations', t:'textarea'}
+  ], cols:['type','bien','creancier','montant','dateInscription','echeance','statut'] },
+
+  immatriculations:{ titre:'Immatriculations', sing:'immatriculation', icone:'📜', fields:[
+    {k:'bien', l:'Bien concerné', t:'bien', req:1},
+    {k:'mode', l:"Mode d'immatriculation", t:'select', o:['Directe','Par concession'], req:1},
+    {k:'dateDepot', l:'Date de dépôt de la demande', t:'date'},
+    {k:'numDossier', l:'N° de dossier / récépissé'},
+    {k:'lieuDepot', l:'Service / lieu de dépôt'},
+    {k:'geometre', l:'Géomètre'},
+    {k:'refDevis', l:'Référence du devis technique (cadastre)'},
+    {k:'dateDevis', l:'Date du devis technique', t:'date'},
+    {k:'statut', l:'Statut', t:'select', o:['En cours','Titre délivré','Suspendue','Rejetée']},
+    {k:'tf', l:'N° du titre foncier obtenu'},
+    {k:'dateTF', l:'Date du titre foncier', t:'date'},
+    {k:'observations', l:'Observations', t:'textarea'}
+  ], cols:['bien','mode','dateDepot','numDossier','statut','tf'],
+     computed:[{l:'Charges (estimé / payé)', f:i=>i.postes&&i.postes.length?`${money(totEst(i))}<br><small>payé ${money(totPaye(i))}</small>`:'<small>à estimer</small>'},
+       {l:'Progression', f:i=>{const e=i.etapes||[], n=e.filter(x=>x.ok).length, p=e.length?Math.round(n*100/e.length):0; return `<span class="prog"><i style="width:${p}%"></i></span> ${n}/${e.length}`;}}],
+     actions:[{a:'etapes', l:'📋 Étapes'}, {a:'charges', l:'💰 Charges du TF'}] }
+};
+
+/* Étapes indicatives (modifiables dans chaque dossier) */
+const ETAPES = {
+  'Directe':[
+    "Dépôt de la demande à la sous-préfecture (récépissé)",
+    "Transmission au service départemental des domaines",
+    "Publication de l'avis de la demande",
+    "Descente de la commission consultative (constat d'occupation / mise en valeur)",
+    "Bornage par un géomètre assermenté",
+    "Procès-verbal de la commission consultative",
+    "Transmission du dossier au service régional des domaines",
+    "Publication et délai d'opposition",
+    "Établissement du titre foncier par le conservateur",
+    "Retrait du titre foncier"],
+  'Par concession':[
+    "Dépôt de la demande de concession",
+    "Instruction et avis de la commission consultative",
+    "Acte de concession provisoire",
+    "Mise en valeur dans le délai fixé",
+    "Constat de mise en valeur",
+    "Concession définitive",
+    "Immatriculation et établissement du titre foncier",
+    "Retrait du titre foncier"]
+};
+
+/* Champ servant de titre aux fiches en affichage mobile */
+const TKEY = {vendeurs:'nom', biens:'code', achats:'bien', ventes:'bien', locations:'locataire', garanties:'type', immatriculations:'bien'};
+const TABS_COURTS = [['dash','📊','Bord'],['biens','🏘','Biens'],['achats','🛒','Achats'],['ventes','🤝','Ventes'],['locations','🔑','Locations'],['garanties','🏦','Gages'],['immatriculations','📜','Immat.'],['vendeurs','👥','Vendeurs']];
+const TABS = [['dash','📊 Tableau de bord'],['biens','🏘 Biens'],['achats','🛒 Achats'],['ventes','🤝 Ventes'],['locations','🔑 Locations'],['garanties','🏦 Gages & hypothèques'],['immatriculations','📜 Immatriculations'],['vendeurs','👥 Vendeurs']];
+
+/* =====================================================================
+   CALCULS
+   ===================================================================== */
+function bienLabel(id){
+  const b = compte() && compte().biens.find(x=>x.id===id);
+  return b ? nomBien(b) : '(bien supprimé)';
+}
+function situation(b){
+  const c = compte(), s = [];
+  if(c.ventes.some(v=>v.bien===b.id)) s.push(['Vendu','red']);
+  if(c.locations.some(l=>l.bien===b.id && l.statut==='En cours')) s.push(['Loué','blue']);
+  c.garanties.filter(g=>g.bien===b.id && g.statut==='Active').forEach(g=>s.push([g.type==='Mise en gage'||g.type==='Nantissement'?'Gagé':'Hypothéqué','orange']));
+  if(c.immatriculations.some(i=>i.bien===b.id && i.statut==='En cours')) s.push(['Immatriculation en cours','purple']);
+  if(c.achats.some(a=>a.bien===b.id && a.regularisation==='À régulariser')) s.push(['À régulariser','orange']);
+  if(!s.length) s.push(['Disponible','green']);
+  return s;
+}
+function periodesEchues(l){
+  if(!l.debut || !l.loyer) return 0;
+  const pm = {Mensuel:1, Trimestriel:3, Semestriel:6, Annuel:12}[l.periodicite] || 1;
+  const d1 = new Date(l.debut + 'T00:00:00');
+  let d2 = new Date(todayISO() + 'T00:00:00');
+  if(l.fin){ const f = new Date(l.fin + 'T00:00:00'); f.setDate(f.getDate()-1); if(f < d2) d2 = f; }
+  if(d2 < d1) return 0;
+  let m = (d2.getFullYear()-d1.getFullYear())*12 + d2.getMonth() - d1.getMonth();
+  if(d2.getDate() < d1.getDate()) m--;
+  return Math.floor(m/pm) + 1;
+}
+function soldeLoc(l){
+  const n = periodesEchues(l), du = n * (+l.loyer||0);
+  const paye = (l.paiements||[]).reduce((s,p)=>s+(+p.montant||0), 0);
+  return { n, du, paye, solde: du - paye };
+}
+
+/* =====================================================================
+   FENÊTRES (sans alert/confirm natifs, compatibles APK)
+   ===================================================================== */
+function modal(title, html, buttons, opts={}){
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="win ${opts.sm?'sm':''}"><header><span>${esc(title)}</span><button class="x">×</button></header>
+    <div class="bd">${html}<div class="ferr"></div></div><footer></footer></div>`;
+  const close = () => ov.remove();
+  ov.querySelector('.x').onclick = close;
+  const ft = ov.querySelector('footer');
+  (buttons || [{l:'Fermer'}]).forEach(b=>{
+    const el = document.createElement('button');
+    el.className = 'btn ' + (b.cls || ''); el.textContent = b.l;
+    el.onclick = () => {
+      if(!b.fn){ close(); return; }
+      try { if(b.fn(ov) !== false) close(); }
+      catch(err){ ov.querySelector('.ferr').textContent = err.message || err; }
+    };
+    ft.appendChild(el);
+  });
+  document.body.appendChild(ov);
+  const first = ov.querySelector('input,select,textarea'); if(first && !opts.nofocus) first.focus();
+  return ov;
+}
+function confirmer(msg, fn){
+  modal('Confirmation', `<p>${msg}</p>`, [{l:'Annuler', cls:'sec'}, {l:'Confirmer', cls:'red', fn:()=>{ fn(); }}], {sm:1});
+}
+/* Suppression : l'adm confirme simplement ; l'utilisateur doit saisir le mp du compte */
+function confirmerSuppression(msg, fn){
+  if(isAdm()){ confirmer(msg, fn); return; }
+  modal('Confirmation de suppression', `<p>${msg}</p><label class="fld"><span>Mot de passe du compte</span><input type="password" id="cfMdp"></label>`,
+    [{l:'Annuler', cls:'sec'}, {l:'Supprimer', cls:'red', fn:ov=>{
+      if(ov.querySelector('#cfMdp').value !== compte().mdp) throw new Error('Mot de passe incorrect.');
+      fn();
+    }}], {sm:1});
+}
+
+/* =====================================================================
+   FORMULAIRES
+   ===================================================================== */
+function inputHTML(f, v){
+  const val = esc(v ?? '');
+  switch(f.t){
+    case 'select': return `<select name="${f.k}"><option value=""></option>${f.o.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+    case 'textarea': return `<textarea name="${f.k}">${val}</textarea>`;
+    case 'date': return `<input type="date" name="${f.k}" value="${val}">`;
+    case 'number': case 'money': return `<input type="number" step="any" min="0" name="${f.k}" value="${val}" ${f.t==='money'?'placeholder="FCFA"':''}>`;
+    case 'bien': {
+      const bs = compte().biens;
+      if(!bs.length) return `<select name="${f.k}"><option value="">— Aucun bien : créez d'abord un bien —</option></select>`;
+      return `<select name="${f.k}"><option value=""></option>${bs.map(b=>`<option value="${b.id}" ${b.id===v?'selected':''}>${esc(nomBien(b))} (${esc(b.ville||'')})</option>`).join('')}</select>`;
+    }
+    case 'checks': { const sel = Array.isArray(v) ? v : []; return `<div class="checks">${f.o.map(o=>`<label><input type="checkbox" name="${f.k}" value="${esc(o)}" ${sel.includes(o)?'checked':''}> ${esc(o)}</label>`).join('')}</div>`; }
+    default: return `<input type="text" name="${f.k}" value="${val}" ${f.list?`list="${f.list}" autocomplete="off"`:''}>`;
+  }
+}
+function formHTML(fields, item){
+  return `<div class="form">${fields.map(f=>{ const tag = f.t==='checks' ? 'div' : 'label';
+    return `<${tag} class="fld ${f.t==='textarea'||f.t==='checks'?'full':''}" data-k="${f.k}"><span>${esc(f.l)}${f.req?' *':''}</span>${inputHTML(f, item[f.k])}</${tag}>`; }).join('')}</div>`;
+}
+function readForm(fields, root){
+  const o = {};
+  for(const f of fields){
+    if(f.t==='checks'){ o[f.k] = [...root.querySelectorAll(`[name="${f.k}"]:checked`)].map(x=>x.value); continue; }
+    const el = root.querySelector(`[name="${f.k}"]`); if(!el) continue;
+    if(el.closest('[data-k]') && el.closest('[data-k]').hidden){ o[f.k] = ''; continue; }
+    let v = el.value.trim();
+    if((f.t==='number'||f.t==='money') && v!==''){ v = Number(v); if(isNaN(v)) throw new Error('Valeur invalide : ' + f.l); }
+    if(f.req && v==='') throw new Error('Champ obligatoire : ' + f.l);
+    o[f.k] = v;
+  }
+  return o;
+}
+function showVal(f, v){
+  if(Array.isArray(v)) return v.length ? v.map(esc).join(' · ') : '';
+  if(v===undefined || v===null || v==='') return '';
+  switch(f.t){
+    case 'money': return money(v);
+    case 'date': return fdate(v);
+    case 'bien': return `<span class="lnk" data-a="fiche" data-id="${v}">${esc(bienLabel(v))}</span>`;
+    case 'number': return Number(v).toLocaleString('fr-FR');
+    case 'surface': return surfaceTxt(v);
+    case 'textarea': return esc(v).replace(/\n/g,'<br>');
+    default: return esc(v);
+  }
+}
+
+function editer(coll, id, preset){
+  if(coll==='biens') return editerBien(id);
+  const S = SCHEMAS[coll], c = compte();
+  if(coll!=='biens' && coll!=='vendeurs' && !c.biens.length){ toast("Créez d'abord un bien (menu Biens)."); return; }
+  const item = id ? c[coll].find(x=>x.id===id) : {};
+  if(id && !item) return;
+  const defaults = {locations:{periodicite:'Mensuel', statut:'En cours', usage:'Habitation'}, garanties:{statut:'Active'}, immatriculations:{statut:'En cours'}, achats:{date:todayISO()}, ventes:{date:todayISO()}};
+  const data = id ? item : Object.assign({}, defaults[coll]||{}, preset||{});
+  const ovE = modal(id ? 'Modifier : ' + S.sing : NOUV[coll], formHTML(S.fields, data), [
+    {l:'Annuler', cls:'sec'},
+    {l:'Enregistrer', fn:ov=>{
+      const o = readForm(S.fields, ov);
+      if(id){
+        if(coll==='immatriculations' && o.mode!==item.mode && !(item.etapes||[]).some(e=>e.ok)) item.etapes = etapesInit(o.mode, o.bien);
+        if(coll==='immatriculations' && (o.mode!==item.mode || o.bien!==item.bien)){ const t = Object.assign({}, item, o); majPostes(t); item.postes = t.postes; }
+        Object.assign(item, o, {modifie:new Date().toISOString()});
+        if(coll==='achats') lierVendeur(o);
+        log(`Modification ${S.sing} : ${libOp(coll,o)}`);
+        appliquerEffets(coll, item);
+      } else {
+        if(coll==='achats') lierVendeur(o);
+        const n = Object.assign({id:uid(), cree:new Date().toISOString()}, o);
+        if(coll==='locations') n.paiements = [];
+        if(coll==='immatriculations'){ n.etapes = etapesInit(o.mode, o.bien); majPostes(n); }
+        c[coll].push(n);
+        log(`Ajout ${S.sing} : ${libOp(coll,o)}`);
+        appliquerEffets(coll, n);
+      }
+      save(); render(); toast('Enregistré.');
+    }}
+  ]);
+  if(S.onForm) S.onForm(ovE, data, id);
+  // Immatriculation : mode proposé selon l'occupation du bien
+  if(coll==='immatriculations' && !id){
+    const sb = ovE.querySelector('[name=bien]'), sm = ovE.querySelector('[name=mode]');
+    let touche = false; sm.addEventListener('change', ()=>touche = true);
+    sb.addEventListener('change', ()=>{
+      const bb = c.biens.find(x=>x.id===sb.value); if(!bb || touche) return;
+      if(/^Libre/.test(bb.occupation||'') || /^Concession/.test(bb.statutJuridique||'')) sm.value = 'Par concession';
+      else if(/^Occupé/.test(bb.occupation||'')) sm.value = 'Directe';
+    });
+    if(preset && preset.bien && !preset.mode) sb.dispatchEvent(new Event('change'));
+  }
+}
+/* ---------- Transactions : déductions et rappels juridiques ---------- */
+function libOp(coll, o){
+  if(coll==='vendeurs') return o.nom;
+  return bienLabel(o.bien) + (coll==='achats' && o.vendeur ? ' – vendeur ' + o.vendeur : '');
+}
+function formTransaction(ov, d, id, sens){
+  const c = compte(), g = n => ov.querySelector(`[name="${n}"]`), w = k => ov.querySelector(`[data-k="${k}"]`);
+  const bd = ov.querySelector('.bd');
+  const hint = document.createElement('div'); hint.className = 'hintbox'; hint.style.margin = '10px 0 0';
+  w('mode').after(hint); hint.style.gridColumn = '1/-1';
+  if(sens==='achat'){
+    const dl = document.createElement('datalist'); dl.id = 'dlVend';
+    dl.innerHTML = c.vendeurs.map(v=>`<option value="${esc(v.nom)}">`).join(''); bd.appendChild(dl);
+    g('vendeur').addEventListener('change', ()=>{
+      const v = c.vendeurs.find(x=>norm(x.nom)===norm(g('vendeur').value));
+      if(v && !g('vendeurContact').value) g('vendeurContact').value = v.contact || '';
+      maj();
+    });
+  }
+  let modeTouche = !!id, regTouche = !!id;
+  g('mode').addEventListener('change', ()=>{ modeTouche = true; maj(); });
+  if(g('regularisation')) g('regularisation').addEventListener('change', ()=>regTouche = true);
+  g('bien').addEventListener('change', maj);
+  g('date').addEventListener('change', maj);
+  ov.addEventListener('change', e=>{ if(e.target.name==='pieces') maj(); });
+  function maj(){
+    const b = c.biens.find(x=>x.id===g('bien').value);
+    const titre = b && /^Titré/.test(b.statutJuridique||'');
+    if(b && !modeTouche) g('mode').value = titre ? (sens==='achat'?MODES_ACQ[0]:MODES_VENTE[0]) : (/^Concession/.test(b.statutJuridique||'') ? (sens==='achat'?'Concession de l\'État':'Autre') : MODES_ACQ[1]);
+    const m = g('mode').value, cout = estCoutumier(m), not = estNotarie(m);
+    SCHEMAS[sens==='achat'?'achats':'ventes'].fields.filter(f=>f.grp==='cout').forEach(f=>w(f.k).hidden = !cout);
+    let sc = ov.querySelector('#sectCout');
+    if(!sc){ sc = document.createElement('div'); sc.id = 'sectCout'; sc.className = 'sect'; sc.style.gridColumn = '1/-1';
+      sc.textContent = '🌳 Vente devant le chef du village et ses notables'; w('lieuCeremonie').before(sc); }
+    sc.hidden = !cout;
+    ['notaire'].forEach(k=>w(k).hidden = cout);
+    if(w('fraisNotaire')) w('fraisNotaire').hidden = cout;
+    w('mutation').hidden = !not;
+    if(g('regularisation')){
+      w('regularisation').hidden = !cout && !/Héritage|Donation|Échange|Autre/.test(m);
+      if(!regTouche) g('regularisation').value = cout ? 'À régulariser' : (titre ? 'Sans objet (terrain déjà titré)' : g('regularisation').value);
+    }
+    const ha = b && b.superficie ? b.superficie/10000 : null, dt = g('date').value || todayISO();
+    const pieces = [...ov.querySelectorAll('[name=pieces]:checked')].map(x=>x.value);
+    let h = '';
+    if(cout){
+      h = `🌳 Renseignez le déroulement de la vente : lieu, chef du village et notables présents, membres de la famille consentants, témoins des deux parties, visite des limites, frais coutumiers. Un <b>procès-verbal de cession</b> imprimable est ensuite disponible dans la liste.<br>`
+        + `⚖️ La loi interdit la cession d'un terrain non immatriculé au nom du vendeur (ordonnance n° 74-1, art. 8). En pratique, ces cessions de droits coutumiers existent : l'application les enregistre pour garder la trace du vendeur, du prix et des preuves, et suit leur <b>régularisation par immatriculation au nom de l'acquéreur</b>.`
+        + `<br>📎 Pièces conseillées : convention écrite, attestation visée par le chef de village, témoins, signatures légalisées, plan ou bornage, reçus de paiement.`;
+      if(dt >= '2022-02-02') h += `<br>⛔ Le certificat d'abandon de droits coutumiers (CADC) n'est plus accepté par les services des domaines depuis la lettre-circulaire du 2 février 2022.`;
+      else h += `<br>ℹ️ À cette date, le certificat d'abandon de droits coutumiers (CADC) était encore admis en pratique (il ne l'est plus depuis le 2 février 2022).`;
+      if(pieces.some(x=>/CADC/.test(x)) && dt >= '2022-02-02') h += ` <b>Le CADC coché ne suffira pas pour l'immatriculation.</b>`;
+      h += `<br>🗂 Lors de l'immatriculation directe, la commission consultative fait établir le <b>CPDFC-AR</b> (lettre-circulaire du 9 février 2024, en vigueur le 1er mars 2024).`;
+      if(dt >= '2026-04-01') h += ` Depuis le 1er avril 2026, le chef traditionnel de 3e degré peut aussi délivrer une <b>ARDFC</b> ou une <b>AJPTER</b> : preuves provisoires d'occupation, pour les terres déjà occupées ou exploitées.`;
+      if(ha !== null && ha > 10) h += `<br>🏞 Terrain de ${nb(ha)} ha : pour l'immatriculation ou la concession de plus de 10 ha, une <b>lettre de non-objection du chef de 1er degré</b> est exigée (circulaire du 26 décembre 2025).`;
+      if(b && titre) h += `<br>⚠ Ce bien est enregistré comme titré : une vente par acte notarié serait plus adaptée.`;
+    } else if(not){
+      h = `📜 Vente par acte notarié, puis <b>mutation du titre foncier</b> au nom de l'acquéreur.` + (b && b.zone && b.zone!=='Rurale' ? ` En zone urbaine, joindre le certificat d'urbanisme.` : '');
+      if(b && !titre) h += `<br>⚠ Ce bien n'est pas enregistré comme titré : vérifiez sa situation foncière ou choisissez « Cession de droits coutumiers ».`;
+    } else if(/Héritage/.test(m)) h = `👪 Succession : jugement d'hérédité ou acte de notoriété. Terrain titré : mutation par décès ; terrain non titré : immatriculation au nom des héritiers.`;
+    else if(/Concession/.test(m)) h = `🏛 Concession de l'État : suivez-la dans l'onglet Immatriculations (mode « Par concession »).`;
+    hint.innerHTML = h;
+  }
+  maj();
+}
+/* Procès-verbal de cession de droits coutumiers (document de constat, à faire signer) */
+function pvCession(coll, id){
+  const c = compte(), t = c[coll].find(x=>x.id===id); if(!t) return;
+  const b = c.biens.find(x=>x.id===t.bien) || {};
+  const achat = coll==='achats';
+  const cedant = achat ? t.vendeur : (c.titulaire || c.nom), acquereur = achat ? (c.titulaire || c.nom) : t.acheteur;
+  const L = s => esc(s||'').replace(/\n/g,'<br>') || '………………………………………';
+  const lieu = [b.quartier, b.ville, b.arrondissement, b.departement, b.region].filter(Boolean).join(', ');
+  const h = `<div class="quit" style="max-width:760px">
+    <h1 style="font-size:18px">PROCÈS-VERBAL DE CESSION DE DROITS COUTUMIERS</h1>
+    <div style="text-align:center;margin-bottom:10px">${t.pvChefferie?'Réf. : '+esc(t.pvChefferie)+' – ':''}${esc(b.code||'')}</div>
+    <p>L'an ${t.date ? t.date.slice(0,4) : '……'}, le ${fdate(t.date) || '……………'}, à ${L(t.lieuCeremonie)},
+    devant <b>${L(t.chefVillage)}</b>, chef du village, assisté des notables : ${L(t.notables)},</p>
+    <p><b>Cédant :</b> ${esc(cedant||'')} ${achat && t.vendeurContact ? '('+esc(t.vendeurContact)+')' : ''}<br>
+    <b>Membres de la famille consentants :</b> ${L(t.famille)}<br>
+    <b>Acquéreur :</b> ${esc(acquereur||'')} ${!achat && t.acheteurContact ? '('+esc(t.acheteurContact)+')' : ''}</p>
+    <p><b>Terrain cédé :</b> ${esc(b.nature||'')}${lieu ? ', situé à ' + esc(lieu) : ''}${b.superficie ? ', d\'une superficie d\'environ ' + surfaceTxt(b.superficie) : ''}.<br>
+    <b>Limites reconnues${/^Oui/.test(t.descente||'') ? ' lors de la visite sur le terrain' : ''} :</b> ${L(t.limites || b.description)}</p>
+    <p><b>Prix convenu :</b> ${money(t.prix)} (${esc(enLettres(t.prix))} francs CFA)${achat && t.montantVerse!==undefined && t.montantVerse!=='' ? ' ; montant versé ce jour : ' + money(t.montantVerse) : (!achat && t.montantRecu ? ' ; montant reçu : ' + money(t.montantRecu) : '')}.<br>
+    <b>Frais coutumiers :</b> ${t.fraisCoutumiers ? money(t.fraisCoutumiers) : '—'} ${t.detailCoutumier ? '('+L(t.detailCoutumier)+')' : ''}</p>
+    <p>Le cédant déclare céder à l'acquéreur les droits coutumiers qu'il détient sur ce terrain et s'engage à faciliter la procédure d'immatriculation au nom de l'acquéreur.
+    Le présent procès-verbal constate la transaction ; il ne vaut pas titre foncier.</p>
+    <div class="sig" style="flex-wrap:wrap;gap:30px">
+      <span>Le cédant<br><br>…………………</span><span>L'acquéreur<br><br>…………………</span><span>Le chef du village<br><br>…………………</span>
+    </div>
+    <div class="sig" style="margin-top:28px;flex-wrap:wrap;gap:30px">
+      <span>Les notables<br><br>…………………</span><span>Témoins du cédant<br>${L(t.temoins)}</span><span>Témoins de l'acquéreur<br>${L(t.temoinsAcq)}</span>
+    </div></div>`;
+  imprimerHTML('', h);
+}
+/* Registre des vendeurs : chaque achat est rattaché à une fiche vendeur (créée au besoin) */
+function lierVendeur(o){
+  const c = compte(); if(!o.vendeur) return;
+  let v = c.vendeurs.find(x=>norm(x.nom)===norm(o.vendeur));
+  if(!v){
+    v = {id:uid(), cree:new Date().toISOString(), nom:o.vendeur, contact:o.vendeurContact||'',
+      type: estCoutumier(o.mode) ? 'Famille / communauté familiale' : 'Particulier',
+      qualite: estCoutumier(o.mode) ? 'Détenteur de droits coutumiers' : (estNotarie(o.mode) ? 'Propriétaire titré' : (/Héritage/.test(o.mode)?'Héritier':'')),
+      chefferie: o.chefVillage || ''};
+    c.vendeurs.push(v); log('Ajout vendeur : ' + v.nom);
+  } else if(!v.contact && o.vendeurContact) v.contact = o.vendeurContact;
+  o.vendeurId = v.id;
+}
+function migrerVendeurs(c){
+  c.vendeurs = c.vendeurs || [];
+  const cur = current; current = c.id;
+  c.achats.forEach(a=>{ if(a.vendeur && !a.vendeurId) lierVendeur(a); });
+  current = cur;
+}
+function ficheVendeur(id){
+  const c = compte(), v = c.vendeurs.find(x=>x.id===id); if(!v) return;
+  const S = SCHEMAS.vendeurs, A = achatsDe(v);
+  const h = `<table class="kv">${S.fields.filter(f=>v[f.k]).map(f=>`<tr><td>${esc(f.l)}</td><td>${showVal(f,v[f.k])}</td></tr>`).join('')}</table>
+    <div class="sect">Terrains acquis auprès de ce vendeur (${A.length})</div>
+    ${A.length ? `<div class="tw"><table><tr><th>Date</th><th>Bien</th><th>Mode</th><th class="num">Prix</th><th>Pièces</th><th>Régularisation</th></tr>
+    ${A.map(a=>`<tr><td>${fdate(a.date)}</td><td>${esc(bienLabel(a.bien))}</td><td>${esc(a.mode||'')}</td><td class="num">${money(a.prix)}</td><td>${(a.pieces||[]).length}</td><td>${esc(a.regularisation||'')}</td></tr>`).join('')}
+    <tr style="font-weight:700"><td colspan="3">Total</td><td class="num">${money(A.reduce((s,a)=>s+(+a.prix||0),0))}</td><td colspan="2"></td></tr></table></div>` : '<div class="empty">Aucun achat lié.</div>'}`;
+  modal('Vendeur : ' + v.nom, h, [
+    {l:'Imprimer', cls:'sec', fn:ov=>{ imprimerHTML('Fiche vendeur : '+esc(v.nom), ov.querySelector('.bd').innerHTML); return false; }},
+    {l:'Modifier', cls:'sec', fn:()=>editer('vendeurs', id)}, {l:'Fermer'}], {nofocus:1});
+}
+/* Étapes d'immatriculation adaptées au bien */
+function etapesInit(mode, bienId){
+  const b = compte() && compte().biens.find(x=>x.id===bienId);
+  let l = (ETAPES[mode] || ETAPES['Directe']).slice();
+  if(mode==='Directe'){ const i = l.findIndex(t=>/Procès-verbal/.test(t)); l.splice(i+1, 0, 'Délivrance du CPDFC-AR (certificat de possession des droits fonciers coutumiers)'); }
+  if(b && b.superficie > 100000) l.unshift('Lettre de non-objection du chef traditionnel de 1er degré (plus de 10 ha)');
+  return l.map(t=>({t, ok:false, d:'', n:''}));
+}
+/* Effets automatiques sur la fiche du bien */
+function appliquerEffets(coll, it){
+  const c = compte(), b = c.biens.find(x=>x.id===it.bien); if(!b) return;
+  if(coll==='achats'){
+    if(estCoutumier(it.mode) && !b.statutJuridique) b.statutJuridique = 'Non titré (droit coutumier)';
+    if(estCoutumier(it.mode) && !b.occupation) b.occupation = 'Occupé ou exploité (1re catégorie)';
+    if(/^Titre foncier obtenu/.test(it.regularisation||'')) b.statutJuridique = 'Titré (titre foncier)';
+  }
+  if(coll==='immatriculations'){
+    if(it.statut==='Titre délivré'){ b.statutJuridique = 'Titré (titre foncier)'; if(it.tf) b.tf = it.tf;
+      c.achats.filter(a=>a.bien===b.id && estCoutumier(a.mode)).forEach(a=>a.regularisation = "Titre foncier obtenu au nom de l'acquéreur"); }
+    else {
+      c.achats.filter(a=>a.bien===b.id && a.regularisation==='À régulariser').forEach(a=>a.regularisation = 'Immatriculation engagée');
+      if(it.statut==='En cours' && !b.tf) b.statutJuridique = it.mode==='Par concession' ? (b.statutJuridique||'Concession provisoire') : "En cours d'immatriculation";
+    }
+  }
+}
+/* =====================================================================
+   FORMULAIRE GUIDÉ D'UN BIEN (déductions automatiques)
+   ===================================================================== */
+const REGIONS = ['Adamaoua','Centre','Est','Extrême-Nord','Littoral','Nord','Nord-Ouest','Ouest','Sud','Sud-Ouest'];
+const ZONES = ['Urbaine','Périurbaine','Rurale'];
+const USAGES = ['Habitation','Agricole','Pâturage / élevage','Commercial','Professionnel / bureaux','Industriel / entrepôt','Mixte (habitation et commerce)','Forestier'];
+const TYPES_BATI = ["Maison d'habitation",'Villa','Appartement','Immeuble à usage mixte','Local commercial / boutique','Bureau','Entrepôt / magasin','Bâtiment agricole','Autre'];
+const ETATS = ['Neuf','Bon état','À rénover','Inachevé'];
+const SITUATIONS = ['Titré (titre foncier)',"En cours d'immatriculation",'Non titré (droit coutumier)','Concession provisoire','Concession définitive','Morcellement en cours'];
+const OCCUPATIONS = ['Occupé ou exploité (1re catégorie)','Libre de toute occupation (2e catégorie)'];
+const AUTOK = ['zone','usage','region','departement','arrondissement'];
+const nb = n => Number(n).toLocaleString('fr-FR', {maximumFractionDigits:2});
+const norm = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function trouverLocalite(nom){ const n = norm(nom); return n ? DB.localites.find(l=>norm(l.nom)===n) || null : null; }
+function surfaceTxt(m2){
+  m2 = Number(m2); if(!m2) return '';
+  return m2 >= 10000 ? `${nb(m2/10000)} ha (${nb(m2)} m²)` : `${nb(m2)} m²`;
+}
+function natureBien(o){
+  if(o.categorie==='Bâti') return o.typeConstruction || 'Bâtiment';
+  return 'Terrain ' + (o.usage ? 'à usage ' + o.usage.toLowerCase() : 'nu') + (o.zone ? ' – zone ' + o.zone.toLowerCase() : '');
+}
+
+/* ---------- Références automatiques ---------- */
+const DESTINATIONS = ['Usage personnel (habitation individuelle)','Usage locatif'];
+const CODES_DEF = [
+  ['TNR','Terrain nu – zone rurale'], ['TNU','Terrain nu – zone urbaine'], ['TNP','Terrain nu – zone périurbaine'], ['TN','Terrain nu – zone non précisée'],
+  ['MHIR','Maison d\'habitation individuelle – zone rurale'], ['MHIU','Maison d\'habitation individuelle – zone urbaine'], ['MHIP','Maison d\'habitation individuelle – zone périurbaine'], ['MHI','Maison d\'habitation individuelle – zone non précisée'],
+  ['MHL','Maison d\'habitation à usage locatif'],
+  ['APP','Appartement'], ['IMM','Immeuble à usage mixte'], ['LCO','Local commercial / boutique'], ['BUR','Bureau'],
+  ['ENT','Entrepôt / magasin'], ['BAG','Bâtiment agricole'], ['BAT','Autre construction']
+];
+const codeDe = k => (DB.params.codes && DB.params.codes[k]) || k;
+const ZL = {Rurale:'R', Urbaine:'U', 'Périurbaine':'P'};
+function clePrefixe(o){
+  if(o.categorie !== 'Bâti') return 'TN' + (ZL[o.zone] || '');
+  const t = o.typeConstruction || '';
+  if(t === "Maison d'habitation" || t === 'Villa' || !t){
+    if(/locatif/i.test(o.destination || '')) return 'MHL';
+    return 'MHI' + (ZL[o.zone] || '');
+  }
+  return {'Appartement':'APP','Immeuble à usage mixte':'IMM','Local commercial / boutique':'LCO','Bureau':'BUR','Entrepôt / magasin':'ENT','Bâtiment agricole':'BAG'}[t] || 'BAT';
+}
+const prefixeBien = o => codeDe(clePrefixe(o));
+function libellePrefixe(cat, zone, t, dest){ const k = clePrefixe({categorie:cat, zone, typeConstruction:t, destination:dest}); return (CODES_DEF.find(x=>x[0]===k)||['',''])[1]; }
+const prefixeDe = code => String(code||'').replace(/-\d+$/,'');
+function prochaineRef(c, pre){
+  c.compteurs = c.compteurs || {};
+  let n = (c.compteurs[pre] || 0) + 1, code;
+  do { code = pre + '-' + String(n).padStart(3,'0'); n++; } while(c.biens.some(x=>x.code===code));
+  return code;
+}
+function attribuerRef(c, pre){
+  const code = prochaineRef(c, pre);
+  c.compteurs[pre] = parseInt(code.split('-').pop(), 10);
+  return code;
+}
+function nomBien(b){ return (b.code ? b.code + ' – ' : '') + (b.ref || b.nature || b.categorie || ''); }
+/* Biens enregistrés avant les références automatiques : attribution dans l'ordre de création */
+function migrerRefs(c){
+  c.compteurs = c.compteurs || {};
+  c.biens.forEach(b=>{ if(!b.code) b.code = attribuerRef(c, prefixeBien(b)); });
+}
+
+/* =====================================================================
+   PLANS ET DOCUMENTS DES BIENS (fichiers stockés dans IndexedDB)
+   ===================================================================== */
+const CAT_PLANS = ['Plan de situation','Plan de bornage / levé topographique','Croquis du terrain','Procès-verbal de bornage','Plan de construction','Photo','Autre document'];
+const IDB = {
+  db:null,
+  open(){
+    if(this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej)=>{
+      const r = indexedDB.open('gestionImmoTassoFichiers', 1);
+      r.onupgradeneeded = ()=>r.result.createObjectStore('f', {keyPath:'id'});
+      r.onsuccess = ()=>{ this.db = r.result; res(this.db); };
+      r.onerror = ()=>rej(r.error);
+    });
+  },
+  async tx(mode, fn){
+    const db = await this.open();
+    return new Promise((res, rej)=>{
+      const t = db.transaction('f', mode), st = t.objectStore('f'); let out;
+      const rq = fn(st); if(rq) rq.onsuccess = ()=>{ out = rq.result; };
+      t.oncomplete = ()=>res(out); t.onerror = ()=>rej(t.error); t.onabort = ()=>rej(t.error);
+    });
+  },
+  put(o){ return this.tx('readwrite', st=>st.put(o)); },
+  get(id){ return this.tx('readonly', st=>st.get(id)); },
+  del(id){ return this.tx('readwrite', st=>st.delete(id)); },
+  all(){ return this.tx('readonly', st=>st.getAll()); },
+  clear(){ return this.tx('readwrite', st=>st.clear()); }
+};
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+const tailleTxt = n => n >= 1048576 ? nb(n/1048576) + ' Mo' : Math.max(1, Math.round(n/1024)) + ' Ko';
+/* Les photos très lourdes sont réduites (3 000 px max) pour économiser la place ; les PDF sont gardés tels quels */
+async function preparerFichier(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1500000) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, ko)=>{ img.onload = ok; img.onerror = ko; img.src = url; });
+    const k = Math.min(1, 3000 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.width*k); cv.height = Math.round(img.height*k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r=>cv.toBlob(r, 'image/jpeg', 0.88));
+    return blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', {type:'image/jpeg'}) : file;
+  } catch(e){ return file; } finally { URL.revokeObjectURL(url); }
+}
+async function blobFichier(id, enAttente){
+  if(enAttente && enAttente[id]) return enAttente[id];
+  const o = await IDB.get(id); return o ? o.data : null;
+}
+async function voirFichier(meta, enAttente){
+  let blob; try { blob = await blobFichier(meta.id, enAttente); } catch(e){}
+  if(!blob){ toast('Fichier introuvable sur cet appareil.'); return; }
+  const url = URL.createObjectURL(blob);
+  const img = /^image\//.test(meta.type);
+  const ov = modal(meta.nom, `<div class="hint" style="margin-bottom:6px">${esc(meta.cat||'')} · ${tailleTxt(meta.taille||blob.size)} · ajouté le ${fdate(meta.date)}</div>
+    ${img ? `<img src="${url}" alt="" style="max-width:100%;display:block;margin:0 auto;border:1px solid #d5dbe3">`
+          : `<iframe src="${url}" style="width:100%;height:70vh;border:1px solid #d5dbe3"></iframe>
+             <p class="hint">Si le PDF ne s'affiche pas ici (téléphone), utilisez « Télécharger ».</p>`}
+    <p><a class="btn sec" href="${url}" download="${esc(meta.nom)}" style="text-decoration:none;display:inline-block">⬇ Télécharger</a></p>`,
+    [{l:'Fermer'}], {nofocus:1});
+  ov.querySelector('.win').style.maxWidth = '960px';
+  const obs = new MutationObserver(()=>{ if(!document.body.contains(ov)){ URL.revokeObjectURL(url); obs.disconnect(); } });
+  obs.observe(document.body, {childList:true});
+}
+/* Vignettes : affichage asynchrone dans un conteneur */
+function vignettes(box, plans, enAttente, onRemove){
+  if(!plans.length){ box.innerHTML = '<div class="empty" style="padding:8px">Aucun plan ni document.</div>'; return; }
+  box.innerHTML = `<div class="plans">${plans.map(p=>`<div class="plan" data-id="${p.id}">
+      <div class="th">${/^image\//.test(p.type) ? '' : '<span>📄<br>PDF</span>'}</div>
+      <div class="pn" title="${esc(p.nom)}">${esc(p.nom)}</div>
+      <div class="pc">${esc(p.cat||'')} · ${tailleTxt(p.taille||0)}</div>
+      <div class="pa"><button type="button" class="btn sm sec" data-voir="${p.id}">👁 Voir</button>${onRemove?` <button type="button" class="btn sm red" data-retirer="${p.id}">🗑</button>`:''}</div>
+    </div>`).join('')}</div>`;
+  plans.forEach(async p=>{
+    if(!/^image\//.test(p.type)) return;
+    try { const b = await blobFichier(p.id, enAttente); if(!b) return;
+      const th = box.querySelector(`.plan[data-id="${p.id}"] .th`); if(th) th.style.backgroundImage = `url(${URL.createObjectURL(b)})`; } catch(e){}
+  });
+  box.querySelectorAll('[data-voir]').forEach(bt=>bt.onclick = ()=>voirFichier(plans.find(p=>p.id===bt.dataset.voir), enAttente));
+  if(onRemove) box.querySelectorAll('[data-retirer]').forEach(bt=>bt.onclick = ()=>onRemove(bt.dataset.retirer));
+}
+function supprimerFichiersBien(b){ (b.plans||[]).forEach(p=>IDB.del(p.id).catch(()=>{})); }
+const blobVersDataURL = b => new Promise((ok, ko)=>{ const r = new FileReader(); r.onload = ()=>ok(r.result); r.onerror = ko; r.readAsDataURL(b); });
+async function dataURLVersBlob(u){ return (await fetch(u)).blob(); }
+
+/* =====================================================================
+   VALEUR D'ACQUISITION ET VALEUR ESTIMÉE D'UN BIEN
+   ===================================================================== */
+const SUGG_AUTRES_ACQ = ['Frais de bornage provisoire','Frais de géomètre (levé provisoire)','Témoins et intermédiaire','Légalisation des signatures','Transport et déplacements','Cadeaux coutumiers'];
+const SUGG_VIAB = ["Ouverture de piste / route d'accès",'Adduction d\'eau / forage','Raccordement électrique','Nivellement / terrassement','Drainage / caniveaux','Défrichage / débroussaillage'];
+const VALO_LIGNES = [
+  ['cloture','Clôture, bornes de protection et panneaux'],
+  ['amenagements','Aménagements et mise en valeur (plantations, constructions)'],
+  ['taxes','Impôts et taxes fonciers payés'],
+  ['juridique','Frais juridiques (notaire, avocat, contentieux)']
+];
+const sommeLignes = L => (L||[]).reduce((s,x)=>s+(+x.mt||0),0);
+function coutAcquisition(b, m2){
+  const V = b.valo || {}; m2 = m2 ?? (+b.superficie||0);
+  const terrain = Math.round((+V.prixM2||0) * m2);
+  return { terrain, total: terrain + (+V.layonnage||0) + (+V.chefferie||0) + sommeLignes(V.autresAcq) };
+}
+function coutImmatBien(b){
+  const c = compte(); let v = 0, det = [];
+  c.immatriculations.filter(i=>i.bien===b.id).forEach(i=>{
+    const e = totEst(i), p = totPaye(i), x = i.statut==='Titre délivré' ? p : Math.max(e, p);
+    v += x; det.push(i.statut==='Titre délivré' ? `payé ${money(p)}` : `estimé ${money(e)}, payé ${money(p)}`);
+  });
+  return {valeur:v, detail:det.join(' ; ')};
+}
+function valeurBien(b){
+  const V = b.valo;
+  if(!V) return +b.valeur || 0;
+  const acq = coutAcquisition(b).total, imm = coutImmatBien(b).valeur;
+  const gard = (+V.gardMensuel||0) * (+V.gardMois||0);
+  return acq + gard + sommeLignes(V.viab) + imm + VALO_LIGNES.reduce((s,[k])=>s+(+V[k]||0),0) + (+V.ajustement||0);
+}
+/* Éditeur de lignes « libellé + montant » */
+function editeurLignes(box, L, sugg, listId, onChange){
+  function draw(){
+    box.innerHTML = `<datalist id="${listId}">${sugg.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>` +
+      L.map((x,i)=>`<div class="ligne"><input type="text" list="${listId}" data-i="${i}" data-f="lib" value="${esc(x.lib||'')}" placeholder="Désignation">
+        <input type="number" step="any" data-i="${i}" data-f="mt" value="${esc(x.mt??'')}" placeholder="Montant">
+        <button type="button" class="btn sm red" data-rm="${i}">✖</button></div>`).join('') +
+      `<button type="button" class="btn sm sec" data-add="1">➕ Ajouter une ligne</button>`;
+    box.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('input', e=>{
+      e.stopPropagation(); const x = L[+el.dataset.i];
+      x[el.dataset.f] = el.dataset.f==='mt' ? (el.value===''?'':Number(el.value)) : el.value; onChange();
+    }));
+    box.querySelectorAll('[data-f]').forEach(el=>el.addEventListener('change', e=>e.stopPropagation()));
+    box.querySelectorAll('[data-rm]').forEach(bt=>bt.onclick=()=>{ L.splice(+bt.dataset.rm,1); draw(); onChange(); });
+    box.querySelector('[data-add]').onclick=()=>{ L.push({lib:'', mt:''}); draw(); onChange(); const ins = box.querySelectorAll('[data-f=lib]'); ins[ins.length-1].focus(); };
+  }
+  draw();
+}
+function tableValeur(b){
+  const V = b.valo; if(!V) return b.valeur ? `<table class="kv"><tr><td>Valeur estimée (saisie directe)</td><td>${money(b.valeur)}</td></tr></table>` : '';
+  const a = coutAcquisition(b), imm = coutImmatBien(b), gard = (+V.gardMensuel||0)*(+V.gardMois||0);
+  const L = (l, v, sub) => v ? `<tr><td${sub?' style="padding-left:22px;font-weight:400"':''}>${esc(l)}</td><td class="num">${money(v)}</td></tr>` : '';
+  const vt = valeurBien(b), marche = (+V.prixMarcheM2||0) * (+b.superficie||0);
+  return `<table class="kv">
+    <tr><td colspan="2" style="background:#e8f0f8">Coût d'acquisition</td></tr>
+    ${L(`Terrain : ${nb(V.prixM2||0)} FCFA/m² × ${nb(b.superficie||0)} m²`, a.terrain, 1)}${L('Frais de layonnage', +V.layonnage, 1)}${L('Frais de signature (chefferie)', +V.chefferie, 1)}
+    ${(V.autresAcq||[]).map(x=>L(x.lib||'Autre frais', +x.mt, 1)).join('')}
+    <tr><td>Total coût d'acquisition</td><td class="num"><b>${money(a.total)}</b></td></tr>
+    <tr><td colspan="2" style="background:#e8f0f8">Autres composantes de la valeur</td></tr>
+    ${L(`Gardiennage : ${money(V.gardMensuel||0)} × ${V.gardMois||0} mois`, gard, 1)}
+    ${(V.viab||[]).map(x=>L('Viabilisation : ' + (x.lib||''), +x.mt, 1)).join('')}
+    ${L("Coût de l'immatriculation" + (imm.detail ? ' (' + imm.detail + ')' : ''), imm.valeur, 1)}
+    ${VALO_LIGNES.map(([k,l])=>L(l, +V[k], 1)).join('')}
+    ${V.ajustement ? `<tr><td style="padding-left:22px;font-weight:400">Ajustement selon le marché</td><td class="num">${money(V.ajustement)}</td></tr>` : ''}
+    <tr><td>Valeur estimée</td><td class="num"><b>${money(vt)}</b></td></tr>
+    ${marche ? `<tr><td>Valeur de marché (${nb(V.prixMarcheM2)} FCFA/m²)</td><td class="num">${money(marche)} <small>(${marche-vt>=0?'plus-value':'moins-value'} : ${money(marche-vt)})</small></td></tr>` : ''}
+  </table>`;
+}
+
+function editerBien(id){
+  const c = compte(), b = id ? c.biens.find(x=>x.id===id) : null;
+  if(id && !b) return;
+  const d = b ? Object.assign({}, b) : {categorie:'Non bâti'};
+  const manual = new Set(b ? (b.manuels || AUTOK.filter(k=>b[k])) : []);
+  const unit0 = d.superficie >= 10000 ? 'ha' : 'm2';
+  const sval0 = d.superficie ? (unit0==='ha' ? d.superficie/10000 : d.superficie) : '';
+  const sel = (n, opts, v) => `<select name="${n}"><option value=""></option>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const txt = (n, v, extra='') => `<input type="text" name="${n}" value="${esc(v||'')}" ${extra}>`;
+  const num = (n, v) => `<input type="number" step="any" min="0" name="${n}" value="${esc(v??'')}">`;
+  const fld = (l, inner, k='', cls='') => `<label class="fld ${cls}" ${k?`id="w_${k}"`:''}><span>${l}${k?`<i class="auto" data-auto="${k}" hidden>auto</i>`:''}</span>${inner}</label>`;
+  const html = `
+  <datalist id="dlLoc">${DB.localites.map(l=>`<option value="${esc(l.nom)}">`).join('')}</datalist>
+  <div class="sect">1. Type de bien</div>
+  <div class="radios">
+    <label><input type="radio" name="categorie" value="Non bâti" ${d.categorie!=='Bâti'?'checked':''}> 🌿 Terrain nu (non bâti)</label>
+    <label><input type="radio" name="categorie" value="Bâti" ${d.categorie==='Bâti'?'checked':''}> 🏠 Immeuble bâti</label>
+  </div>
+  <div class="form">
+    ${fld('Référence automatique', `<div style="display:flex;gap:6px"><input type="text" name="code" value="${esc(d.code||'')}" readonly style="flex:1;font-weight:700;background:#f3f6f9"><button type="button" class="btn sec" id="recalc" hidden title="Recalculer la référence">↻</button></div>`)}
+    ${fld('Nom / désignation (facultatif)', txt('ref', d.ref, 'placeholder="Ex. : Terrain Ndoumbi, Villa Tindamba"'))}
+  </div><div class="hintbox" id="hRef"></div>
+  <div id="secBati"><div class="sect">Construction</div><div class="form">
+    ${fld('Type de construction', sel('typeConstruction', TYPES_BATI, d.typeConstruction))}
+    ${fld('Destination', sel('destination', DESTINATIONS, d.destination || DESTINATIONS[0]))}
+    ${fld('État', sel('etat', ETATS, d.etat))}
+    ${fld('Nombre de niveaux', num('niveaux', d.niveaux))}
+    ${fld('Nombre de pièces', num('pieces', d.pieces))}
+    ${fld('Année de construction', txt('annee', d.annee))}
+    ${fld('N° permis de construire', txt('permis', d.permis))}
+  </div></div>
+  <div class="sect">2. Localisation</div><div class="form">
+    ${fld('Ville / commune / village', txt('ville', d.ville, 'list="dlLoc" autocomplete="off"'))}
+    ${fld('Quartier / lieu-dit (saisie libre)', txt('quartier', d.quartier, 'autocomplete="off"'))}
+    ${fld('Arrondissement', txt('arrondissement', d.arrondissement), 'arrondissement')}
+    ${fld('Département', txt('departement', d.departement), 'departement')}
+    ${fld('Région', sel('region', REGIONS, d.region), 'region')}
+  </div><div class="hintbox" id="hLoc"></div>
+  <div class="sect">3. Superficie, zone et usage</div><div class="form">
+    ${fld('Superficie', `<div style="display:flex;gap:6px"><input type="number" step="any" min="0" name="sval" value="${esc(sval0)}" style="flex:1"><select name="sunit" style="width:auto"><option value="m2" ${unit0==='m2'?'selected':''}>m²</option><option value="are">ares</option><option value="ha" ${unit0==='ha'?'selected':''}>ha</option></select></div><small id="conv" class="hint"></small>`)}
+    ${fld('Zone', sel('zone', ZONES, d.zone), 'zone')}
+    ${fld('Usage', sel('usage', USAGES, d.usage), 'usage')}
+  </div><div class="hintbox" id="hUsage"></div>
+  <div class="sect">4. Situation foncière</div><div class="form">
+    ${fld('Situation foncière', sel('statutJuridique', SITUATIONS, d.statutJuridique))}
+    ${fld('N° titre foncier', txt('tf', d.tf))}
+    <div id="w_occ">${fld('Occupation du terrain', sel('occupation', OCCUPATIONS, d.occupation))}</div>
+  </div><div class="hintbox" id="hFonc"></div>
+  <div class="sect">5. Plans et documents</div>
+  <div class="form">
+    <label class="fld"><span>Type de document</span><select id="plCat">${CAT_PLANS.map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>
+    <label class="fld"><span>Importer des fichiers (images ou PDF)</span><input type="file" id="plFile" accept="image/*,application/pdf" multiple></label>
+  </div>
+  <div id="plList" style="margin-top:8px"></div>
+  <div class="sect">6. Valeur d'acquisition</div>
+  <div id="btnAchat"></div>
+  <div class="form">
+    <label class="fld"><span>Prix moyen du mètre carré (FCFA/m²)</span><input type="number" step="any" min="0" data-v="prixM2"></label>
+    <div class="fld"><span>Montant du terrain</span><div id="vTerrain" class="vcalc"></div></div>
+    <label class="fld"><span>Frais de layonnage</span><input type="number" step="any" min="0" data-v="layonnage"></label>
+    <label class="fld"><span>Frais de signature (chefferie)</span><input type="number" step="any" min="0" data-v="chefferie"></label>
+    <div class="fld full"><span>Autres frais (désignation et montant)</span><div id="vAutres"></div></div>
+  </div>
+  <div class="total-line">Coût d'acquisition : <b id="vAcq"></b></div>
+  <div class="sect">7. Valeur estimée</div>
+  <div class="form">
+    <div class="fld"><span>Coût d'acquisition</span><div id="vAcq2" class="vcalc"></div></div>
+    <div class="fld"><span>Coût de l'immatriculation (dossiers du bien)</span><div id="vImm" class="vcalc"></div></div>
+    <label class="fld"><span>Gardiennage : coût mensuel</span><input type="number" step="any" min="0" data-v="gardMensuel"></label>
+    <label class="fld"><span>Gardiennage : nombre de mois</span><input type="number" step="any" min="0" data-v="gardMois"></label>
+    <div class="fld full"><span>Dépenses de viabilisation</span><div id="vViab"></div></div>
+    ${VALO_LIGNES.map(([k,l])=>`<label class="fld"><span>${esc(l)}</span><input type="number" step="any" min="0" data-v="${k}"></label>`).join('')}
+    <label class="fld"><span>Ajustement selon le marché (+ ou –)</span><input type="number" step="any" data-v="ajustement"></label>
+    <label class="fld"><span>Prix du m² sur le marché local (comparaison)</span><input type="number" step="any" min="0" data-v="prixMarcheM2"></label>
+  </div>
+  <div class="total-line">Valeur estimée : <b id="vTot"></b> <span id="vMarche"></span></div>
+  <div class="form" style="margin-top:8px">${fld('Description (limites, voisins, aménagements…)', `<textarea name="description">${esc(d.description||'')}</textarea>`, '', 'full')}</div>`;
+
+  const ov = modal(id ? 'Modifier le bien' : 'Nouveau bien', html, [
+    {l:'Annuler', cls:'sec'},
+    {l:'Enregistrer', fn:()=>enregistrer()}
+  ]);
+  ov.querySelector('.win').style.maxWidth = '820px';
+  const g = n => ov.querySelector(`[name="${n}"]`);
+  // Plans : ajouts et retraits appliqués à l'enregistrement
+  let plans = (b && b.plans ? b.plans.slice() : []);
+  const enAttente = {}, retires = [];
+  const dessinerPlans = ()=>vignettes(ov.querySelector('#plList'), plans, enAttente, id=>{
+    plans = plans.filter(p=>p.id!==id);
+    if(enAttente[id]) delete enAttente[id]; else retires.push(id);
+    dessinerPlans();
+  });
+  ov.querySelector('#plFile').addEventListener('change', async e=>{
+    e.stopPropagation();
+    const files = [...e.target.files], cat = ov.querySelector('#plCat').value;
+    for(const f0 of files){
+      if(!/^image\//.test(f0.type) && f0.type !== 'application/pdf'){ toast('Format non accepté : ' + f0.name); continue; }
+      const f = await preparerFichier(f0), pid = uid();
+      enAttente[pid] = f;
+      plans.push({id:pid, nom:f.name, type:f.type, taille:f.size, date:todayISO(), cat});
+    }
+    e.target.value = ''; dessinerPlans();
+    if(files.length) toast(files.length + ' fichier(s) ajouté(s) : enregistrez le bien pour les conserver.');
+  });
+  dessinerPlans();
+  const P = DB.params;
+  let m2 = null, locTrouvee = null;
+  // Valeur d'acquisition et valeur estimée
+  const V = JSON.parse(JSON.stringify(d.valo || {}));
+  V.autresAcq = V.autresAcq || []; V.viab = V.viab || [];
+  if(!d.valo && +d.valeur) V.autresAcq.push({lib:'Valeur saisie précédemment', mt:+d.valeur});
+  ov.querySelectorAll('[data-v]').forEach(el=>{ el.value = V[el.dataset.v] ?? ''; el.addEventListener('input', e=>{ e.stopPropagation(); V[el.dataset.v] = el.value===''?'':Number(el.value); majValeur(); }); el.addEventListener('change', e=>e.stopPropagation()); });
+  editeurLignes(ov.querySelector('#vAutres'), V.autresAcq, SUGG_AUTRES_ACQ, 'dlAutresAcq', ()=>majValeur());
+  editeurLignes(ov.querySelector('#vViab'), V.viab, SUGG_VIAB, 'dlViab', ()=>majValeur());
+  const achatLie = b && c.achats.find(a=>a.bien===b.id);
+  if(achatLie){
+    const ba = document.createElement('button'); ba.type = 'button'; ba.className = 'btn sm sec'; ba.style.marginBottom = '6px';
+    ba.textContent = `↧ Reprendre l'achat enregistré (${money(achatLie.prix)}, ${fdate(achatLie.date)})`;
+    ba.onclick = ()=>{
+      if(m2){ V.prixM2 = Math.round((+achatLie.prix||0)/m2*100)/100; }
+      else V.autresAcq.push({lib:'Prix d\'achat', mt:+achatLie.prix||0});
+      if(+achatLie.fraisCoutumiers) V.chefferie = +achatLie.fraisCoutumiers;
+      [['Frais de notaire', achatLie.fraisNotaire], ['Droits d\'enregistrement', achatLie.droits], ['Autres frais de l\'achat', achatLie.autresFrais]]
+        .forEach(([l,v])=>{ if(+v) V.autresAcq.push({lib:l, mt:+v}); });
+      ov.querySelectorAll('[data-v]').forEach(el=>el.value = V[el.dataset.v] ?? '');
+      editeurLignes(ov.querySelector('#vAutres'), V.autresAcq, SUGG_AUTRES_ACQ, 'dlAutresAcq', ()=>majValeur());
+      majValeur(); toast("Montants repris de l'achat : vérifiez-les.");
+    };
+    ov.querySelector('#btnAchat').appendChild(ba);
+  }
+  function majValeur(){
+    const tmp = {id: b ? b.id : '__nouveau', superficie: m2 || 0, valo: V};
+    const a = coutAcquisition(tmp, m2 || 0), imm = b ? coutImmatBien(b) : {valeur:0, detail:''};
+    ov.querySelector('#vTerrain').textContent = m2 ? `${money(a.terrain)} (${nb(m2)} m²)` : (V.prixM2 ? 'Indiquez la superficie' : '—');
+    ov.querySelector('#vAcq').textContent = money(a.total);
+    ov.querySelector('#vAcq2').textContent = money(a.total);
+    ov.querySelector('#vImm').innerHTML = b ? `${money(imm.valeur)}${imm.detail?'<br><small>'+esc(imm.detail)+'</small>':'<br><small>aucun dossier</small>'}` : '<small>calculé après création du dossier d\'immatriculation</small>';
+    const tot = a.total + (+V.gardMensuel||0)*(+V.gardMois||0) + sommeLignes(V.viab) + imm.valeur + VALO_LIGNES.reduce((s,[k])=>s+(+V[k]||0),0) + (+V.ajustement||0);
+    ov.querySelector('#vTot').textContent = money(tot);
+    const marche = (+V.prixMarcheM2||0) * (m2||0);
+    ov.querySelector('#vMarche').innerHTML = marche ? `· marché : ${money(marche)} (${marche-tot>=0?'plus-value':'moins-value'} ${money(marche-tot)})` : '';
+  }
+
+  function setAuto(k, v){
+    const badge = ov.querySelector(`[data-auto="${k}"]`);
+    if(manual.has(k) || !v){ if(badge && !manual.has(k)) badge.hidden = true; return; }
+    g(k).value = v; if(badge) badge.hidden = false;
+  }
+  function maj(){
+    const cat = ov.querySelector('[name=categorie]:checked').value;
+    ov.querySelector('#secBati').hidden = cat !== 'Bâti';
+    // Superficie
+    const sv = parseFloat(g('sval').value), u = g('sunit').value;
+    m2 = isNaN(sv) ? null : sv * (u==='ha' ? 10000 : u==='are' ? 100 : 1);
+    const ha = m2 === null ? null : m2 / 10000;
+    ov.querySelector('#conv').textContent = m2 ? '= ' + nb(m2) + ' m² = ' + nb(ha) + ' ha' : '';
+    // Localisation -> zone
+    locTrouvee = trouverLocalite(g('ville').value);
+    let zoneProp = '', hl = '';
+    if(locTrouvee){
+      zoneProp = locTrouvee.zone;
+      hl = `📍 « ${esc(locTrouvee.nom)} » est enregistrée en zone <b>${esc(locTrouvee.zone.toLowerCase())}</b> dans le référentiel des localités.`;
+      setAuto('region', locTrouvee.region); setAuto('departement', locTrouvee.departement); setAuto('arrondissement', locTrouvee.arrondissement);
+    } else if(g('ville').value.trim()){
+      zoneProp = 'Rurale';
+      hl = `📍 Localité absente du référentiel : zone <b>rurale</b> proposée par défaut. Corrigez si besoin ; votre choix sera mémorisé pour les prochaines saisies.`;
+    } else hl = 'Renseignez la ville, la commune ou le village : la zone sera déduite automatiquement. Le quartier ou lieu-dit reste une saisie libre.';
+    setAuto('zone', zoneProp);
+    ov.querySelector('#hLoc').innerHTML = hl;
+    // Zone + superficie -> usage
+    const zone = g('zone').value; let up = '', hu = '';
+    if(cat === 'Bâti'){
+      const t = g('typeConstruction').value;
+      up = /commercial|boutique/i.test(t) ? 'Commercial' : /bureau/i.test(t) ? 'Professionnel / bureaux' : /entrep/i.test(t) ? 'Industriel / entrepôt' : /agricole/i.test(t) ? 'Agricole' : /mixte/i.test(t) ? 'Mixte (habitation et commerce)' : 'Habitation';
+      hu = `🏠 Usage déduit du type de construction : <b>${up.toLowerCase()}</b>.`;
+    } else if(zone === 'Rurale'){
+      if(ha !== null && ha >= P.seuilAgricoleHa){ up = 'Agricole'; hu = `🌾 Terrain rural de ${nb(ha)} ha (${P.seuilAgricoleHa} ha ou plus) : usage <b>agricole</b> proposé.`; }
+      else if(ha !== null){ up = 'Habitation'; hu = `🏡 Terrain rural de moins de ${P.seuilAgricoleHa} ha : usage <b>habitation</b> proposé.`; }
+      else hu = `Indiquez la superficie : à partir de ${P.seuilAgricoleHa} ha, un terrain rural est classé à usage agricole.`;
+    } else if(zone){ up = 'Habitation'; hu = `🏙 Terrain en zone ${zone.toLowerCase()} : usage <b>habitation</b> proposé.`; }
+    setAuto('usage', up);
+    if(zone === 'Urbaine' || zone === 'Périurbaine') hu += `<br>📄 En zone urbaine, le certificat d'urbanisme est exigé pour toute transaction immobilière (loi n° 2004/003 du 21 avril 2004).`;
+    if(manual.has('usage') && up && g('usage').value !== up) hu += `<br>✏️ Usage choisi manuellement (proposition : ${up.toLowerCase()}).`;
+    ov.querySelector('#hUsage').innerHTML = hu;
+    // Situation foncière
+    const st = g('statutJuridique').value, titre = st.startsWith('Titré');
+    g('tf').disabled = !titre;
+    const nonTitre = !st || st.startsWith('Non titré') || st.startsWith('En cours');
+    ov.querySelector('#w_occ').hidden = !nonTitre;
+    const occ = g('occupation').value; let hf = '';
+    if(titre) hf = '✅ Terrain titré : vente, location et hypothèque possibles. Lors d\'une vente, prévoir la mutation du titre foncier.';
+    else if(st.startsWith('Concession provisoire')) hf = '⏳ Concession provisoire : mise en valeur à réaliser dans le délai fixé (5 ans au plus, décret n° 76/166, art. 3). La vente du terrain pendant cette période met fin à la concession.';
+    else if(st.startsWith('Concession définitive')) hf = '📜 Concession définitive : vous pouvez engager l\'immatriculation pour obtenir le titre foncier.';
+    else if(nonTitre){
+      if(occ.startsWith('Occupé')) hf = '🏷 Domaine national de 1re catégorie (terre occupée ou exploitée) : le titre foncier s\'obtient par <b>immatriculation directe</b> (décret n° 76/165 modifié par le décret n° 2005/481).';
+      else if(occ.startsWith('Libre')) hf = '🏷 Domaine national de 2e catégorie (terre libre de toute occupation) : accès par <b>concession</b> provisoire puis définitive (décret n° 76/166). ' +
+        (ha !== null ? (ha > P.seuilConcessionHa ? `Avec ${nb(ha)} ha, la concession est accordée par <b>décret présidentiel</b> (plus de ${P.seuilConcessionHa} ha).` : `Avec ${nb(ha)} ha, la concession est accordée par <b>arrêté du ministre chargé des domaines</b> (moins de ${P.seuilConcessionHa} ha).`) : '');
+      else hf = 'Précisez si le terrain est occupé ou exploité, ou libre de toute occupation : cela détermine la voie d\'accès au titre foncier.';
+      if(st.startsWith('Non titré') || !st) hf += '<br>⚠ En droit, un terrain non immatriculé au nom du vendeur ne peut être ni vendu ni loué (ordonnance n° 74-1, art. 8). En pratique, enregistrez la cession dans Achats (mode « Cession de droits coutumiers ») et suivez sa régularisation.';
+    }
+    ov.querySelector('#hFonc').innerHTML = hf;
+    majValeur();
+    // Référence automatique
+    const pre = prefixeBien({categorie:cat, zone, typeConstruction:g('typeConstruction').value, destination:g('destination').value});
+    const rc = ov.querySelector('#recalc'); let hr = '';
+    if(!b){ g('code').value = prochaineRef(c, pre); hr = `🔖 Référence attribuée à l'enregistrement : <b>${esc(g('code').value)}</b> (${esc(libellePrefixe(cat, zone, g('typeConstruction').value, g('destination').value))}).`; }
+    else if(prefixeDe(b.code) !== pre && !recalcule){ rc.hidden = false; hr = `🔖 Les caractéristiques correspondent maintenant au préfixe <b>${esc(pre)}</b>. Touchez ↻ pour attribuer une nouvelle référence.`; }
+    else rc.hidden = true;
+    ov.querySelector('#hRef').innerHTML = hr;
+  }
+  let recalcule = false;
+  ov.querySelector('#recalc').onclick = ()=>{
+    const cat = ov.querySelector('[name=categorie]:checked').value;
+    g('code').value = prochaineRef(c, prefixeBien({categorie:cat, zone:g('zone').value, typeConstruction:g('typeConstruction').value, destination:g('destination').value}));
+    recalcule = true; maj();
+    ov.querySelector('#hRef').innerHTML = `🔖 Nouvelle référence : <b>${esc(g('code').value)}</b> (ancienne : ${esc(b.code||'—')}), attribuée à l'enregistrement.`;
+  };
+  const onUser = e => {
+    const n = e.target.name;
+    if(AUTOK.includes(n)){
+      if(e.target.value === '') manual.delete(n); else manual.add(n);
+      const badge = ov.querySelector(`[data-auto="${n}"]`); if(badge) badge.hidden = true;
+    }
+    maj();
+  };
+  ov.addEventListener('input', onUser); ov.addEventListener('change', onUser);
+
+  function enregistrer(){
+    const v = n => (g(n) ? g(n).value.trim() : '');
+    const o = {categorie: ov.querySelector('[name=categorie]:checked').value};
+    ['ref','ville','quartier','arrondissement','departement','region','zone','usage','statutJuridique','occupation','tf','description'].forEach(k=>o[k]=v(k));
+    if(o.categorie === 'Bâti') ['typeConstruction','destination','etat','annee','permis'].forEach(k=>o[k]=v(k));
+    else ['typeConstruction','destination','etat','annee','permis','niveaux','pieces'].forEach(k=>o[k]='');
+    if(o.categorie === 'Bâti') ['niveaux','pieces'].forEach(k=>o[k]= v(k)==='' ? '' : Number(v(k)));
+    o.superficie = m2 === null ? '' : Math.round(m2*100)/100;
+    V.autresAcq = V.autresAcq.filter(x=>x.lib || x.mt); V.viab = V.viab.filter(x=>x.lib || x.mt);
+    o.valo = V;
+    o.valeur = Math.round(valeurBien(Object.assign({id: b ? b.id : '__nouveau'}, o)));
+    o.nature = natureBien(o);
+    o.manuels = [...manual];
+    o.plans = plans;
+    const bienId = b ? b.id : uid();
+    Promise.all([
+      ...Object.entries(enAttente).map(([pid, blob])=>IDB.put({id:pid, bienId, compteId:c.id, data:blob})),
+      ...retires.map(pid=>IDB.del(pid))
+    ]).catch(err=>toast("Les plans n'ont pas pu être enregistrés : " + (err && err.message || err)));
+    // Mémoriser la localité dans le référentiel
+    const nomLoc = o.ville;
+    if(nomLoc && o.zone){
+      const ex = trouverLocalite(nomLoc);
+      if(!ex){
+        DB.localites.push({nom:nomLoc, zone:o.zone, commune:nomLoc, arrondissement:o.arrondissement, departement:o.departement, region:o.region});
+        log(`Référentiel : ajout de la localité ${nomLoc} (zone ${o.zone.toLowerCase()})`);
+      } else {
+        if(manual.has('zone') && ex.zone !== o.zone){ ex.zone = o.zone; log(`Référentiel : ${ex.nom} passe en zone ${o.zone.toLowerCase()}`); }
+        ['arrondissement','departement','region'].forEach(k=>{ if(!ex[k] && o[k]) ex[k] = o[k]; });
+      }
+    }
+    // Attribution définitive de la référence (le compteur avance à l'enregistrement)
+    if(!b || recalcule) o.code = attribuerRef(c, prefixeBien(o));
+    if(b){ const anc = b.code; Object.assign(b, o, {modifie:new Date().toISOString()}); log('Modification bien : ' + nomBien(b) + (recalcule ? ` (ancienne référence ${anc})` : '')); }
+    else { c.biens.push(Object.assign({id:bienId, cree:new Date().toISOString()}, o)); log('Ajout bien : ' + nomBien(o)); }
+    if(Object.keys(enAttente).length) log(`Plans ajoutés (${Object.keys(enAttente).length}) : ${nomBien(o)}`);
+    save(); render(); toast('Bien enregistré.');
+  }
+  maj();
+}
+
+/* =====================================================================
+   PARAMÈTRES ET RÉFÉRENTIEL DES LOCALITÉS (adm)
+   ===================================================================== */
+function parametres(){
+  const ov = modal('Paramètres et localités', '<div id="parBox"></div>', [{l:'Fermer'}], {nofocus:1});
+  ov.querySelector('.win').style.maxWidth = '820px';
+  const box = ov.querySelector('#parBox');
+  let q = '';
+  function draw(){
+    const P = DB.params;
+    const rows = DB.localites.map((l,i)=>[l,i]).filter(([l])=>!q || norm(l.nom+' '+l.region+' '+l.departement).includes(norm(q))).sort((a,b)=>a[0].nom.localeCompare(b[0].nom,'fr'));
+    box.innerHTML = `<div class="sect">Règles de déduction</div><div class="form">
+      <label class="fld"><span>Seuil « usage agricole » en zone rurale (ha)</span><input type="number" step="any" min="0" id="pSa" value="${P.seuilAgricoleHa}"></label>
+      <label class="fld"><span>Seuil concession : arrêté / décret (ha)</span><input type="number" step="any" min="0" id="pSc" value="${P.seuilConcessionHa}"></label></div>
+      <div style="margin-top:6px"><button class="btn" id="pSave">Enregistrer les règles</button></div>
+      <p class="hint">Le seuil de 50 ha vient du décret n° 76/166 (art. 7). Le seuil agricole est un choix de gestion : adaptez-le à votre usage.</p>
+      <div class="sect">Barème des charges du titre foncier</div>
+      <p class="hint">Valeurs par défaut tirées des sources publiées (loi de finances, MINDCAF, presse). Elles varient selon les années et les localités : vérifiez-les auprès des services des domaines et du cadastre.</p>
+      <div class="tw"><table><tr><th>Élément</th><th>Valeur utilisée</th><th>Référence</th><th>Unité</th></tr>
+      ${BAREME_DEF.map(([k,l,d,u])=>`<tr><td>${esc(l)}</td><td><input type="number" step="any" min="0" data-bar="${k}" value="${B(k)}" style="width:110px;padding:5px;border:1px solid ${B(k)!==d?'#e67e22':'#c8d0db'};border-radius:4px"></td><td class="num">${nb(d)}</td><td>${esc(u)}</td></tr>`).join('')}</table></div>
+      <div style="margin-top:6px"><button class="btn" id="bSave">Enregistrer le barème</button> <button class="btn sec" id="bReset">Valeurs par défaut</button></div>
+      <div class="sect">Préfixes des références automatiques</div>
+      <p class="hint">Format : PRÉFIXE-numéro (ex. TNR-001). La numérotation est propre à chaque préfixe et à chaque compte ; un numéro n'est jamais réattribué.</p>
+      <div class="tw"><table><tr><th>Catégorie de bien</th><th>Préfixe</th></tr>
+      ${CODES_DEF.map(([k,l])=>`<tr><td>${esc(l)}</td><td><input type="text" data-code="${k}" value="${esc(codeDe(k))}" style="width:90px;padding:5px;border:1px solid #c8d0db;border-radius:4px;text-transform:uppercase"></td></tr>`).join('')}</table></div>
+      <div style="margin-top:6px"><button class="btn" id="cSave">Enregistrer les préfixes</button></div>
+      <div class="sect">Référentiel des localités (${DB.localites.length})</div>
+      <p class="hint">Une localité absente est proposée en zone rurale. Chaque nouvelle localité saisie dans une fiche de bien est ajoutée ici automatiquement.</p>
+      <div class="form">
+        <label class="fld"><span>Nom (ville, village, quartier)</span><input type="text" id="lN"></label>
+        <label class="fld"><span>Zone</span><select id="lZ">${ZONES.map(z=>`<option>${z}</option>`).join('')}</select></label>
+        <label class="fld"><span>Arrondissement</span><input type="text" id="lA"></label>
+        <label class="fld"><span>Département</span><input type="text" id="lD"></label>
+        <label class="fld"><span>Région</span><select id="lR"><option value=""></option>${REGIONS.map(r=>`<option>${r}</option>`).join('')}</select></label>
+        <div class="fld" style="justify-content:flex-end"><button class="btn" id="lAdd">➕ Ajouter / mettre à jour</button></div>
+      </div>
+      <div class="bar" style="margin-top:10px"><input type="search" id="lQ" placeholder="Rechercher une localité…" value="${esc(q)}"></div>
+      <div class="tw"><table><tr><th>Localité</th><th>Zone</th><th>Arrondissement</th><th>Département</th><th>Région</th><th></th></tr>
+      ${rows.map(([l,i])=>`<tr><td>${esc(l.nom)}</td><td>${esc(l.zone)}</td><td>${esc(l.arrondissement)}</td><td>${esc(l.departement)}</td><td>${esc(l.region)}</td>
+        <td class="act"><button class="btn sm sec" data-ed="${i}">✏️</button> <button class="btn sm red" data-rm="${i}">🗑</button></td></tr>`).join('')}</table></div>`;
+    box.querySelector('#pSave').onclick = ()=>{
+      const a = Number(box.querySelector('#pSa').value), c2 = Number(box.querySelector('#pSc').value);
+      if(!(a>0) || !(c2>0)){ toast('Valeurs invalides.'); return; }
+      P.seuilAgricoleHa = a; P.seuilConcessionHa = c2; log(`Paramètres : seuil agricole ${a} ha, seuil concession ${c2} ha`); save(); toast('Règles enregistrées.');
+    };
+    box.querySelector('#bSave').onclick = ()=>{
+      const bar = {}; box.querySelectorAll('[data-bar]').forEach(i=>{ bar[i.dataset.bar] = i.value===''?'':Number(i.value); });
+      DB.params.bareme = bar; log('Paramètres : barème des charges du TF modifié'); save(); toast('Barème enregistré. Utilisez « Recalculer » dans chaque dossier.');
+    };
+    box.querySelector('#bReset').onclick = ()=>confirmer('Revenir aux valeurs par défaut du barème ?', ()=>{ DB.params.bareme = {}; save(); draw(); });
+    box.querySelector('#cSave').onclick = ()=>{
+      const codes = {}, vus = new Set();
+      for(const inp of box.querySelectorAll('[data-code]')){
+        const v = inp.value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+        if(!v){ toast('Préfixe vide pour : ' + CODES_DEF.find(x=>x[0]===inp.dataset.code)[1]); return; }
+        if(vus.has(v)){ toast('Préfixe en double : ' + v); return; }
+        vus.add(v); codes[inp.dataset.code] = v;
+      }
+      DB.params.codes = codes; log('Paramètres : préfixes des références modifiés'); save(); draw(); toast('Préfixes enregistrés (pour les nouveaux biens).');
+    };
+    box.querySelector('#lQ').oninput = e=>{ q = e.target.value; const pos = e.target.selectionStart; draw(); const s2 = box.querySelector('#lQ'); s2.focus(); s2.setSelectionRange(pos,pos); };
+    box.querySelector('#lAdd').onclick = ()=>{
+      const nom = box.querySelector('#lN').value.trim(); if(!nom){ toast('Nom obligatoire.'); return; }
+      const o = {nom, zone:box.querySelector('#lZ').value, arrondissement:box.querySelector('#lA').value.trim(), departement:box.querySelector('#lD').value.trim(), region:box.querySelector('#lR').value};
+      const ex = trouverLocalite(nom);
+      if(ex) Object.assign(ex, o); else DB.localites.push(Object.assign({commune:''}, o));
+      log(`Référentiel : ${ex?'mise à jour':'ajout'} de ${nom} (zone ${o.zone.toLowerCase()})`); save(); draw(); toast('Localité enregistrée.');
+    };
+    box.querySelectorAll('[data-ed]').forEach(bt=>bt.onclick=()=>{
+      const l = DB.localites[bt.dataset.ed];
+      box.querySelector('#lN').value = l.nom; box.querySelector('#lZ').value = l.zone; box.querySelector('#lA').value = l.arrondissement||'';
+      box.querySelector('#lD').value = l.departement||''; box.querySelector('#lR').value = l.region||''; box.querySelector('#lN').focus();
+    });
+    box.querySelectorAll('[data-rm]').forEach(bt=>bt.onclick=()=>{
+      const l = DB.localites[bt.dataset.rm];
+      confirmer(`Retirer « ${esc(l.nom)} » du référentiel ?`, ()=>{ DB.localites.splice(+bt.dataset.rm,1); log('Référentiel : suppression de ' + l.nom); save(); draw(); });
+    });
+  }
+  draw();
+}
+
+/* =====================================================================
+   CHARGES DU TITRE FONCIER (estimation par phase + suivi des paiements)
+   ===================================================================== */
+const BAREME_DEF = [
+  ['ouverture','Ouverture du dossier (pratique observée ; 3 000 officiels)',60000,'FCFA/dossier'],
+  ['timbre','Timbre fiscal de la demande',1000,'FCFA'],
+  ['chefNotables','Frais de la chefferie (chef et notables)',80000,'FCFA/dossier'],
+  ['ration','Ration à la chefferie (nourriture et boissons)',50000,'FCFA/dossier'],
+  ['transport','Transport des membres de la commission',25000,'FCFA/dossier'],
+  ['miseEnValeur','Constat de mise en valeur (négocié, moyenne)',300000,'FCFA/dossier'],
+  ['etatCession','État de cession (cadastre)',55000,'FCFA/dossier'],
+  ['bornUrbBase','Bornage urbain : forfait jusqu\'à 5 000 m²',25000,'FCFA'],
+  ['bornUrbAre','Bornage urbain : par are au-delà de 5 000 m²',2500,'FCFA/are'],
+  ['bornRur5','Bornage rural : jusqu\'à 5 ha',25000,'FCFA'],
+  ['bornRur20','Bornage rural : de 5 à 20 ha',50000,'FCFA'],
+  ['bornRurHa','Bornage rural : par ha au-delà de 20 ha',10000,'FCFA/ha'],
+  ['borne','Implantation d\'une borne',5000,'FCFA/borne'],
+  ['majoration','Majoration des travaux cadastraux',10,'%'],
+  ['rgnc','Dossier technique : rattachement au RGNC (forfait)',55500,'FCFA'],
+  ['station','Dossier technique : station totale (par jour)',15000,'FCFA/jour'],
+  ['leve','Dossier technique : levé topographique (par station)',10000,'FCFA/station'],
+  ['pv','Dossier technique : rédaction des procès-verbaux (par dossier)',5000,'FCFA/dossier'],
+  ['nbPV','Dossier technique : nombre de procès-verbaux',3,'dossiers'],
+  ['tirage','Dossier technique : tirage des plans et feuilles de calculs',30000,'FCFA'],
+  ['traitement','Dossier technique : traitement',30000,'FCFA'],
+  ['administratif','Dossier administratif (copies, légalisations, transmissions)',20000,'FCFA'],
+  ['redevUrb','Redevance foncière directe, zone urbaine',10,'FCFA/m²'],
+  ['redevUrbMin','Minimum, zone urbaine',5000,'FCFA'],
+  ['redevRur','Redevance foncière directe, zone rurale',1,'FCFA/m²'],
+  ['redevRurMin','Minimum, zone rurale',3000,'FCFA'],
+  ['concResU','Concession – résidentiel (urbain)',200,'FCFA/m²'], ['concResR','Concession – résidentiel (rural)',100,'FCFA/m²'],
+  ['concComU','Concession – commercial (urbain)',300,'FCFA/m²'], ['concComR','Concession – commercial (rural)',150,'FCFA/m²'],
+  ['concIndU','Concession – industriel (urbain)',90,'FCFA/m²'], ['concIndR','Concession – industriel (rural)',45,'FCFA/m²'],
+  ['concAgr','Concession – agricole',1,'FCFA/m²'],
+  ['imprevus','Imprévus',10,'%']
+];
+const B = k => { const v = DB.params.bareme && DB.params.bareme[k]; return v===undefined||v==='' ? BAREME_DEF.find(x=>x[0]===k)[2] : Number(v); };
+const PHASES = {
+  'Directe':[['p1','1. Convocation de la commission (ouverture, descente, chef et notables, mise en valeur)'],['p2','2. Dossier technique (cadastre)'],['p3','3. Dossier administratif'],['p4',"4. Note de frais d'établissement du titre foncier"],['p5','5. Autres frais']],
+  'Par concession':[['p1','1. Dépôt de la demande de concession'],['p2','2. Convocation et descente de la commission consultative'],['p3','3. Dossier technique (cadastre)'],['p4','4. Dossier administratif (concession provisoire)'],['p5','5. Mise en valeur et constat'],['p6','6. Concession définitive (redevance de base)'],['p7',"7. Note de frais d'établissement du titre foncier"],['p8','8. Autres frais']]
+};
+/* Grilles relevées sur le devis du service départemental du cadastre du Lom-et-Djérem (29/10/2026) :
+   2 700 m² → 13 stations ; 3 500 m² → 13 ; 1,3 ha → 18 ; 2 ha → 20. Interpolation entre les points, prolongement au-delà. */
+const GRILLE_STATIONS = [[2700,13],[3500,13],[13000,18],[20000,20]];
+const GRILLE_REPORT = [[2700,30000],[13000,30000],[20000,50000]];
+const GRILLE_TRAITDON = [[2700,30000],[3500,35000],[13000,40000],[20000,45000]];
+function grille(pts, m2, pente_moyenne){
+  if(!m2 || m2 <= pts[0][0]) return pts[0][1];
+  for(let i=1;i<pts.length;i++) if(m2 <= pts[i][0]){ const [a,va]=pts[i-1], [b,vb]=pts[i]; return va + (vb-va)*(m2-a)/(b-a); }
+  const [a,va] = pente_moyenne ? pts[0] : pts[pts.length-2], [b,vb] = pts[pts.length-1]; return vb + (vb-va)*(m2-b)/(b-a);
+}
+const arr5000 = v => Math.round(v/5000)*5000;
+const arr50000 = v => Math.round(v/50000)*50000;
+/* Frais de commission observés (Diang, oct. 2026) : 0,27 et 0,35 ha → 250 000 ; 1,3 ha → 350 000 ; 2 ha → 550 000 */
+const GRILLE_COMMISSION = [[2700,250000],[3500,250000],[13000,350000],[20000,550000]];
+function bornage(m2, rural){
+  if(!m2) return 0;
+  if(rural){ const ha = m2/10000; return ha<=5 ? B('bornRur5') : ha<=20 ? B('bornRur20') : B('bornRur20') + Math.ceil(ha-20)*B('bornRurHa'); }
+  return B('bornUrbBase') + Math.max(0, Math.ceil((m2-5000)/100))*B('bornUrbAre');
+}
+function redevance(m2, rural){ return rural ? Math.max(B('redevRurMin'), Math.round(m2*B('redevRur'))) : Math.max(B('redevUrbMin'), Math.round(m2*B('redevUrb'))); }
+function tauxConcession(usage, rural){
+  const u = usage||'';
+  if(/Agricole|Pâturage|Forestier/.test(u)) return ['agricole', B('concAgr')];
+  if(/Industriel/.test(u)) return ['industriel', B(rural?'concIndR':'concIndU')];
+  if(/Commercial|bureaux|Mixte/.test(u)) return ['commercial', B(rural?'concComR':'concComU')];
+  return ['résidentiel', B(rural?'concResR':'concResU')];
+}
+/* Postes calculés à partir du bien et du barème */
+function postesAuto(im){
+  const b = compte().biens.find(x=>x.id===im.bien) || {}, m2 = +b.superficie || 0, ha = m2/10000;
+  const rural = b.zone === 'Rurale', zt = rural ? 'rurale' : 'urbaine';
+  const nbB = Math.max(4, 4 + Math.floor(ha));
+  const born = bornage(m2, rural), bornes = nbB*B('borne'), maj = Math.round((born+bornes)*B('majoration')/100);
+  const conc = im.mode === 'Par concession';
+  const P = [];
+  const add = (key, phase, lib, base, est, src) => P.push({key, phase, lib, base, est:Math.round(est||0), src});
+  const addQ = (key, phase, lib, unite, qte, pu, src) => P.push({key, phase, lib, base:unite, unite, qte, pu, est:Math.round(qte*pu), src});
+  const OBS = 'pratique observée', NEG = 'négocié';
+  // Phases (directe / concession)
+  const ph = conc ? {dep:'p1', com:'p2', tech:'p3', adm:'p4', mev:'p5', def:'p6', tf:'p7', aut:'p8'}
+                  : {dep:'p1', com:'p1', tech:'p2', adm:'p3', mev:'p1', tf:'p4', aut:'p5'};
+  // 1. Ouverture et descente de la commission
+  add('ouv', ph.dep, "Ouverture du dossier", `Pratique observée (dont ${money(3000)} officiels au receveur des domaines)`, B('ouverture'), OBS);
+  if(conc) add('prog', ph.dep, 'Croquis et programme de mise en valeur', 'Selon le projet', 0, 'à renseigner');
+  const extC = m2 > 20000 ? ' – prolongé au-delà de 2 ha, à négocier' : '';
+  add('com', ph.com, 'Frais de la commission consultative', `Selon la superficie (${m2?surfaceTxt(m2):'superficie ?'})${extC}`, arr50000(grille(GRILLE_COMMISSION, m2, true)), OBS);
+  add('chef', ph.com, 'Frais de la chefferie (chef et notables)', 'Par dossier', B('chefNotables'), OBS);
+  add('ration', ph.com, 'Ration à la chefferie (nourriture et boissons)', 'Par dossier', B('ration'), OBS);
+  add('transport', ph.com, 'Transport des membres de la commission', 'Par dossier', B('transport'), OBS);
+  if(!conc) add('mev', ph.mev, 'Constat de mise en valeur', 'Négocié sur le terrain (moyenne observée)', B('miseEnValeur'), NEG);
+  if(ha > 10) add('nonobj', ph.com, 'Lettre de non-objection du chef de 1er degré', 'Obligatoire au-delà de 10 ha', 0, 'à renseigner');
+  // 2. Dossier technique (devis du cadastre)
+  const ext = m2 > 20000 ? ' (prolongé au-delà de 2 ha)' : '', srcDev = 'devis cadastre';
+  const nSt = Math.round(grille(GRILLE_STATIONS, m2));
+  addQ('rgnc', ph.tech, 'Rattachement au RGNC', 'Forfait', 1, B('rgnc'), srcDev);
+  addQ('station', ph.tech, 'Station totale', 'Jour', 1, B('station'), srcDev);
+  addQ('leve', ph.tech, 'Levé topographique', 'Station' + (m2?'':' (superficie ?)') + ext, nSt, B('leve'), srcDev);
+  add('report', ph.tech, 'Report graphique', 'Forfait selon superficie' + ext, arr5000(grille(GRILLE_REPORT, m2)), srcDev);
+  add('traitdon', ph.tech, 'Traitement des données', 'Forfait selon superficie' + ext, arr5000(grille(GRILLE_TRAITDON, m2)), srcDev);
+  addQ('pvtech', ph.tech, 'Rédaction des procès-verbaux', 'Dossier', B('nbPV'), B('pv'), srcDev);
+  add('tirage', ph.tech, 'Tirage des plans et feuilles de calculs', 'Forfait', B('tirage'), srcDev);
+  add('trait', ph.tech, 'Traitement', 'Forfait', B('traitement'), srcDev);
+  add('etat', ph.tech, "État de cession (cadastre)", 'Par dossier ; complément possible après la superficie exacte', B('etatCession'), OBS);
+  add('layons', ph.tech, 'Layons, creusage et transport des bornes', 'À la charge du requérant (main-d\'œuvre, bornes)', 0, 'à renseigner');
+  // 3. Dossier administratif
+  add('timb', ph.adm, 'Timbre fiscal de la demande', 'Original de la demande', B('timbre'), 'barème');
+  add('adm', ph.adm, conc ? 'Dossier administratif et acte de concession provisoire' : 'Procès-verbaux, transmissions, légalisations, copies', 'Forfait', B('administratif'), 'forfait à ajuster');
+  if(!conc) add('cpdfc', ph.adm, 'CPDFC-AR', 'Établi après la commission consultative', 0, 'à renseigner');
+  // Concession : mise en valeur et concession définitive
+  if(conc){
+    add('constat', ph.mev, 'Constat de mise en valeur (nouvelle descente)', 'Commission consultative, selon la superficie', arr50000(grille(GRILLE_COMMISSION, m2, true)), OBS);
+    add('invest', ph.mev, 'Investissements de mise en valeur', 'Selon le cahier des charges', 0, 'à renseigner');
+    const [aff, t] = tauxConcession(b.usage, rural);
+    add('concdef', ph.def, 'Redevance de base de la concession définitive', `${m2 ? nb(m2)+' m²' : '? m²'} × ${t} FCFA (usage ${aff}, zone ${zt})`, m2*t, 'barème à vérifier');
+  }
+  // 4. Note de frais d'établissement du TF
+  add('redev', ph.tf, "Redevance foncière (établissement et copie du TF)", `${m2 ? nb(m2)+' m²' : '? m²'} × ${B(rural?'redevRur':'redevUrb')} FCFA, minimum ${money(B(rural?'redevRurMin':'redevUrbMin'))}`, redevance(m2, rural), conc ? 'barème à vérifier' : 'barème');
+  // 5. Autres
+  add('depl', ph.aut, 'Déplacements et démarches', 'Transport, mandataire', 0, 'à renseigner');
+  const sous = P.reduce((s,p)=>s+p.est,0);
+  add('impr', ph.aut, 'Imprévus', `${B('imprevus')} % des frais estimés`, sous*B('imprevus')/100, 'forfait à ajuster');
+  return P;
+}
+function majPostes(im){
+  im.postes = (im.postes || []).filter(p=>!['born','bornes','maj','geo','plans','coutCom'].includes(p.key) || +p.paye);
+  postesAuto(im).forEach(a=>{
+    const ex = im.postes.find(p=>p.key===a.key);
+    if(ex){ if(!ex.estManuel){ ex.est = a.est; if(a.pu!==undefined){ ex.qte = a.qte; ex.pu = a.pu; ex.unite = a.unite; } } ex.base = a.base; ex.src = a.src; ex.phase = a.phase; ex.lib = ex.libManuel ? ex.lib : a.lib; }
+    else im.postes.push(Object.assign({id:uid(), paye:'', date:'', recu:''}, a));
+  });
+}
+const totEst = im => (im.postes||[]).reduce((s,p)=>s+(+p.est||0),0);
+const totPaye = im => (im.postes||[]).reduce((s,p)=>s+(+p.paye||0),0);
+
+function chargesTF(id){
+  const c = compte(), im = c.immatriculations.find(x=>x.id===id); if(!im) return;
+  const work = JSON.parse(JSON.stringify(im)); if(!work.postes || !work.postes.length) majPostes(work);
+  const b = c.biens.find(x=>x.id===im.bien) || {};
+  const ov = modal('Charges du titre foncier – ' + bienLabel(im.bien), '<div id="chBox"></div>', [
+    {l:'Imprimer', cls:'sec', fn:ov=>{ imprimerHTML('État des charges du titre foncier – ' + esc(bienLabel(im.bien)), ov.querySelector('#chPrint').innerHTML); return false; }},
+    {l:'Annuler', cls:'sec'},
+    {l:'Enregistrer', fn:()=>{ im.postes = work.postes; log(`Charges du TF mises à jour : ${bienLabel(im.bien)} (estimé ${money(totEst(im))}, payé ${money(totPaye(im))})`); save(); render(); toast('Charges enregistrées.'); }}
+  ], {nofocus:1});
+  ov.querySelector('.win').style.maxWidth = '980px';
+  const box = ov.querySelector('#chBox');
+  const inp = (p, k, type='number') => `<input type="${type}" ${type==='number'?'step="any" min="0"':''} data-p="${p.id}" data-f="${k}" value="${esc(p[k]??'')}" style="width:100%;padding:5px;border:1px solid #c8d0db;border-radius:4px">`;
+  const qpu = p => p.pu===undefined ? esc(p.base||'') :
+    `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><input type="number" step="any" min="0" data-p="${p.id}" data-f="qte" value="${esc(p.qte)}" style="width:58px;padding:4px;border:1px solid #c8d0db;border-radius:4px"> ${esc(p.unite||'')} × <input type="number" step="any" min="0" data-p="${p.id}" data-f="pu" value="${esc(p.pu)}" style="width:80px;padding:4px;border:1px solid #c8d0db;border-radius:4px"></div>`;
+  const srcBadge = s => !s ? '' : `<span class="badge ${/^barème$|^devis/.test(s)?'b-green':/pratique|négocié/.test(s)?'b-blue':/vérifier|ajuster/.test(s)?'b-orange':'b-gray'}">${esc(s)}</span>`;
+  function draw(){
+    const phases = PHASES[work.mode] || PHASES['Directe'];
+    const te = totEst(work), tp = totPaye(work);
+    let h = `<table class="kv"><tr><td>Bien</td><td>${esc(bienLabel(im.bien))}</td></tr>
+      ${im.refDevis||im.geometre ? `<tr><td>Devis technique</td><td>${esc(im.refDevis||'')}${im.dateDevis?' du '+fdate(im.dateDevis):''}${im.geometre?' – géomètre '+esc(im.geometre):''}</td></tr>` : ''}
+      <tr><td>Superficie / zone / usage</td><td>${surfaceTxt(b.superficie)||'<b style="color:#c0392b">superficie non renseignée</b>'} · ${esc(b.zone||'zone ?')} · ${esc(b.usage||'usage ?')}</td></tr>
+      <tr><td>Mode</td><td>Immatriculation ${esc(work.mode==='Directe'?'directe':'par concession')}</td></tr></table>
+      <div class="cards" style="margin-top:10px">
+        <div class="card"><div class="v">${money(te)}</div><div class="l">Coût total estimé</div></div>
+        <div class="card" style="border-left-color:#27ae60"><div class="v">${money(tp)}</div><div class="l">Déjà payé</div></div>
+        <div class="card" style="border-left-color:#c0392b"><div class="v">${money(Math.max(0,te-tp))}</div><div class="l">Reste à prévoir</div></div>
+      </div>
+      <div class="bar noprint"><button class="btn sec" id="chRecalc">↻ Recalculer l'estimation (barème actuel)</button></div>
+      <p class="hint noprint">« Devis cadastre » et « pratique observée » viennent des montants réellement demandés à Diang (oct. 2026) ; « négocié » se discute sur le terrain ; « barème » vient des textes publiés ; « à ajuster » et « à renseigner » dépendent du lieu, du géomètre et de la commission. Modifiez librement l'estimé, saisissez ce qui est payé et la référence du reçu.</p>
+      <div id="chPrint">`;
+    phases.forEach(([ph, lib])=>{
+      const L = work.postes.filter(p=>p.phase===ph);
+      const se = L.reduce((s,p)=>s+(+p.est||0),0), sp = L.reduce((s,p)=>s+(+p.paye||0),0);
+      h += `<div class="sect">${esc(lib)} <span style="float:right;font-weight:400;font-size:12px">estimé ${money(se)} · payé ${money(sp)}</span></div>`;
+      if(isMobile()){
+        h += L.map(p=>`<div class="mc"><div class="mt">${esc(p.lib)} ${srcBadge(p.src)}</div><div class="hint">${qpu(p)}</div>
+          <div class="form" style="margin-top:6px"><label class="fld"><span>Estimé</span>${inp(p,'est')}</label><label class="fld"><span>Payé</span>${inp(p,'paye')}</label>
+          <label class="fld"><span>Date</span>${inp(p,'date','date')}</label><label class="fld"><span>Réf. reçu</span>${inp(p,'recu','text')}</label></div>
+          <div class="ma noprint"><button class="btn sm red" data-rm="${p.id}">🗑 Retirer</button></div></div>`).join('');
+      } else {
+        h += `<div class="tw"><table><tr><th>Poste</th><th>Base de calcul</th><th style="width:120px">Estimé</th><th style="width:120px">Payé</th><th style="width:130px">Date</th><th style="width:110px">Réf. reçu</th><th class="noprint"></th></tr>
+        ${L.map(p=>`<tr><td>${esc(p.lib)}<br>${srcBadge(p.src)}</td><td style="font-size:12px">${qpu(p)}</td><td>${inp(p,'est')}</td><td>${inp(p,'paye')}</td><td>${inp(p,'date','date')}</td><td>${inp(p,'recu','text')}</td>
+          <td class="noprint"><button class="btn sm red" data-rm="${p.id}">🗑</button></td></tr>`).join('')}</table></div>`;
+      }
+      h += `<div class="noprint" style="display:flex;gap:6px;margin:6px 0 4px"><input type="text" placeholder="Ajouter un poste dans cette phase…" data-new="${ph}" style="flex:1;padding:6px;border:1px solid #c8d0db;border-radius:4px"><button class="btn sm" data-add="${ph}">➕</button></div>`;
+    });
+    h += `<div class="sect">Total : estimé ${money(te)} · payé ${money(tp)} · reste ${money(Math.max(0,te-tp))}</div></div>`;
+    box.innerHTML = h;
+    // Affichage imprimable : remplacer les champs par leurs valeurs
+    box.querySelectorAll('#chPrint input').forEach(i=>i.setAttribute('value', i.value));
+    box.querySelector('#chRecalc').onclick = ()=>{ work.postes.forEach(p=>{ if(p.key) p.estManuel = false; }); majPostes(work); draw(); toast('Estimation recalculée.'); };
+    box.querySelectorAll('[data-p]').forEach(el=>el.addEventListener('change', ()=>{
+      const p = work.postes.find(x=>x.id===el.dataset.p), f = el.dataset.f;
+      p[f] = el.type==='number' ? (el.value===''?'':Number(el.value)) : el.value;
+      if(f==='est') p.estManuel = true;
+      if(f==='qte' || f==='pu'){ p.est = Math.round((+p.qte||0)*(+p.pu||0)); p.estManuel = true; }
+      if(f==='paye' && el.value && !p.date){ p.date = todayISO(); }
+      draw();
+    }));
+    box.querySelectorAll('[data-rm]').forEach(el=>el.onclick=()=>{ work.postes = work.postes.filter(p=>p.id!==el.dataset.rm); draw(); });
+    box.querySelectorAll('[data-add]').forEach(el=>el.onclick=()=>{
+      const t = box.querySelector(`[data-new="${el.dataset.add}"]`).value.trim(); if(!t){ toast('Saisissez le libellé du poste.'); return; }
+      work.postes.push({id:uid(), phase:el.dataset.add, lib:t, base:'Poste ajouté', src:'', est:'', paye:'', date:'', recu:''}); draw();
+    });
+  }
+  draw();
+}
+
+function supprimer(coll, id){
+  const S = SCHEMAS[coll], c = compte(), it = c[coll].find(x=>x.id===id); if(!it) return;
+  let msg = `Supprimer ce·tte ${S.sing} ?`, lies = [];
+  if(coll==='biens'){
+    COLLS.slice(1).forEach(k=>c[k].filter(x=>x.bien===id).forEach(x=>lies.push([k,x.id])));
+    msg = `Supprimer le bien « ${esc(nomBien(it))} » ?` + (lies.length ? `<br><b>${lies.length} opération(s) liée(s) seront aussi supprimées.</b>` : '');
+  }
+  confirmerSuppression(msg, ()=>{
+    lies.forEach(([k,i])=>{ c[k] = c[k].filter(x=>x.id!==i); });
+    if(coll==='biens') supprimerFichiersBien(it);
+    c[coll] = c[coll].filter(x=>x.id!==id);
+    log(`Suppression ${S.sing} : ${coll==='biens'?nomBien(it):libOp(coll,it)}`);
+    save(); render(); toast('Supprimé.');
+  });
+}
+
+/* =====================================================================
+   FICHE D'UN BIEN
+   ===================================================================== */
+function fiche(id){
+  const c = compte(), b = c.biens.find(x=>x.id===id); if(!b){ toast('Bien introuvable.'); return; }
+  const S = SCHEMAS.biens;
+  let h = `<div>${situation(b).map(s=>`<span class="badge b-${s[1]}">${s[0]}</span>`).join('')}</div>
+    <table class="kv" style="margin:8px 0">${S.fields.filter(f=>b[f.k]!==undefined&&b[f.k]!=='').map(f=>`<tr><td>${esc(f.l)}</td><td>${showVal(f,b[f.k])}</td></tr>`).join('')}</table>`;
+  COLLS.slice(1).forEach(k=>{
+    const rows = c[k].filter(x=>x.bien===id); if(!rows.length) return;
+    const Sk = SCHEMAS[k], F = Object.fromEntries(Sk.fields.map(f=>[f.k,f])), cols = Sk.cols.filter(x=>x!=='bien');
+    h += `<h3 style="margin:12px 0 6px;color:#0d3b66">${Sk.icone} ${Sk.titre}</h3><div class="tw"><table><tr>${cols.map(x=>`<th>${esc(F[x].l)}</th>`).join('')}</tr>
+      ${rows.map(r=>`<tr>${cols.map(x=>`<td>${showVal(F[x],r[x])}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  });
+  const ov = modal('Fiche du bien : ' + nomBien(b), h, [
+    {l:'Imprimer', cls:'sec', fn:ov=>{ imprimerHTML('Fiche du bien : '+esc(nomBien(b)), ov.querySelector('.bd').innerHTML); return false; }},
+    {l:'Modifier', cls:'sec', fn:()=>{ editer('biens', id); }},
+    {l:'Fermer'}
+  ], {nofocus:1});
+  ov.querySelectorAll('.lnk').forEach(e=>e.classList.remove('lnk'));
+  const pb = document.createElement('div');
+  const tv = tableValeur(b);
+  if(tv){ const vb = document.createElement('div'); vb.innerHTML = `<div class="sect">💰 Valeur du bien</div>${tv}`; ov.querySelector('.bd').insertBefore(vb, ov.querySelector('.bd .ferr')); }
+  pb.innerHTML = `<div class="sect">📐 Plans et documents (${(b.plans||[]).length})</div><div id="fPlans"></div>`;
+  ov.querySelector('.bd').insertBefore(pb, ov.querySelector('.bd .ferr'));
+  vignettes(pb.querySelector('#fPlans'), b.plans||[], null, null);
+}
+
+/* =====================================================================
+   PAIEMENTS DE LOYER ET QUITTANCES
+   ===================================================================== */
+function paiements(locId){
+  const c = compte(), l = c.locations.find(x=>x.id===locId); if(!l) return;
+  l.paiements = l.paiements || [];
+  const ov = modal('Paiements – ' + l.locataire, '<div id="payBox"></div>', [{l:'Fermer'}], {nofocus:1});
+  const box = ov.querySelector('#payBox');
+  const moisFr = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  const t = new Date(), perDef = moisFr[t.getMonth()] + ' ' + t.getFullYear();
+  function draw(){
+    const s = soldeLoc(l);
+    box.innerHTML = `
+      <table class="kv"><tr><td>Bien</td><td>${esc(bienLabel(l.bien))}</td></tr>
+      <tr><td>Loyer</td><td>${money(l.loyer)} (${esc(l.periodicite||'Mensuel')})</td></tr>
+      <tr><td>Périodes échues à ce jour</td><td>${s.n}</td></tr>
+      <tr><td>Total dû</td><td>${money(s.du)}</td></tr>
+      <tr><td>Total payé</td><td>${money(s.paye)}</td></tr>
+      <tr><td>Solde</td><td>${s.solde>0?`<b style="color:#c0392b">Impayé : ${money(s.solde)}</b>`:s.solde<0?`<b style="color:#2980b9">Avance : ${money(-s.solde)}</b>`:'<b style="color:#27ae60">À jour</b>'}</td></tr></table>
+      <h3 style="margin:12px 0 6px;color:#0d3b66">Enregistrer un paiement</h3>
+      <div class="form">
+        <label class="fld"><span>Date *</span><input type="date" id="pD" value="${todayISO()}"></label>
+        <label class="fld"><span>Période payée *</span><input type="text" id="pP" value="${esc(perDef)}"></label>
+        <label class="fld"><span>Montant *</span><input type="number" step="any" min="0" id="pM" value="${esc(l.loyer)}"></label>
+        <label class="fld"><span>Mode</span><select id="pMo"><option>Espèces</option><option>Mobile Money</option><option>Virement</option><option>Chèque</option></select></label>
+        <label class="fld full"><span>Référence / remarque</span><input type="text" id="pR"></label>
+      </div>
+      <div style="margin-top:8px"><button class="btn" id="pAdd">➕ Ajouter le paiement</button></div>
+      <h3 style="margin:12px 0 6px;color:#0d3b66">Historique</h3>
+      ${l.paiements.length ? `<div class="tw"><table><tr><th>N° quittance</th><th>Date</th><th>Période</th><th class="num">Montant</th><th>Mode</th><th></th></tr>
+      ${l.paiements.slice().reverse().map(p=>`<tr><td>${esc(p.q)}</td><td>${fdate(p.d)}</td><td>${esc(p.p)}</td><td class="num">${money(p.m)}</td><td>${esc(p.mo)}</td>
+        <td class="act"><button class="btn sm sec" data-q="${p.id}">🖨 Quittance</button> <button class="btn sm red" data-del="${p.id}">🗑</button></td></tr>`).join('')}</table></div>` : '<div class="empty">Aucun paiement enregistré.</div>'}`;
+    box.querySelector('#pAdd').onclick = ()=>{
+      const d = box.querySelector('#pD').value, p = box.querySelector('#pP').value.trim(), m = Number(box.querySelector('#pM').value);
+      if(!d || !p || !(m>0)){ toast('Date, période et montant sont obligatoires.'); return; }
+      c.qSeq = (c.qSeq||0) + 1;
+      const q = 'Q-' + d.slice(0,4) + '-' + String(c.qSeq).padStart(4,'0');
+      l.paiements.push({id:uid(), d, p, m, montant:m, mo:box.querySelector('#pMo').value, r:box.querySelector('#pR').value.trim(), q});
+      log(`Paiement loyer ${money(m)} (${p}) – ${l.locataire}`);
+      save(); draw(); render(); toast('Paiement enregistré.');
+    };
+    box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>quittance(l, l.paiements.find(x=>x.id===b.dataset.q)));
+    box.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+      const p = l.paiements.find(x=>x.id===b.dataset.del);
+      confirmerSuppression(`Supprimer le paiement ${esc(p.q)} de ${money(p.m)} ?`, ()=>{
+        l.paiements = l.paiements.filter(x=>x.id!==p.id);
+        log(`Suppression paiement ${p.q} – ${l.locataire}`); save(); draw(); render();
+      });
+    });
+  }
+  draw();
+}
+function quittance(l, p){
+  const c = compte(), b = c.biens.find(x=>x.id===l.bien) || {};
+  const adr = [b.quartier, b.ville, b.arrondissement].filter(Boolean).join(', ');
+  const lettres = enLettres(p.m);
+  const h = `<div class="quit">
+    <h1>QUITTANCE DE LOYER</h1>
+    <div style="text-align:center">N° ${esc(p.q)}</div>
+    <div class="row"><span><b>Bailleur :</b> ${esc(c.titulaire||c.nom)}</span><span>${esc(c.contact||'')}</span></div>
+    <div class="row"><span><b>Locataire :</b> ${esc(l.locataire)}</span><span>${esc(l.contact||'')}</span></div>
+    <div class="row"><span><b>Bien loué :</b> ${esc(b.id?nomBien(b):'')}${adr?', '+esc(adr):''}</span></div>
+    <p>Je soussigné(e), ${esc(c.titulaire||c.nom)}, reconnais avoir reçu de ${esc(l.locataire)} la somme de
+    <b>${money(p.m)}</b> (${esc(lettres.charAt(0).toUpperCase()+lettres.slice(1))} francs CFA)
+    au titre du loyer de la période : <b>${esc(p.p)}</b>.</p>
+    <div class="row"><span><b>Mode de paiement :</b> ${esc(p.mo)}${p.r?' ('+esc(p.r)+')':''}</span><span><b>Date :</b> ${fdate(p.d)}</span></div>
+    <div class="sig"><span>Le locataire</span><span>Le bailleur</span></div>
+  </div>`;
+  imprimerHTML('', h);
+}
+
+/* =====================================================================
+   ÉTAPES D'IMMATRICULATION
+   ===================================================================== */
+function etapes(id){
+  const c = compte(), im = c.immatriculations.find(x=>x.id===id); if(!im) return;
+  im.etapes = im.etapes || etapesInit(im.mode, im.bien);
+  const work = JSON.parse(JSON.stringify(im.etapes));
+  const ov = modal(`Étapes – immatriculation ${im.mode.toLowerCase()} – ${bienLabel(im.bien)}`, '<div id="etBox"></div>', [
+    {l:'Annuler', cls:'sec'},
+    {l:'Enregistrer', fn:()=>{
+      im.etapes = work;
+      log(`Mise à jour des étapes d'immatriculation : ${bienLabel(im.bien)}`);
+      save(); render(); toast('Étapes enregistrées.');
+    }}
+  ], {nofocus:1});
+  const box = ov.querySelector('#etBox');
+  function draw(){
+    box.innerHTML = `<p class="hint">Étapes indicatives : vous pouvez les cocher, les dater, les annoter, en ajouter ou en retirer selon votre dossier.</p>` +
+      work.map((e,i)=>`<div class="etape">
+        <input type="checkbox" data-i="${i}" ${e.ok?'checked':''}>
+        <div><b>${i+1}.</b> ${esc(e.t)} <button class="btn sm sec" data-rm="${i}" title="Retirer">✖</button></div>
+        <input type="date" data-d="${i}" value="${esc(e.d)}">
+        <input type="text" data-n="${i}" value="${esc(e.n)}" placeholder="Note (référence, montant, personne rencontrée…)">
+      </div>`).join('') +
+      `<div style="display:flex;gap:6px;margin-top:10px"><input type="text" id="etNew" placeholder="Nouvelle étape" style="flex:1;padding:7px;border:1px solid #c8d0db;border-radius:5px"><button class="btn" id="etAdd">➕ Ajouter</button></div>`;
+    box.querySelectorAll('[data-i]').forEach(x=>x.onchange=()=>{ const e=work[x.dataset.i]; e.ok=x.checked; if(e.ok && !e.d){ e.d=todayISO(); box.querySelector(`[data-d="${x.dataset.i}"]`).value=e.d; } });
+    box.querySelectorAll('[data-d]').forEach(x=>x.onchange=()=>{ work[x.dataset.d].d = x.value; });
+    box.querySelectorAll('[data-n]').forEach(x=>x.oninput=()=>{ work[x.dataset.n].n = x.value; });
+    box.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{ work.splice(+x.dataset.rm,1); draw(); });
+    box.querySelector('#etAdd').onclick=()=>{ const v=box.querySelector('#etNew').value.trim(); if(v){ work.push({t:v, ok:false, d:'', n:''}); draw(); } };
+  }
+  draw();
+}
+
+/* =====================================================================
+   VUES
+   ===================================================================== */
+function render(){
+  if(!session) return;
+  const c = compte();
+  // Menus et barre d'outils
+  document.querySelectorAll('[data-role="adm"]').forEach(e=>e.hidden = !isAdm());
+  document.querySelectorAll('[data-need="compte"]').forEach(e=>e.disabled = !c);
+  // Bandeau
+  let bd = '';
+  if(c){
+    const nb = c.biens.filter(b=>b.categorie==='Bâti').length, nnb = c.biens.length - nb;
+    bd = `<b>📁 ${esc(c.nom)}</b><span>Titulaire : ${esc(c.titulaire||'—')}</span><span>${c.biens.length} bien(s) : ${nb} bâti(s), ${nnb} non bâti(s)</span>`;
+  } else bd = `<b>Aucun compte ouvert</b><span>Utilisez Fichier › Ouvrir un compte</span>`;
+  bd += `<span>👤 Session : ${esc(sessionName())}</span>`;
+  if(isAdm() && DB.admins.some(a=>a.login==='admin' && a.mdp==='admin')) bd += `<span class="warn">⚠ Mp adm par défaut : à changer (Administration)</span>`;
+  $('#bandeau').innerHTML = bd;
+  // Onglets
+  $('#tabs').innerHTML = c ? TABS.map(([k,l])=>`<button data-a="tab" data-tab="${k}" class="${tab===k?'on':''}">${l}</button>`).join('') : '';
+  $('#tabs').hidden = !c;
+  // Éléments mobiles
+  $('#mTitle').textContent = c ? '📁 ' + c.nom : (tab==='journal' ? '🧾 Journal' : '🏠 Gestion immobilière');
+  $('#bnav').innerHTML = c ? TABS_COURTS.map(([k,i,l])=>`<button data-a="tab" data-tab="${k}" class="${tab===k?'on':''}"><span>${i}</span>${l}</button>`).join('') : '';
+  $('#bnav').hidden = !c;
+  $('#fab').hidden = tab==='journal' || (!c && !isAdm());
+  // Contenu
+  const v = $('#view');
+  if(tab==='journal' && isAdm()){ v.innerHTML = vueJournal(); bindSearch('journal'); return; }
+  if(!c){ v.innerHTML = isAdm() ? vueComptes() : ''; return; }
+  if(tab==='dash') v.innerHTML = vueDash();
+  else { v.innerHTML = vueListe(tab); bindSearch(tab); }
+}
+
+function vueComptes(){
+  const rows = DB.comptes;
+  if(isMobile()){
+    return `<div class="panel"><h2>📋 Comptes</h2>${rows.length ? rows.map(c=>`<div class="mc">
+      <div class="mt"><span class="lnk" data-a="openC" data-id="${c.id}">${esc(c.nom)}</span></div>
+      <div class="ml"><span>Titulaire</span><span>${esc(c.titulaire)}</span></div>
+      ${c.contact?`<div class="ml"><span>Contact</span><span>${esc(c.contact)}</span></div>`:''}
+      <div class="ml"><span>Biens</span><span>${c.biens.length}</span></div>
+      <div class="ml"><span>Créé le</span><span>${fdate(c.cree)}</span></div>
+      <div class="ma"><button class="btn" data-a="openC" data-id="${c.id}">📂 Ouvrir</button> <button class="btn sec" data-a="editC" data-id="${c.id}">✏️</button> <button class="btn sec" data-a="mdpC" data-id="${c.id}">🔒 Mp</button> <button class="btn red" data-a="delC" data-id="${c.id}">🗑</button></div>
+    </div>`).join('') : '<div class="empty">Aucun compte. Touchez ＋ pour créer le premier compte.</div>'}</div>`;
+  }
+  return `<div class="panel"><h2>📋 Comptes</h2>
+    <div class="bar"><button class="btn" data-a="newC">➕ Nouveau compte</button></div>
+    ${rows.length ? `<div class="tw"><table><tr><th>Compte</th><th>Titulaire</th><th>Contact</th><th class="num">Biens</th><th>Créé le</th><th>Actions</th></tr>
+    ${rows.map(c=>`<tr><td><span class="lnk" data-a="openC" data-id="${c.id}">${esc(c.nom)}</span></td><td>${esc(c.titulaire)}</td><td>${esc(c.contact)}</td><td class="num">${c.biens.length}</td><td>${fdate(c.cree)}</td>
+      <td class="act"><button class="btn sm" data-a="openC" data-id="${c.id}">📂 Ouvrir</button> <button class="btn sm sec" data-a="editC" data-id="${c.id}">✏️</button> <button class="btn sm sec" data-a="mdpC" data-id="${c.id}">🔒</button> <button class="btn sm red" data-a="delC" data-id="${c.id}">🗑</button></td></tr>`).join('')}
+    </table></div>` : '<div class="empty">Aucun compte. Créez le premier compte avec « Nouveau compte ».</div>'}</div>`;
+}
+
+function vueDash(){
+  const c = compte();
+  const nb = c.biens.filter(b=>b.categorie==='Bâti').length;
+  const locEC = c.locations.filter(l=>l.statut==='En cours');
+  let percu = 0, impaye = 0, moisPercu = 0; const ym = todayISO().slice(0,7);
+  c.locations.forEach(l=>{ (l.paiements||[]).forEach(p=>{ percu += +p.m||0; if(String(p.d).slice(0,7)===ym) moisPercu += +p.m||0; }); });
+  locEC.forEach(l=>{ const s = soldeLoc(l); if(s.solde>0) impaye += s.solde; });
+  const loyerMensuel = locEC.reduce((s,l)=>s + (+l.loyer||0) / ({Mensuel:1,Trimestriel:3,Semestriel:6,Annuel:12}[l.periodicite]||1), 0);
+  const garAct = c.garanties.filter(g=>g.statut==='Active');
+  const totAchat = c.achats.reduce((s,a)=>s+coutAchat(a),0);
+  const totVente = c.ventes.reduce((s,v)=>s+(+v.prix||0),0);
+  const resteVente = c.ventes.reduce((s,v)=>s+Math.max(0,(+v.prix||0)-(+v.montantRecu||0)),0);
+  const valeur = c.biens.filter(b=>!c.ventes.some(v=>v.bien===b.id)).reduce((s,b)=>s+valeurBien(b),0);
+  const imEC = c.immatriculations.filter(i=>i.statut==='En cours');
+  const card = (v,l,col)=>`<div class="card" ${col?`style="border-left-color:${col}"`:''}><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  // Alertes
+  const al = [];
+  locEC.forEach(l=>{ const s=soldeLoc(l); if(s.solde>0) al.push(['r',`🔑 Impayé de <b>${money(s.solde)}</b> – ${esc(l.locataire)} (${esc(bienLabel(l.bien))})`]); });
+  locEC.forEach(l=>{ const j=daysUntil(l.fin); if(j!==null && j<=60) al.push([j<0?'r':'',`📅 Bail de ${esc(l.locataire)} ${j<0?'échu depuis '+(-j)+' jour(s)':'expire dans '+j+' jour(s)'} (${fdate(l.fin)})`]); });
+  garAct.forEach(g=>{ const j=daysUntil(g.echeance); if(j!==null && j<=60) al.push([j<0?'r':'',`🏦 ${esc(g.type)} – ${esc(g.creancier)} : échéance ${j<0?'dépassée de '+(-j)+' jour(s)':'dans '+j+' jour(s)'} (${fdate(g.echeance)})`]); });
+  c.ventes.forEach(v=>{ const r=(+v.prix||0)-(+v.montantRecu||0); if(r>0) al.push(['',`🤝 Reste à percevoir ${money(r)} sur la vente à ${esc(v.acheteur)}`]); });
+  c.achats.forEach(a=>{ if(a.montantVerse!==''&&a.montantVerse!==undefined){ const r=(+a.prix||0)-(+a.montantVerse||0); if(r>0) al.push(['',`🛒 Reste à payer ${money(r)} à ${esc(a.vendeur||'?')} pour ${esc(bienLabel(a.bien))}`]); } });
+  c.achats.filter(a=>a.regularisation==='À régulariser').forEach(a=>al.push(['',`📜 Terrain acquis par cession de droits coutumiers, à régulariser : ${esc(bienLabel(a.bien))} (vendeur ${esc(a.vendeur||'?')})`]));
+  [...c.achats, ...c.ventes].filter(x=>estNotarie(x.mode)||!x.mode).forEach(x=>{ if(x.mutation==='Non commencée'||x.mutation==='En cours') al.push(['',`📄 Mutation ${x.mutation.toLowerCase()} – ${esc(bienLabel(x.bien))}`]); });
+  return `<div class="cards">
+    ${card(c.biens.length, `Biens (${nb} bâtis, ${c.biens.length-nb} non bâtis)`)}
+    ${card(money(valeur), 'Valeur estimée du patrimoine détenu')}
+    ${card(locEC.length, 'Locations en cours','#2980b9')}
+    ${card(money(loyerMensuel), 'Loyers attendus par mois','#2980b9')}
+    ${card(money(moisPercu), 'Loyers perçus ce mois','#27ae60')}
+    ${card(money(percu), 'Loyers perçus (total)','#27ae60')}
+    ${card(money(impaye), 'Loyers impayés','#c0392b')}
+    ${card(garAct.length+' · '+money(garAct.reduce((s,g)=>s+(+g.montant||0),0)), 'Gages / hypothèques actifs','#e67e22')}
+    ${card(imEC.length, 'Immatriculations en cours','#8e44ad')}
+    ${card(money(totAchat), `Achats (${c.achats.length}) – coût total`)}
+    ${card(money(totVente), `Ventes (${c.ventes.length})${resteVente?' – reste '+money(resteVente):''}`)}
+  </div>
+  <div class="panel"><h2>🔔 Alertes</h2>${al.length ? al.map(a=>`<div class="alert ${a[0]}">${a[1]}</div>`).join('') : '<div class="empty">Aucune alerte.</div>'}</div>`;
+}
+
+function vueListe(coll){
+  const S = SCHEMAS[coll];
+  return `<div class="panel"><h2>${S.icone} ${S.titre}</h2>
+    <div class="bar"><button class="btn" data-a="new" data-coll="${coll}">➕ Ajouter</button>
+    <input type="search" id="search" placeholder="Rechercher…" value="${esc(filtre[coll]||'')}"></div>
+    <div id="tbl">${tableHTML(coll)}</div></div>`;
+}
+function tableHTML(coll){
+  const S = SCHEMAS[coll], c = compte(), F = Object.fromEntries(S.fields.map(f=>[f.k,f]));
+  const q = (filtre[coll]||'').toLowerCase();
+  let rows = c[coll].slice().reverse();
+  if(q) rows = rows.filter(r=>(Object.values(r).filter(v=>typeof v!=='object').join(' ') + ' ' + (r.bien?bienLabel(r.bien):'')).toLowerCase().includes(q));
+  if(!rows.length) return `<div class="empty">${c[coll].length ? 'Aucun résultat.' : 'Aucun enregistrement. Cliquez sur « Ajouter ».'}</div>`;
+  const comp = S.computed || [];
+  if(isMobile()){
+    const tk = TKEY[coll];
+    let h = rows.map(r=>{
+      const titre = coll==='biens' ? `<span class="lnk" data-a="fiche" data-id="${r.id}">${esc(nomBien(r))}</span>` : (F[tk].t==='bien' ? showVal(F[tk], r[tk]) : esc(r[tk]));
+      const lignes = S.cols.filter(k=>k!==tk && !(coll==='biens'&&k==='ref') && r[k]!==undefined && r[k]!=='').map(k=>`<div class="ml"><span>${esc(F[k].l)}</span><span>${showVal(F[k], r[k])}</span></div>`).join('')
+        + comp.map(x=>`<div class="ml"><span>${esc(x.l)}</span><span>${x.f(r)}</span></div>`).join('');
+      return `<div class="mc"><div class="mt">${titre}</div>${lignes}<div class="ma noprint">
+        ${(S.actions||[]).filter(a=>!a.cond||a.cond(r)).map(a=>`<button class="btn" data-a="${a.a}" data-id="${r.id}">${a.l}</button>`).join('')}
+        ${coll==='biens'?`<button class="btn" data-a="fiche" data-id="${r.id}">📄 Fiche</button>`:''}
+        <button class="btn sec" data-a="edit" data-coll="${coll}" data-id="${r.id}">✏️ Modifier</button>
+        <button class="btn red" data-a="del" data-coll="${coll}" data-id="${r.id}">🗑</button></div></div>`;
+    }).join('');
+    const mc = S.cols.filter(k=>F[k].t==='money');
+    if(mc.length && rows.length>1) h += `<div class="mc tot"><div class="mt">Total (${rows.length})</div>${mc.map(k=>`<div class="ml"><span>${esc(F[k].l)}</span><span>${money(rows.reduce((s,r)=>s+(+r[k]||0),0))}</span></div>`).join('')}</div>`;
+    return h;
+  }
+  let h = `<div class="tw"><table><tr>${S.cols.map(k=>`<th class="${F[k].t==='money'?'num':''}">${esc(F[k].l)}</th>`).join('')}${comp.map(x=>`<th>${esc(x.l)}</th>`).join('')}<th class="noprint">Actions</th></tr>`;
+  rows.forEach(r=>{
+    h += '<tr>' + S.cols.map(k=>{
+      let v = showVal(F[k], r[k]);
+      if(coll==='biens' && k==='code') v = `<span class="lnk" data-a="fiche" data-id="${r.id}"><b>${esc(r.code||'—')}</b></span>`;
+      return `<td class="${F[k].t==='money'?'num':''}">${v}</td>`;
+    }).join('') + comp.map(x=>`<td>${x.f(r)}</td>`).join('') +
+    `<td class="act noprint">${(S.actions||[]).filter(a=>!a.cond||a.cond(r)).map(a=>`<button class="btn sm" data-a="${a.a}" data-id="${r.id}">${a.l}</button> `).join('')}${coll==='biens'?`<button class="btn sm" data-a="fiche" data-id="${r.id}">📄 Fiche</button> `:''}<button class="btn sm sec" data-a="edit" data-coll="${coll}" data-id="${r.id}">✏️</button> <button class="btn sm red" data-a="del" data-coll="${coll}" data-id="${r.id}">🗑</button></td></tr>`;
+  });
+  // Totaux des colonnes de montants
+  const moneyCols = S.cols.filter(k=>F[k].t==='money');
+  if(moneyCols.length && rows.length>1){
+    h += `<tr style="font-weight:700;background:#f1f4f8">${S.cols.map((k,i)=>F[k].t==='money'?`<td class="num">${money(rows.reduce((s,r)=>s+(+r[k]||0),0))}</td>`:`<td>${i===0?'Total':''}</td>`).join('')}${comp.map(()=>'<td></td>').join('')}<td class="noprint"></td></tr>`;
+  }
+  return h + '</table></div>';
+}
+function vueJournal(){
+  return `<div class="panel"><h2>🧾 Journal des modifications</h2>
+    <div class="bar"><input type="search" id="search" placeholder="Rechercher (session, compte, action)…" value="${esc(filtre.journal||'')}">
+    ${current?'<button class="btn sec" data-a="tab" data-tab="dash">↩ Retour au compte</button>':''}</div>
+    <div id="tbl">${journalTable()}</div></div>`;
+}
+function journalTable(){
+  const q = (filtre.journal||'').toLowerCase();
+  const rows = DB.journal.filter(j=>!q || (j.s+' '+j.c+' '+j.a).toLowerCase().includes(q)).slice(0,500);
+  if(!rows.length) return '<div class="empty">Journal vide.</div>';
+  if(isMobile()) return rows.map(j=>`<div class="mc"><div class="ml"><span>${new Date(j.d).toLocaleString('fr-FR')}</span><span>${esc(j.s)}</span></div>
+    <div style="padding-top:4px">${j.c?'<b>'+esc(j.c)+'</b> – ':''}${esc(j.a)}</div></div>`).join('');
+  return `<div class="tw"><table><tr><th>Date et heure</th><th>Session</th><th>Compte</th><th>Action</th></tr>
+    ${rows.map(j=>`<tr><td style="white-space:nowrap">${new Date(j.d).toLocaleString('fr-FR')}</td><td>${esc(j.s)}</td><td>${esc(j.c)}</td><td>${esc(j.a)}</td></tr>`).join('')}</table></div>`;
+}
+function bindSearch(key){
+  const s = $('#search'); if(!s) return;
+  s.oninput = ()=>{ filtre[key] = s.value; $('#tbl').innerHTML = key==='journal' ? journalTable() : tableHTML(key); };
+}
+
+/* =====================================================================
+   COMPTES
+   ===================================================================== */
+const CFIELDS = [
+  {k:'nom', l:'Nom du compte', req:1},
+  {k:'titulaire', l:'Titulaire (propriétaire)', req:1},
+  {k:'contact', l:'Contact (téléphone, adresse)'},
+  {k:'notes', l:'Notes', t:'textarea'}
+];
+function nouveauCompte(){
+  modal('Nouveau compte', formHTML(CFIELDS, {}) + `<div class="form" style="margin-top:8px">
+    <label class="fld"><span>Mot de passe du compte *</span><input type="password" id="m1"></label>
+    <label class="fld"><span>Confirmer le mot de passe *</span><input type="password" id="m2"></label></div>
+    <p class="hint">Ce mot de passe sera demandé aux utilisateurs pour ouvrir le compte. L'adm l'ouvre sans mot de passe.</p>`, [
+    {l:'Annuler', cls:'sec'},
+    {l:'Créer', fn:ov=>{
+      const o = readForm(CFIELDS, ov), m1 = ov.querySelector('#m1').value, m2 = ov.querySelector('#m2').value;
+      if(DB.comptes.some(c=>c.nom.toLowerCase()===o.nom.toLowerCase())) throw new Error('Un compte porte déjà ce nom.');
+      if(m1.length < 4) throw new Error('Le mot de passe doit comporter au moins 4 caractères.');
+      if(m1 !== m2) throw new Error('Les deux mots de passe ne correspondent pas.');
+      const c = normCompte(Object.assign({id:uid(), cree:new Date().toISOString(), mdp:m1}, o));
+      DB.comptes.push(c); current = c.id; tab = 'dash';
+      log('Création du compte ' + c.nom); save(); render(); toast('Compte créé et ouvert.');
+    }}
+  ]);
+}
+function modifierCompte(id){
+  const c = DB.comptes.find(x=>x.id===(id||current)); if(!c) return;
+  modal('Modifier le compte', formHTML(CFIELDS, c), [
+    {l:'Annuler', cls:'sec'},
+    {l:'Enregistrer', fn:ov=>{
+      const o = readForm(CFIELDS, ov);
+      if(DB.comptes.some(x=>x.id!==c.id && x.nom.toLowerCase()===o.nom.toLowerCase())) throw new Error('Un compte porte déjà ce nom.');
+      Object.assign(c, o); log('Modification du compte ' + c.nom); save(); render(); toast('Compte modifié.');
+    }}
+  ]);
+}
+function mdpCompte(id){
+  const c = DB.comptes.find(x=>x.id===(id||current)); if(!c) return;
+  modal('Changer le mp du compte « ' + c.nom + ' »', `<div class="form">
+    ${isAdm()?'':'<label class="fld full"><span>Mot de passe actuel</span><input type="password" id="m0"></label>'}
+    <label class="fld"><span>Nouveau mot de passe</span><input type="password" id="m1"></label>
+    <label class="fld"><span>Confirmer</span><input type="password" id="m2"></label></div>`, [
+    {l:'Annuler', cls:'sec'},
+    {l:'Enregistrer', fn:ov=>{
+      if(!isAdm() && ov.querySelector('#m0').value !== c.mdp) throw new Error('Mot de passe actuel incorrect.');
+      const m1 = ov.querySelector('#m1').value;
+      if(m1.length < 4) throw new Error('Au moins 4 caractères.');
+      if(m1 !== ov.querySelector('#m2').value) throw new Error('Les deux mots de passe ne correspondent pas.');
+      c.mdp = m1; log('Changement du mp du compte ' + c.nom); save(); toast('Mot de passe changé.');
+    }}
+  ], {sm:1});
+}
+function supprimerCompte(id){
+  const c = DB.comptes.find(x=>x.id===(id||current)); if(!c) return;
+  modal('Supprimer le compte', `<p>Supprimer définitivement le compte <b>${esc(c.nom)}</b> et toutes ses données (${c.biens.length} bien(s) et leurs opérations) ?</p>
+    <p>Pour confirmer, tapez le nom du compte :</p><input type="text" id="cn" style="width:100%;padding:7px;border:1px solid #c8d0db;border-radius:5px">`, [
+    {l:'Annuler', cls:'sec'},
+    {l:'Supprimer', cls:'red', fn:ov=>{
+      if(ov.querySelector('#cn').value.trim() !== c.nom) throw new Error('Le nom saisi ne correspond pas.');
+      log('Suppression du compte ' + c.nom);
+      c.biens.forEach(supprimerFichiersBien);
+      DB.comptes = DB.comptes.filter(x=>x.id!==c.id);
+      if(current===c.id) current = null;
+      save(); render(); toast('Compte supprimé.');
+    }}
+  ], {sm:1});
+}
+function ouvrirCompte(){
+  if(!DB.comptes.length){ toast("Aucun compte. Créez-en un (Comptes › Nouveau compte)."); return; }
+  modal('Ouvrir un compte', `<label class="fld"><span>Compte</span><select id="oc">${DB.comptes.map(c=>`<option value="${c.id}" ${c.id===current?'selected':''}>${esc(c.nom)} – ${esc(c.titulaire)}</option>`).join('')}</select></label>
+    <p class="hint">Session adm : ouverture sans mot de passe.</p>`, [
+    {l:'Annuler', cls:'sec'},
+    {l:'Ouvrir', fn:ov=>{ current = ov.querySelector('#oc').value; tab = 'dash'; log('Ouverture du compte'); save(); render(); }}
+  ], {sm:1});
+}
+
+/* =====================================================================
+   ADMINISTRATEURS
+   ===================================================================== */
+function admins(){
+  const ov = modal('Administrateurs (3 au maximum)', '<div id="adBox"></div>', [{l:'Fermer'}], {nofocus:1});
+  const box = ov.querySelector('#adBox');
+  function draw(){
+    box.innerHTML = `<table><tr><th>Identifiant</th><th>Actions</th></tr>${DB.admins.map((a,i)=>`<tr><td>${esc(a.login)}${a.login===session.nom?' (vous)':''}</td>
+      <td class="act"><button class="btn sm sec" data-m="${i}">🔒 Changer le mp</button> ${DB.admins.length>1?`<button class="btn sm red" data-d="${i}">🗑</button>`:''}</td></tr>`).join('')}</table>
+      ${DB.admins.length<3 ? `<h3 style="margin:12px 0 6px;color:#0d3b66">Ajouter un adm</h3><div class="form">
+        <label class="fld"><span>Identifiant</span><input type="text" id="aL"></label>
+        <label class="fld"><span>Mot de passe</span><input type="password" id="aM"></label></div>
+        <div style="margin-top:8px"><button class="btn" id="aAdd">➕ Ajouter</button></div>` : '<p class="hint">Nombre maximal d\'administrateurs atteint.</p>'}`;
+    box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+      const a = DB.admins[b.dataset.m];
+      modal('Mp de l\'adm ' + a.login, `<div class="form"><label class="fld"><span>Nouveau mot de passe</span><input type="password" id="n1"></label><label class="fld"><span>Confirmer</span><input type="password" id="n2"></label></div>`, [
+        {l:'Annuler', cls:'sec'},
+        {l:'Enregistrer', fn:o2=>{
+          const m = o2.querySelector('#n1').value;
+          if(m.length < 4) throw new Error('Au moins 4 caractères.');
+          if(m !== o2.querySelector('#n2').value) throw new Error('Les deux mots de passe ne correspondent pas.');
+          a.mdp = m; log('Changement du mp de l\'adm ' + a.login); save(); render(); toast('Mot de passe changé.');
+        }}], {sm:1});
+    });
+    box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
+      const a = DB.admins[b.dataset.d];
+      if(a.login===session.nom){ toast('Vous ne pouvez pas supprimer votre propre session adm.'); return; }
+      confirmer(`Supprimer l'adm « ${esc(a.login)} » ?`, ()=>{ DB.admins.splice(+b.dataset.d,1); log('Suppression de l\'adm ' + a.login); save(); draw(); });
+    });
+    const add = box.querySelector('#aAdd');
+    if(add) add.onclick = ()=>{
+      const l = box.querySelector('#aL').value.trim(), m = box.querySelector('#aM').value;
+      if(!l || m.length<4){ toast('Identifiant obligatoire et mot de passe d\'au moins 4 caractères.'); return; }
+      if(DB.admins.some(a=>a.login.toLowerCase()===l.toLowerCase())){ toast('Cet identifiant existe déjà.'); return; }
+      DB.admins.push({login:l, mdp:m}); log('Ajout de l\'adm ' + l); save(); draw(); toast('Adm ajouté.');
+    };
+  }
+  draw();
+}
+
+/* =====================================================================
+   IMPRESSION, SAUVEGARDE, RESTAURATION
+   ===================================================================== */
+function imprimerHTML(titre, html){
+  const c = compte();
+  $('#print').innerHTML = (titre ? `<h2 style="margin:0 0 4px">${titre}</h2><div style="margin-bottom:10px;color:#555">${c?'Compte : '+esc(c.nom)+' – '+esc(c.titulaire||''):''} – imprimé le ${new Date().toLocaleString('fr-FR')}</div>` : '') + html;
+  $('#print').querySelectorAll('.noprint,button').forEach(e=>e.remove());
+  setTimeout(()=>{ window.print(); }, 50);
+}
+async function exporter(){
+  let fichiers = [];
+  try { fichiers = await Promise.all((await IDB.all()).map(async f=>({id:f.id, bienId:f.bienId, compteId:f.compteId, data:await blobVersDataURL(f.data)}))); }
+  catch(e){ toast('Plans non inclus dans la sauvegarde : ' + (e.message||e)); }
+  const blob = new Blob([JSON.stringify(Object.assign({}, DB, {fichiers}), null, 1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gestion-immobiliere-sauvegarde-' + todayISO() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  log('Sauvegarde des données'); save(); toast('Sauvegarde téléchargée.');
+}
+$('#fileImport').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    let d; try { d = JSON.parse(r.result); } catch(err){ toast('Fichier invalide.'); return; }
+    if(!d || !Array.isArray(d.comptes) || !Array.isArray(d.admins)){ toast("Ce fichier n'est pas une sauvegarde de cette application."); return; }
+    confirmer(`Restaurer cette sauvegarde (${d.comptes.length} compte(s)) ? <b>Les données actuelles seront remplacées.</b>`, ()=>{
+      const fichiers = Array.isArray(d.fichiers) ? d.fichiers : null; delete d.fichiers;
+      if(fichiers) IDB.clear().then(()=>Promise.all(fichiers.map(async f=>IDB.put({id:f.id, bienId:f.bienId, compteId:f.compteId, data:await dataURLVersBlob(f.data)}))))
+        .then(()=>toast(fichiers.length + ' plan(s) restauré(s).')).catch(err=>toast('Plans non restaurés : ' + (err.message||err)));
+      DB = d; DB.journal = DB.journal || []; initRef(); DB.comptes.forEach(normCompte); DB.comptes.forEach(migrerRefs); DB.comptes.forEach(migrerVendeurs);
+      current = null; tab = 'dash';
+      log('Restauration d\'une sauvegarde'); save();
+      if(!DB.admins.some(a=>a.login===session.nom)){ toast('Sauvegarde restaurée. Reconnectez-vous.'); deconnexion(); return; }
+      render(); toast('Sauvegarde restaurée.');
+    });
+  };
+  r.readAsText(f); e.target.value = '';
+};
+
+/* Ajout de biens (et dossiers d'immatriculation) depuis un fichier, sans effacer les données */
+$('#fileAjout').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    let d; try { d = JSON.parse(r.result); } catch(err){ toast('Fichier invalide.'); return; }
+    if(!d || d.format !== 'gestion-immo-ajout' || !Array.isArray(d.biens)){ toast("Ce fichier n'est pas un fichier d'ajout de biens."); return; }
+    const c = compte();
+    const doublons = d.biens.filter(b=>c.biens.some(x=>norm(x.ref)===norm(b.ref)));
+    const liste = d.biens.map(b=>`<li>${esc(b.ref)} – ${surfaceTxt(b.superficie)}${doublons.includes(b)?' <b>(déjà présent, ignoré)</b>':''}</li>`).join('');
+    confirmer(`Ajouter au compte « ${esc(c.nom)} » :<ul>${liste}</ul>${(d.immatriculations||[]).length} dossier(s) d'immatriculation seront créés avec l'estimation des charges.${d.description?'<br><small>'+esc(d.description)+'</small>':''}`, ()=>{
+      const ids = {}; let nB = 0, nI = 0;
+      d.biens.forEach(src=>{
+        if(doublons.includes(src)) return;
+        const o = Object.assign({}, src); delete o.cle;
+        o.id = uid(); o.cree = new Date().toISOString(); o.manuels = o.manuels || [];
+        o.nature = natureBien(o); o.code = attribuerRef(c, prefixeBien(o));
+        c.biens.push(o); ids[src.cle] = o.id; nB++;
+        const nomLoc = o.ville;
+        if(nomLoc && o.zone && !trouverLocalite(nomLoc)) DB.localites.push({nom:nomLoc, zone:o.zone, commune:o.ville||'', arrondissement:o.arrondissement||'', departement:o.departement||'', region:o.region||''});
+        log('Ajout bien (fichier) : ' + nomBien(o));
+      });
+      (d.immatriculations||[]).forEach(src=>{
+        if(!ids[src.bien]) return;
+        const n = Object.assign({}, src, {id:uid(), cree:new Date().toISOString(), bien:ids[src.bien]});
+        n.etapes = etapesInit(n.mode, n.bien); majPostes(n);
+        c.immatriculations.push(n); nI++;
+        log('Ajout immatriculation (fichier) : ' + bienLabel(n.bien));
+      });
+      save(); tab = 'biens'; render(); toast(`${nB} bien(s) et ${nI} dossier(s) ajoutés.`);
+    });
+  };
+  r.readAsText(f); e.target.value = '';
+};
+
+/* =====================================================================
+   SESSION
+   ===================================================================== */
+function deconnexion(){
+  if(session){ log('Fin de session'); save(); }
+  session = null; current = null; tab = 'dash'; filtre = {};
+  $('#app').hidden = true; showLogin();
+}
+function showLogin(){
+  $('#login').hidden = false; $('#lErr').textContent = '';
+  $('#luMdp').value = ''; $('#laMdp').value = '';
+  const sel = $('#luCompte');
+  sel.innerHTML = DB.comptes.map(c=>`<option value="${c.id}">${esc(c.nom)}</option>`).join('');
+  $('#luHint').textContent = DB.comptes.length ? '' : "Aucun compte n'existe encore : un adm doit d'abord en créer un.";
+  $('#luGo').disabled = !DB.comptes.length;
+}
+function startApp(){ $('#login').hidden = true; $('#app').hidden = false; render(); }
+function setLoginTab(t){
+  $('#ltUser').classList.toggle('on', t==='user'); $('#ltAdm').classList.toggle('on', t==='adm');
+  $('#lUser').hidden = t!=='user'; $('#lAdm').hidden = t!=='adm'; $('#lErr').textContent = '';
+}
+$('#ltUser').onclick = ()=>setLoginTab('user');
+$('#ltAdm').onclick = ()=>setLoginTab('adm');
+function loginUser(){
+  const c = DB.comptes.find(x=>x.id===$('#luCompte').value);
+  if(!c || c.mdp !== $('#luMdp').value){ $('#lErr').textContent = 'Mot de passe incorrect.'; return; }
+  session = {role:'user', nom:$('#luNom').value.trim() || 'Utilisateur', compteId:c.id};
+  current = c.id; tab = 'dash';
+  log('Ouverture de session'); save(); startApp();
+}
+function loginAdm(){
+  const l = $('#laLogin').value.trim(), m = $('#laMdp').value;
+  const a = DB.admins.find(x=>x.login===l && x.mdp===m);
+  if(!a){ $('#lErr').textContent = 'Identifiant ou mot de passe adm incorrect.'; return; }
+  session = {role:'adm', nom:a.login}; current = null; tab = 'dash';
+  log('Ouverture de session'); save(); startApp();
+}
+$('#luGo').onclick = loginUser; $('#laGo').onclick = loginAdm;
+$('#luMdp').onkeydown = e=>{ if(e.key==='Enter') loginUser(); };
+$('#luNom').onkeydown = e=>{ if(e.key==='Enter') loginUser(); };
+$('#laMdp').onkeydown = e=>{ if(e.key==='Enter') loginAdm(); };
+
+/* =====================================================================
+   ACTIONS DES MENUS / BARRE D'OUTILS
+   ===================================================================== */
+const ACT = {
+  ouvrirCompte, nouveauCompte, exporter, admins, deconnexion,
+  fermerCompte(){ current = null; tab = 'dash'; render(); },
+  listeComptes(){ current = null; tab = 'dash'; render(); },
+  modifierCompte(){ modifierCompte(); },
+  mdpCompte(){ mdpCompte(); },
+  supprimerCompte(){ supprimerCompte(); },
+  importer(){ $('#fileImport').click(); },
+  ajouterFichier(){ $('#fileAjout').click(); },
+  imprimer(){
+    const S = SCHEMAS[tab];
+    imprimerHTML(tab==='dash' ? 'Tableau de bord' : tab==='journal' ? 'Journal des modifications' : (S ? S.titre : ''), $('#view').innerHTML);
+  },
+  nouveau(d){ editer(d.coll); },
+  voir(d){ tab = d.tab; render(); },
+  journal(){ tab = 'journal'; render(); },
+  parametres(){ parametres(); },
+  apropos(){
+    modal('À propos', `<p><b>Gestion immobilière Tasso</b> – version ${VERSION}</p>
+      <p>Gestion, par compte, des immeubles bâtis et non bâtis : achat, vente, location (loyers et quittances), mise en gage et hypothèque, immatriculation directe et par concession.</p>
+      <p><b>Sessions :</b> l'adm (3 au maximum) ouvre tous les comptes sans leur mot de passe et gère les comptes, les adm et le journal. L'utilisateur n'ouvre que le compte dont il a le mot de passe.</p>
+      <p>Les données restent sur cet appareil. Faites régulièrement une sauvegarde (Fichier › Sauvegarder).</p>
+      <p class="hint">Les étapes d'immatriculation proposées sont indicatives : adaptez-les à votre dossier et vérifiez-les auprès des services des domaines.</p>`, null, {nofocus:1});
+  }
+};
+
+/* Menus déroulants */
+document.querySelectorAll('.menu>button').forEach(b=>{
+  b.onclick = e=>{
+    e.stopPropagation();
+    const m = b.parentElement, was = m.classList.contains('open');
+    document.querySelectorAll('.menu.open').forEach(x=>x.classList.remove('open'));
+    if(!was){
+      m.classList.add('open');
+      const r = b.getBoundingClientRect(), dr = m.querySelector('.drop');
+      dr.style.top = r.bottom + 'px';
+      dr.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 240)) + 'px';
+    }
+  };
+});
+document.addEventListener('click', e=>{
+  const act = e.target.closest('[data-act]');
+  if(!e.target.closest('.menu>button')) document.querySelectorAll('.menu.open').forEach(x=>x.classList.remove('open'));
+  if(act && !act.disabled){ ACT[act.dataset.act](act.dataset); return; }
+  const b = e.target.closest('[data-a]'); if(!b) return;
+  const d = b.dataset;
+  switch(d.a){
+    case 'tab': tab = d.tab; render(); break;
+    case 'new': editer(d.coll); break;
+    case 'edit': editer(d.coll, d.id); break;
+    case 'del': supprimer(d.coll, d.id); break;
+    case 'fiche': fiche(d.id); break;
+    case 'pay': paiements(d.id); break;
+    case 'etapes': etapes(d.id); break;
+    case 'charges': chargesTF(d.id); break;
+    case 'ficheV': ficheVendeur(d.id); break;
+    case 'pv': pvCession('achats', d.id); break;
+    case 'pvV': pvCession('ventes', d.id); break;
+    case 'regul': { const a = compte().achats.find(x=>x.id===d.id); if(a) editer('immatriculations', null, {bien:a.bien}); break; }
+    case 'newC': nouveauCompte(); break;
+    case 'openC': current = d.id; tab = 'dash'; log('Ouverture du compte'); save(); render(); break;
+    case 'editC': modifierCompte(d.id); break;
+    case 'mdpC': mdpCompte(d.id); break;
+    case 'delC': supprimerCompte(d.id); break;
+  }
+});
+window.addEventListener('resize', ()=>document.querySelectorAll('.menu.open').forEach(x=>x.classList.remove('open')));
+
+/* ---------- Affichage mobile : menu latéral, bouton +, bascule ---------- */
+ACT.basculer = ()=>{
+  mode = isMobile() ? 'ordinateur' : 'mobile';
+  try { localStorage.setItem(MODEKEY, mode); } catch(e){}
+  applyMode(); if(session) render();
+  toast(isMobile() ? 'Affichage mobile' : 'Affichage ordinateur');
+};
+(function construireMenuMobile(){
+  let h = '<div class="dw"><div class="dwh">🏠 Gestion immobilière Tasso</div>';
+  document.querySelectorAll('#menubar .menu').forEach(m=>{
+    h += `<div${m.dataset.role?` data-role="${m.dataset.role}"`:''}><h4>${esc(m.querySelector(':scope>button').textContent)}</h4>`;
+    m.querySelectorAll('.drop button').forEach(b=>{ h += b.outerHTML; });
+    h += '</div>';
+  });
+  $('#drawer').innerHTML = h + '</div>';
+})();
+$('#mMenu').onclick = e=>{ e.stopPropagation(); render(); applyMode(); $('#drawer').classList.add('open'); };
+$('#drawer').addEventListener('click', e=>{
+  if(e.target.id==='drawer' || e.target.closest('[data-act]')) $('#drawer').classList.remove('open');
+}, true);
+$('#fab').onclick = ()=>{
+  const c = compte();
+  if(!c){ if(isAdm()) nouveauCompte(); return; }
+  if(SCHEMAS[tab]){ editer(tab); return; }
+  modal('Ajouter', `<div style="display:grid;gap:8px">${Object.entries(SCHEMAS).map(([k,S])=>
+    `<button class="btn sec" style="text-align:left;padding:12px" data-act="nouveau" data-coll="${k}">${S.icone} ${NOUV[k]}</button>`).join('')}</div>`,
+    [{l:'Fermer', cls:'sec'}], {nofocus:1, sm:1});
+};
+document.addEventListener('click', e=>{
+  const b = e.target.closest('.ov [data-act="nouveau"]');
+  if(b) b.closest('.ov').remove();
+});
+
+DB.comptes.forEach(migrerRefs);
+DB.comptes.forEach(migrerVendeurs);
+applyMode();
+save();
+showLogin();
+</script>
+</body>
+</html>
