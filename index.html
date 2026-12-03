@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0B4F9C">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Programmes TASSO'</title>
 <style>
@@ -79,3 +82,4 @@ t.onchange=s.onchange=apply;apply();
 </script>
 </body>
 </html>
+<script>/* TASSO' : installation hors ligne */if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>

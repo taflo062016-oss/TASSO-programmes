@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1F7A4D">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestion d'association</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1570,3 +1573,4 @@ load();regFonts();applyFonts();applyUI();render();
 </script>
 </body>
 </html>
+<script>/* TASSO' : installation hors ligne */if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
