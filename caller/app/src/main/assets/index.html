@@ -174,6 +174,20 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .lb:hover{background:var(--bord)} .lb.on{background:#f9a825;color:#222}
 .lecAB{font-size:.75em;color:var(--texte2);text-align:center;min-height:0}
 .lecAB:empty{display:none}
+.blocAppel{position:relative;overflow:hidden;border-bottom:1px solid var(--bord)}
+.blocAppel .ligne{border-bottom:0;background:var(--surface);position:relative;z-index:1}
+.glissable{touch-action:pan-y;cursor:pointer}
+.ligne.choisie{background:var(--surface2)}
+.fondSuppr{position:absolute;inset:0;background:var(--danger);color:#fff;display:flex;align-items:center;padding-left:18px;font-weight:700}
+.ligne.vaSupprimer{box-shadow:-6px 0 12px rgba(198,40,40,.5)}
+.cadreActions{display:flex;flex-wrap:wrap;gap:6px;padding:8px 8px 10px 56px;background:var(--surface2);position:relative;z-index:1}
+.action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;height:58px;border:1px solid var(--bord);border-radius:10px;background:var(--surface);font-size:20px;color:var(--texte)}
+.action small{font-size:11px}
+.action.rouge{color:var(--danger);font-weight:700} .action.vert{color:var(--ok)}
+.noteAppel{width:100%;font-style:italic;margin-top:4px}
+.astuce{font-size:.8em;color:var(--texte2);margin:2px 0 6px}
+.annuler{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:1250;background:#222;color:#fff;border-radius:24px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--ombre)}
+.annuler button{border:0;border-radius:18px;background:#f9a825;color:#222;font-weight:700;padding:8px 14px}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;z-index:1200;display:none;max-width:90%;text-align:center}
 
 </style>
@@ -208,7 +222,7 @@ const NATIF = !!A;
 const TXT = {
   fr: {
     clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements",
-    params:"Paramètres", apropos:"À propos", config:"Configuration", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
+    params:"Paramètres", apropos:"À propos", config:"Configuration", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
   }
 };
 const T = k => (TXT[etat.langue]||TXT.fr)[k] || k;
@@ -504,7 +518,7 @@ function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sa
 
 /* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
-const ICONES = {config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
+const ICONES = {historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
 function ouvrir(id){
   if(FEN[id]){ FEN[id].classList.remove("reduite"); devant(FEN[id]); rafraichir(id); taches(); return; }
   const f = h("div",{class:"fenetre"});
@@ -559,7 +573,7 @@ function rafraichir(id){
   const f = FEN[id]; if(!f) return;
   const c = f.querySelector(".corps"); c.innerHTML="";
   if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
-  ({config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
+  ({historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
 const toutRafraichir = ()=> Object.keys(FEN).forEach(rafraichir);
 
@@ -593,24 +607,111 @@ function vClavier(c){
       demarrerAppel(k?k.id:null, k?k.num:saisie, "sortant"); saisie=""; maj(); }},"📞"));
   maj();
 }
+/* Icône « regrouper » : quatre flèches qui pointent vers le centre */
+const ICONE_REGROUPER = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 3l6 6M9 4.5V9H4.5"/><path d="M21 3l-6 6M15 4.5V9h4.5"/><path d="M3 21l6-6M9 19.5V15H4.5"/><path d="M21 21l-6-6M15 19.5V15h4.5"/></svg>`;
+const SENS = {entrant:["↙️","Entrant"],sortant:["↗️","Sortant"],"manqué":["❌","Manqué"],"bloqué":["🚫","Bloqué"]};
+const noteDe = j => etat.notes.find(n=>n.journalId===j.id || (memeNumero(n.num,j.num) && Math.abs(n.date-j.date)<180e3));
+
+/* Suppression avec possibilité d'annuler pendant 5 secondes */
+let attenteSuppr = null;
+function supprimerAppel(j){
+  validerSuppression();
+  const i = etat.journal.indexOf(j); if(i<0) return;
+  etat.journal.splice(i,1); toutRafraichir();
+  const barre = h("div",{class:"annuler"}, "🗑️ Appel supprimé du journal",
+    h("button",{onclick:()=>{ clearTimeout(attenteSuppr.t); etat.journal.splice(Math.min(i,etat.journal.length),0,j); attenteSuppr=null; barre.remove(); toutRafraichir(); }},"Annuler"));
+  document.body.append(barre);
+  attenteSuppr = { j, barre, t:setTimeout(validerSuppression, 5000) };
+}
+function validerSuppression(){
+  if(!attenteSuppr) return;
+  const {j, barre, t} = attenteSuppr; clearTimeout(t); barre.remove(); attenteSuppr=null;
+  if(NATIF && String(j.id).startsWith("j")){ const r=A.supprimerAppel(String(j.id).slice(1)); if(r!=="ok"){ toast("❌ "+r); chargerNatif(); toutRafraichir(); } }
+  else sauver();
+}
+
+/* Glisser vers la droite pour supprimer ; toucher pour afficher les actions */
+function rendreGlissable(ligne, surGlisse, surToucher){
+  let x0=0, y0=0, dx=0, suivi=false, bouge=false;
+  ligne.addEventListener("pointerdown", e=>{ if(e.target.closest("button")) return; x0=e.clientX; y0=e.clientY; dx=0; suivi=true; bouge=false; ligne.style.transition="none"; });
+  ligne.addEventListener("pointermove", e=>{
+    if(!suivi) return;
+    const ddx=e.clientX-x0, ddy=e.clientY-y0;
+    if(!bouge && Math.abs(ddy)>12 && Math.abs(ddy)>Math.abs(ddx)){ suivi=false; return; } // défilement vertical
+    if(ddx>10 && Math.abs(ddx)>Math.abs(ddy)){ bouge=true; dx=ddx; ligne.style.transform=`translateX(${dx}px)`; ligne.classList.toggle("vaSupprimer", dx>ligne.offsetWidth*.35); }
+  });
+  const fin = e=>{
+    if(!suivi) return; suivi=false;
+    ligne.style.transition="transform .2s";
+    if(bouge && dx>ligne.offsetWidth*.35){ ligne.style.transform="translateX(110%)"; setTimeout(surGlisse,180); }
+    else { ligne.style.transform=""; ligne.classList.remove("vaSupprimer"); if(!bouge && e.type==="pointerup" && !e.target.closest("button")) surToucher(); }
+  };
+  ligne.addEventListener("pointerup", fin); ligne.addEventListener("pointercancel", fin);
+}
+
 function vJournal(c){
   c.append(filtreConnu(vJournal,"journal"));
   const filtres = h("div",{class:"rangee"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
-  c.append(filtres);
+  c.append(filtres, h("div",{class:"astuce"},"Touchez un appel pour ses actions · glissez-le vers la droite pour le supprimer"));
   const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f)).sort((a,b)=>b.date-a.date);
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel."));
   l.forEach(j=>{
-    const ico = {entrant:"↙️",sortant:"↗️","manqué":"❌","bloqué":"🚫"}[j.sens];
+    const [ico] = SENS[j.sens]||["•"];
     const nom = (arnaquePour(j.num)?"⚠️ ":"")+nomPour(j.contact,j.num);
-    const aNote = etat.notes.some(n=>n.journalId===j.id || (memeNumero(n.num,j.num) && Math.abs(n.date-j.date)<180e3));
-    c.append(h("div",{class:"ligne"},
+    const n = noteDe(j);
+    const ouvert = vJournal.ouvert===j.id;
+    const bloc = h("div",{class:"blocAppel"});
+    const ligne = h("div",{class:"ligne glissable"+(ouvert?" choisie":"")},
       h("div",{class:"avatar"},initiales(nom)),
-      h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️ enregistré":""}${aNote?" · 📝 note":""}`)),
-      h("button",{class:"btn",title:"Fiche de l'appelant",onclick:()=>dialogue(h("h3",{},"ℹ️ "+nomPour(j.contact,j.num)),h("p",{},j.num),ficheAppelant(j.num),h("div",{class:"rangee",style:"justify-content:flex-end"},h("button",{class:"btn p",onclick:fermerDlg},"Fermer")))},"ℹ️"),
-      j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ ouvrir("biblio"); setTimeout(()=>document.getElementById("e"+j.enreg)?.scrollIntoView(),60); }},"🎙️") : "",
-      h("button",{class:"btn vert",title:"Rappeler",onclick:()=>demarrerAppel(j.contact,j.num,"sortant")},"📞")));
+      h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`)));
+    rendreGlissable(ligne, ()=>supprimerAppel(j), ()=>{ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); });
+    bloc.append(h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne);
+    if(ouvert){
+      const reg = h("button",{class:"action",title:"Regrouper : historique de ce numéro",onclick:()=>{ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }});
+      reg.innerHTML = ICONE_REGROUPER+"<small>Regrouper</small>";
+      bloc.append(h("div",{class:"cadreActions"},
+        h("button",{class:"action rouge",title:"Supprimer cet appel du journal",onclick:()=>supprimerAppel(j)},"✕",h("small",{},"Supprimer")),
+        h("button",{class:"action vert",title:"Appeler ce numéro",onclick:()=>demarrerAppel(j.contact,j.num,"sortant")},"📞",h("small",{},"Appeler")),
+        reg,
+        h("button",{class:"action",title:"Fiche de l'appelant",onclick:()=>dialogue(h("h3",{},"ℹ️ "+nomPour(j.contact,j.num)),h("p",{},j.num),ficheAppelant(j.num),h("div",{class:"rangee",style:"justify-content:flex-end"},h("button",{class:"btn p",onclick:fermerDlg},"Fermer")))},"ℹ️",h("small",{},"Fiche")),
+        j.enreg ? h("button",{class:"action",title:"Écouter l'enregistrement",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧",h("small",{},"Écouter")) : "",
+        n ? h("div",{class:"noteAppel"},"📝 "+n.texte) : ""));
+    }
+    c.append(bloc);
+  });
+}
+
+/* Historique d'un numéro (ouvert par « Regrouper ») */
+function vHistorique(c){
+  const num = vHistorique.num;
+  if(!num) return c.append(h("div",{class:"vide"},"Touchez un appel du journal, puis « Regrouper »."));
+  const s = vHistorique.sens || "tous";
+  const tous = etat.journal.filter(j=>memeNumero(j.num,num)).sort((a,b)=>b.date-a.date);
+  const estEntrant = j => j.sens!=="sortant";
+  const l = tous.filter(j=> s==="tous" || (s==="entrant" ? estEntrant(j) : !estEntrant(j)));
+  const nb = x=>tous.filter(x).length;
+  const dureeTot = l.reduce((t,j)=>t+(j.duree||0),0);
+  const nom = nomPour((contactParNum(num)||{}).id, num);
+  c.append(
+    h("div",{class:"ligne",style:"border:0"}, h("div",{class:"avatar"},initiales(nom)),
+      h("div",{class:"info"}, h("b",{},nom), h("small",{},num)),
+      h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(null,num,"sortant")},"📞")),
+    h("div",{class:"rangee"},
+      ...[["tous",`Les deux (${tous.length})`],["entrant",`↙️ Entrants (${nb(estEntrant)})`],["sortant",`↗️ Sortants (${nb(j=>!estEntrant(j))})`]].map(([k,lib])=>
+        h("button",{class:"btn"+(s===k?" p":""),onclick:()=>{ vHistorique.sens=k; rafraichir("historique"); }},lib))),
+    h("div",{class:"fiche",style:"margin:6px 0"}, `${l.length} appel(s) · durée totale ${fmtDuree(dureeTot)}`,
+      ` · ${l.filter(j=>j.enreg).length} enregistré(s) · ${l.filter(j=>noteDe(j)).length} avec note`));
+  if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel dans cette catégorie."));
+  l.forEach(j=>{
+    const [ico,lib] = SENS[j.sens]||["•",j.sens]; const n=noteDe(j);
+    c.append(h("div",{class:"ligne",style:"align-items:flex-start"},
+      h("div",{style:"font-size:20px"},ico),
+      h("div",{class:"info"}, h("div",{},`${lib} · ${fmtDate(j.date)}`), h("small",{},j.duree?fmtDuree(j.duree):"pas de conversation"),
+        n ? h("div",{style:"font-style:italic;margin-top:3px"},"📝 "+n.texte) : ""),
+      j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧") : ""));
   });
 }
 function vContacts(c){
@@ -787,7 +888,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.3 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.4 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>

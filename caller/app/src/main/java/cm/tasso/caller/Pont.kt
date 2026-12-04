@@ -106,6 +106,13 @@ class Pont(private val a: MainActivity) {
         return l.toString()
     }
 
+    @JavascriptInterface fun supprimerAppel(id: String): String {
+        if (!ok(Manifest.permission.WRITE_CALL_LOG)) { ui(Unit) { a.demanderAutorisations() }; return "Autorisez la modification du journal d'appels, puis recommencez" }
+        return try {
+            val n = a.contentResolver.delete(CallLog.Calls.CONTENT_URI, CallLog.Calls._ID + "=?", arrayOf(id))
+            if (n > 0) "ok" else "Appel introuvable dans le journal"
+        } catch (e: Exception) { "Suppression impossible : ${e.message}" }
+    }
     @JavascriptInterface fun nouveauContact(num: String) = ui(Unit) {
         a.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
             .putExtra(ContactsContract.Intents.Insert.PHONE, num))
