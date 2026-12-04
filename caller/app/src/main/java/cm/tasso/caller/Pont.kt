@@ -87,6 +87,34 @@ class Pont(private val a: MainActivity) {
         return l.toString()
     }
 
+    /**
+     * Contacts présents sur WhatsApp : l'application WhatsApp inscrit elle-même ces informations
+     * dans le carnet d'adresses du téléphone. Renvoie { "699123456": "wa" | "wab" } (wab = WhatsApp Business).
+     */
+    @JavascriptInterface fun whatsapp(): String {
+        val o = JSONObject()
+        if (!ok(Manifest.permission.READ_CONTACTS)) return o.toString()
+        val types = mapOf("vnd.android.cursor.item/vnd.com.whatsapp.profile" to "wa",
+                          "vnd.android.cursor.item/vnd.com.whatsapp.w4b.profile" to "wab")
+        try {
+            a.contentResolver.query(ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1),
+                ContactsContract.Data.MIMETYPE + " IN (?,?)", types.keys.toTypedArray(), null)?.use { c ->
+                while (c.moveToNext()) {
+                    val jid = c.getString(1) ?: continue
+                    val cle = jid.substringBefore("@").filter { it.isDigit() }.takeLast(9)
+                    if (cle.length >= 6 && !o.has(cle)) o.put(cle, types[c.getString(0)])
+                }
+            }
+        } catch (_: Exception) { }
+        return o.toString()
+    }
+    @JavascriptInterface fun ouvrirWhatsApp(num: String) = ui(Unit) {
+        var d = num.filter { it.isDigit() }
+        if (num.trim().startsWith("00")) d = d.drop(2) else if (!num.trim().startsWith("+") && d.length == 9) d = "237$d"
+        a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$d")))
+    }
+
     /** Vignette de la photo du contact (si le téléphone en a une), en image intégrée. */
     private val photos = HashMap<String, String?>()
     private fun photo(uri: String?): String? {

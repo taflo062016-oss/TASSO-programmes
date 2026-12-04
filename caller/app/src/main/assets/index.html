@@ -124,6 +124,9 @@ html,body{height:100%}
 .avatar.grand.emoji{font-size:52px}
 #ecranAppel .avatar.grand{width:120px;height:120px;border:3px solid rgba(255,255,255,.8);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .editPhoto .avatar.grand{margin:0 8px 0 0}
+.lienWA{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn.wa{background:#25d366;color:#fff;padding:4px 10px;min-height:0}
+.pastilleWA{display:inline-block;vertical-align:middle;margin-left:8px;font-size:.45em;font-weight:700;background:#25d366;color:#fff;border-radius:12px;padding:3px 8px}
 .grilleEmoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin:6px 0}
 .grilleEmoji button{height:40px;border:1px solid var(--bord);border-radius:8px;background:var(--surface);font-size:22px;padding:0}
 .grilleEmoji button.choisi{border:2px solid var(--accent2);background:var(--surface2)}
@@ -416,6 +419,15 @@ function analyserNumero(num){
   } else if(code) r.operateur = "Appel international : prudence s'il vous demande de rappeler";
   return r;
 }
+function surWhatsApp(num){ if(!NATIF) return contactParNum(num) && cleNum(num).startsWith("6") ? "wa" : null; return WA[cleNum(num)] || null; }
+function ligneWhatsApp(num, k){
+  const w = surWhatsApp(num);
+  const ouvrirWA = ()=>{ if(NATIF) A.ouvrirWhatsApp(num); else window.open("https://wa.me/"+(cleNum(num).length===9?"237":"")+chiffres(num).slice(-12),"_blank"); };
+  if(w) return h("div",{class:"lienWA"}, h("span",{}, w==="wab" ? "🟢 Sur WhatsApp Business" : "🟢 Sur WhatsApp"),
+    h("button",{class:"btn wa",onclick:ouvrirWA},"💬 Ouvrir la discussion"));
+  if(k) return h("div",{style:"opacity:.8"},"⚪ Pas de compte WhatsApp connu pour ce contact");
+  return h("div",{class:"lienWA"}, h("span",{style:"opacity:.85"},"❔ WhatsApp : inconnu"), h("button",{class:"btn wa",onclick:ouvrirWA},"Vérifier dans WhatsApp"));
+}
 function ficheAppelant(num, compact){
   const a = analyserNumero(num), k = contactParNum(num), s = arnaquePour(num);
   const hist = etat.journal.filter(j=>memeNumero(j.num,num));
@@ -427,6 +439,7 @@ function ficheAppelant(num, compact){
     h("div",{},"🌍 ",h("b",{},a.pays)),
     a.operateur ? h("div",{},"📶 "+a.operateur) : "",
     h("div",{}, k ? "👤 Contact : "+k.nom : "👤 Numéro absent de vos contacts"),
+    ligneWhatsApp(num, k),
     h("div",{}, hist.length ? `🕘 ${hist.length} appel(s) avec ce numéro · dernier le ${fmtDate(dernier.date)}` : "🕘 Jamais appelé auparavant"),
     notes.length ? h("div",{},`📝 ${notes.length} note(s) : « ${notes[notes.length-1].texte.slice(0,60)}${notes[notes.length-1].texte.length>60?"…":""} »`) : "");
   if(!compact){
@@ -1024,7 +1037,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.8 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.9 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1165,7 +1178,7 @@ function afficherAppel(){
     h("div",{style:"width:100%;display:flex;flex-direction:column;align-items:center"},
       h("div",{class:"num"}, appel.sens==="entrant"?"Appel entrant":"Appel sortant"),
       avatar(appel.num, nom, true),
-      h("div",{class:"nom"},(s?"⚠️ ":"")+nom), h("div",{class:"num"},appel.num),
+      h("div",{class:"nom"},(s?"⚠️ ":"")+nom, surWhatsApp(appel.num) ? h("span",{class:"pastilleWA",title:"Sur WhatsApp"},"WhatsApp") : ""), h("div",{class:"num"},appel.num),
       h("div",{class:"chrono",id:"chrono"},NATIF && !appel.actif ? "Appel en cours…" : "00:00"),
       h("div",{class:"recbadge"+(appel.rec?" on":""),id:"recBadge"},appel.auto?"● ENREG. AUTO (inconnu)":"● ENREG."),
       bandeauAttente,
@@ -1404,8 +1417,10 @@ if(!NATIF) addEventListener("beforeunload", e=>{ if(Object.keys(FEN).length || m
 
 /* ===================== Pont avec le téléphone ===================== */
 function copier(t){ if(NATIF) A.copier(t); else navigator.clipboard?.writeText(t); }
+let WA = {};   // numéros présents sur WhatsApp (d'après le carnet du téléphone)
 function chargerNatif(){
   if(!NATIF) return;
+  try{ WA = JSON.parse(A.whatsapp()); }catch(e){ WA = {}; }
   try{ const cs = JSON.parse(A.contacts());
     etat.contacts = cs.map((c,i)=>{ const cle=chiffres(c.num).slice(-9); const m=etat.meta[cle]||{};
       return {id:"c"+i+"_"+cle, sysId:c.id, nom:c.nom, num:c.num, etiq:m.etiq||"", fav:!!m.fav, photo:c.photo||null}; }); }catch(e){}
