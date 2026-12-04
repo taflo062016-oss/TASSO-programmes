@@ -2,6 +2,7 @@ name: APK TASSO' caller
 
 on:
   push:
+    branches: [main]
     paths:
       - 'caller/**'
       - '.github/workflows/caller.yml'
