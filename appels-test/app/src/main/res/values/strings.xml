@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TASSO\' Appels (essai)</string>
+    <string name="service_nom">TASSO\' Appels – enregistreur</string>
+    <string name="service_description">Permet à TASSO\' Appels d\'enregistrer le son pendant un appel téléphonique, pour l\'essai des méthodes d\'enregistrement. Aucune donnée n\'est envoyée : les enregistrements restent dans le téléphone.</string>
+</resources>
