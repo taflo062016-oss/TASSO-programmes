@@ -73,16 +73,32 @@ class Pont(private val a: MainActivity) {
         val vus = HashSet<String>()
         a.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER), null, null,
+                ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI), null, null,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { c ->
             while (c.moveToNext()) {
                 val num = c.getString(2) ?: continue
                 val cle = c.getLong(0).toString() + num.filter { it.isDigit() }.takeLast(9)
                 if (!vus.add(cle)) continue
-                l.put(JSONObject().put("id", c.getLong(0)).put("nom", c.getString(1) ?: num).put("num", num))
+                val o = JSONObject().put("id", c.getLong(0)).put("nom", c.getString(1) ?: num).put("num", num)
+                photo(c.getString(3))?.let { o.put("photo", it) }
+                l.put(o)
             }
         }
         return l.toString()
+    }
+
+    /** Vignette de la photo du contact (si le téléphone en a une), en image intégrée. */
+    private val photos = HashMap<String, String?>()
+    private fun photo(uri: String?): String? {
+        if (uri.isNullOrBlank()) return null
+        return photos.getOrPut(uri) {
+            try {
+                a.contentResolver.openInputStream(Uri.parse(uri))?.use { s ->
+                    val b = s.readBytes()
+                    if (b.size > 60_000) null else "data:image/jpeg;base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP)
+                }
+            } catch (_: Exception) { null }
+        }
     }
 
     @JavascriptInterface fun journal(): String {

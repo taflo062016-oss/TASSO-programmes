@@ -117,7 +117,19 @@ html,body{height:100%}
 .ligne:hover{background:var(--surface2)}
 .ligne .info{flex:1;min-width:0}
 .ligne .info small{color:var(--texte2);display:block}
-.avatar{width:38px;height:38px;border-radius:50%;background:var(--accent2);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--accent2);color:#fff;display:grid;place-items:center;font-weight:700;flex:none;overflow:hidden;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--bord)}
+.avatar.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar.emoji{font-size:22px}
+.avatar.grand{width:96px;height:96px;font-size:34px;margin:10px auto 6px}
+.avatar.grand.emoji{font-size:52px}
+#ecranAppel .avatar.grand{width:120px;height:120px;border:3px solid rgba(255,255,255,.8);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.editPhoto .avatar.grand{margin:0 8px 0 0}
+.grilleEmoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin:6px 0}
+.grilleEmoji button{height:40px;border:1px solid var(--bord);border-radius:8px;background:var(--surface);font-size:22px;padding:0}
+.grilleEmoji button.choisi{border:2px solid var(--accent2);background:var(--surface2)}
+.teintes{display:flex;gap:6px;flex-wrap:wrap}
+.teintes button{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--bord)}
+.teintes button.choisi{box-shadow:0 0 0 3px var(--texte)}
 .btn{border:0;border-radius:8px;padding:8px 14px;background:var(--surface2);min-height:calc(var(--btn) - 6px)}
 .btn.p{background:var(--accent2);color:#fff}
 .btn.vert{background:var(--ok);color:#fff}
@@ -305,6 +317,71 @@ const chiffres = n => (n||"").replace(/\D/g,"");
 const memeNumero = (a,b) => { const x=chiffres(a), y=chiffres(b); return x.length>5 && y.length>5 && (x.endsWith(y.slice(-9)) || y.endsWith(x.slice(-9))); };
 const contactParNum = num => etat.contacts.find(k=>memeNumero(k.num,num));
 const arnaquePour = num => etat.arnaques.find(a=>memeNumero(a.num,num));
+
+/* ===================== Photos et avatars des contacts ===================== */
+const cleNum = num => chiffres(num).slice(-9);
+const COULEURS_AV = ["#2e75b6","#1b7a3e","#a4161a","#7b3fa0","#d17a00","#00838f","#5d4037","#455a64"];
+const EMOJIS_AV = ["👨🏾","👩🏾","🧔🏾","👵🏾","👴🏾","👦🏾","👧🏾","👶🏾","👨🏾‍⚕️","👩🏾‍⚕️","👨🏾‍💼","👩🏾‍💼","👨🏾‍🔧","👮🏾","🧑🏾‍🏫","🧑🏾‍🌾","🏥","💊","🚗","🔧","🏠","🏫","⛪","🏪","🏦","📦","⭐","❤️","🙏🏾","⚽"];
+function infoAvatar(num){
+  const m = etat.meta[cleNum(num)] || {};
+  const k = contactParNum(num);
+  return { photo: m.photo || (k && k.photo) || null, emoji: m.emoji || null, couleur: m.couleur || null,
+           nom: (k && k.nom) || null };
+}
+/* Petit cadre (ou grand pendant l'appel) : photo, sinon avatar choisi, sinon initiales */
+function avatar(num, nom, grand){
+  const a = infoAvatar(num||"");
+  const n = nom || a.nom || num || "#";
+  const el = h("div",{class:"avatar"+(grand?" grand":"")});
+  if(a.photo){ el.classList.add("photo"); el.append(h("img",{src:a.photo,alt:""})); }
+  else if(a.emoji){ el.textContent = a.emoji; el.classList.add("emoji"); el.style.background = a.couleur || "var(--surface2)"; }
+  else { el.textContent = initiales(n.replace(/^⚠️ /,"")); const i=[...cleNum(num||n)].reduce((t,c)=>t+c.charCodeAt(0),0); el.style.background = COULEURS_AV[i % COULEURS_AV.length]; }
+  return el;
+}
+/* Réduit une image choisie en vignette carrée (environ 10 Ko) */
+function choisirPhoto(rappel){
+  const i = h("input",{type:"file",accept:"image/*"});
+  i.addEventListener("change",()=>{
+    const f=i.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{ const img=new Image(); img.onload=()=>{
+        const t=192, cv=document.createElement("canvas"); cv.width=cv.height=t;
+        const c=cv.getContext("2d"), cote=Math.min(img.width,img.height);
+        c.drawImage(img,(img.width-cote)/2,(img.height-cote)/2,cote,cote,0,0,t,t);
+        rappel(cv.toDataURL("image/jpeg",.85)); };
+      img.onerror=()=>toast("❌ Image illisible"); img.src=r.result; };
+    r.readAsDataURL(f);
+  });
+  i.click();
+}
+/* Bloc « Photo ou avatar » des fiches contact. tmp = {photo, emoji, couleur} modifié sur place */
+function editeurPhoto(tmp, num, nom){
+  const z = h("div",{class:"editPhoto"});
+  const dessiner = ()=>{
+    z.innerHTML="";
+    const apercu = h("div",{class:"avatar grand"});
+    const sys = (contactParNum(num)||{}).photo;
+    if(tmp.photo || (!tmp.emoji && sys)){ apercu.classList.add("photo"); apercu.append(h("img",{src:tmp.photo||sys,alt:""})); }
+    else if(tmp.emoji){ apercu.textContent=tmp.emoji; apercu.classList.add("emoji"); apercu.style.background=tmp.couleur||"var(--surface2)"; }
+    else { apercu.textContent=initiales(nom||"#"); apercu.style.background="var(--accent2)"; }
+    const grille = h("div",{class:"grilleEmoji"});
+    EMOJIS_AV.forEach(e=>grille.append(h("button",{class:tmp.emoji===e&&!tmp.photo?"choisi":"",onclick:()=>{ tmp.emoji=e; tmp.photo=null; tmp.couleur=tmp.couleur||COULEURS_AV[0]; dessiner(); }},e)));
+    const teintes = h("div",{class:"teintes"});
+    COULEURS_AV.forEach(c=>teintes.append(h("button",{style:`background:${c}`,class:tmp.couleur===c?"choisi":"",title:"Couleur de fond",onclick:()=>{ tmp.couleur=c; dessiner(); }})));
+    z.append(
+      h("div",{class:"rangee",style:"align-items:center"}, apercu,
+        h("div",{style:"display:flex;flex-direction:column;gap:6px"},
+          h("button",{class:"btn p",onclick:()=>choisirPhoto(d=>{ tmp.photo=d; tmp.emoji=null; dessiner(); })},"🖼️ Choisir une photo"),
+          (tmp.photo||tmp.emoji) ? h("button",{class:"btn",onclick:()=>{ tmp.photo=null; tmp.emoji=null; dessiner(); }},sys?"↩️ Photo du téléphone":"✕ Retirer") : "")),
+      h("small",{style:"color:var(--texte2)"},"…ou un avatar :"), grille, teintes);
+  };
+  dessiner();
+  return h("div",{class:"champ"},h("span",{style:"display:block;color:var(--texte2);margin-bottom:4px"},"Photo ou avatar"), z);
+}
+function enregistrerPhoto(num, tmp){
+  const c = cleNum(num); const m = etat.meta[c] || (etat.meta[c]={});
+  m.photo = tmp.photo || null; m.emoji = tmp.emoji || null; m.couleur = tmp.couleur || null;
+}
 
 /* ===================== Indicatifs pays et opérateurs (hors ligne) ===================== */
 const PAYS = {
@@ -717,7 +794,7 @@ function vJournal(c){
     const ouvert = vJournal.ouvert===j.id;
     const bloc = h("div",{class:"blocAppel"});
     const ligne = h("div",{class:"ligne glissable"+(ouvert?" choisie":"")},
-      h("div",{class:"avatar"},initiales(nom)),
+      avatar(j.num, nom),
       h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`)));
     rendreGlissable(ligne, ()=>supprimerAppel(j), ()=>{ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); });
     bloc.append(h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne);
@@ -748,7 +825,7 @@ function vHistorique(c){
   const dureeTot = l.reduce((t,j)=>t+(j.duree||0),0);
   const nom = nomPour((contactParNum(num)||{}).id, num);
   c.append(
-    h("div",{class:"ligne",style:"border:0"}, h("div",{class:"avatar"},initiales(nom)),
+    h("div",{class:"ligne",style:"border:0"}, avatar(num, nom),
       h("div",{class:"info"}, h("b",{},nom), h("small",{},num)),
       h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(null,num,"sortant")},"📞")),
     h("div",{class:"rangee"},
@@ -784,7 +861,7 @@ function vContacts(c){
     etat.contacts.filter(k=>(k.nom+k.num+k.etiq).toLowerCase().includes(q))
       .sort((a,b)=>(b.fav-a.fav)||a.nom.localeCompare(b.nom))
       .forEach(k=> zone.append(h("div",{class:"ligne"},
-        h("div",{class:"avatar"},initiales(k.nom)),
+        avatar(k.num, k.nom),
         h("div",{class:"info"}, h("div",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num), k.etiq?h("span",{class:"etiq"},k.etiq):""),
         h("button",{class:"btn",title:"Modifier",onclick:()=>dlgContact(k)},"✏️"),
         h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(k.id,k.num,"sortant")},"📞"))));
@@ -815,7 +892,7 @@ function vBiblio(c){
       if(vBiblio.t==="contact" && groupe!==nom){ groupe=nom; zone.append(h("h4",{style:"margin:14px 0 4px;color:var(--accent)"},nom)); }
       const enCours = L.e && L.e.id===e.id;
       zone.append(h("div",{class:"ligne",id:"e"+e.id,style:"align-items:flex-start"},
-        h("div",{class:"avatar"},initiales(nom)),
+        avatar(e.num, nom),
         h("div",{class:"info"},
           h("div",{},h("b",{},nom)),
           h("small",{},`${fmtDate(e.date)} · ${fmtDuree(e.duree)}`),
@@ -947,7 +1024,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.7 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.8 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -980,6 +1057,7 @@ function appelEntrant(num){
   ec.append(
     h("div",{style:"width:100%;display:flex;flex-direction:column;align-items:center"},
       h("div",{class:"num"},"Appel entrant…"),
+      avatar(num, k?k.nom:"?", true),
       h("div",{class:"nom"}, k?k.nom:(s?"⚠️ Arnaque signalée":"Numéro inconnu")),
       h("div",{class:"num"},num),
       ficheAppelant(num,true)),
@@ -1033,7 +1111,7 @@ function afficherAppel(){
     const maj = ()=>{ liste.innerHTML=""; const q=r.value.toLowerCase();
       etat.contacts.filter(k=>(k.nom+k.num+k.etiq).toLowerCase().includes(q)).sort((a,b)=>(b.fav-a.fav)||a.nom.localeCompare(b.nom))
         .forEach(k=> liste.append(h("div",{class:"ligne",style:"flex-wrap:wrap"},
-          h("div",{class:"avatar"},initiales(k.nom)),
+          avatar(k.num, k.nom),
           h("div",{class:"info"}, h("b",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num)),
           h("div",{class:"rangee",style:"width:100%;margin:4px 0 0"},
             h("button",{class:"btn",onclick:()=>{ copier(k.num); toast("📋 Numéro copié : "+k.num); }},"📋 Copier"),
@@ -1086,6 +1164,7 @@ function afficherAppel(){
   ec.append(
     h("div",{style:"width:100%;display:flex;flex-direction:column;align-items:center"},
       h("div",{class:"num"}, appel.sens==="entrant"?"Appel entrant":"Appel sortant"),
+      avatar(appel.num, nom, true),
       h("div",{class:"nom"},(s?"⚠️ ":"")+nom), h("div",{class:"num"},appel.num),
       h("div",{class:"chrono",id:"chrono"},NATIF && !appel.actif ? "Appel en cours…" : "00:00"),
       h("div",{class:"recbadge"+(appel.rec?" on":""),id:"recBadge"},appel.auto?"● ENREG. AUTO (inconnu)":"● ENREG."),
@@ -1144,7 +1223,7 @@ function vNotes(c){
     l.forEach(n=>{
       const nums = numerosDans(n.texte);
       zone.append(h("div",{class:"ligne",style:"align-items:flex-start"},
-        h("div",{class:"avatar"},"📝"),
+        avatar(n.num, nomPour(n.contact,n.num)),
         h("div",{class:"info"},
           h("b",{},nomPour(n.contact,n.num)), h("small",{},`Appel du ${fmtDate(n.date)} · ${n.num}`),
           h("div",{style:"white-space:pre-wrap;margin:6px 0"},n.texte),
@@ -1261,7 +1340,9 @@ function dlgContact(k, numPropose){
   modifie = true;
   const nom=h("input",{value:k?.nom||""}), num=h("input",{value:k?.num||numPropose||"+237 "}), et=selEtiq(k?.etiq);
   const fav=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); fav.checked=!!k?.fav;
+  const tmp = Object.assign({photo:null,emoji:null,couleur:null}, k ? (etat.meta[cleNum(k.num)]||{}) : {});
   dialogue(h("h3",{},k?"✏️ Modifier le contact":"➕ Nouveau contact"),
+    editeurPhoto(tmp, k?.num||"", k?.nom||""),
     h("label",{class:"champ"},h("span",{},"Nom"),nom), h("label",{class:"champ"},h("span",{},"Numéro"),num),
     h("label",{class:"champ"},h("span",{},"Étiquette"),et), h("label",{class:"champ",style:"display:flex;align-items:center"},fav,"Favori ⭐"),
     h("div",{class:"rangee",style:"justify-content:space-between"},
@@ -1271,6 +1352,7 @@ function dlgContact(k, numPropose){
           if(!nom.value.trim()||num.value.replace(/\D/g,"").length<6) return toast("Nom et numéro obligatoires");
           const d={nom:nom.value.trim(),num:num.value.trim(),etiq:et.value,fav:fav.checked};
           if(k) Object.assign(k,d); else etat.contacts.push({id:Date.now(),...d});
+          enregistrerPhoto(d.num, tmp);
           sauver(); fermerDlg(); toutRafraichir(); toast("Contact enregistré"); }},"Enregistrer"))));
 }
 function confirmerAbandon(){ const d=$("#dialogue"); const sauvegarde=[...d.childNodes];
@@ -1326,7 +1408,7 @@ function chargerNatif(){
   if(!NATIF) return;
   try{ const cs = JSON.parse(A.contacts());
     etat.contacts = cs.map((c,i)=>{ const cle=chiffres(c.num).slice(-9); const m=etat.meta[cle]||{};
-      return {id:"c"+i+"_"+cle, sysId:c.id, nom:c.nom, num:c.num, etiq:m.etiq||"", fav:!!m.fav}; }); }catch(e){}
+      return {id:"c"+i+"_"+cle, sysId:c.id, nom:c.nom, num:c.num, etiq:m.etiq||"", fav:!!m.fav, photo:c.photo||null}; }); }catch(e){}
   try{ const js = JSON.parse(A.journal());
     etat.journal = js.map(j=>({id:"j"+j.id, contact:(contactParNum(j.num)||{}).id||null, num:j.num, sens:j.sens, date:j.date, duree:j.duree,
       enreg:(etat.enreg.find(e=>memeNumero(e.num,j.num)&&Math.abs(e.date-j.date)<180e3)||{}).id||null})); }catch(e){}
@@ -1403,12 +1485,13 @@ if(NATIF){
     modifie = true;
     const cle = chiffres(k.num).slice(-9);
     const et = selEtiq(k.etiq), fav=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); fav.checked=!!k.fav;
-    dialogue(h("h3",{},"👤 "+k.nom), h("p",{},k.num),
+    const tmp = Object.assign({photo:null,emoji:null,couleur:null}, etat.meta[cle]||{});
+    dialogue(h("h3",{},"👤 "+k.nom), h("p",{},k.num), editeurPhoto(tmp, k.num, k.nom),
       h("label",{class:"champ"},h("span",{},"Étiquette"),et), h("label",{class:"champ",style:"display:flex;align-items:center"},fav,"Favori ⭐"),
       h("div",{class:"rangee",style:"justify-content:space-between"},
         h("button",{class:"btn",onclick:()=>{ fermerDlg(); A.modifierContact(String(k.sysId)); }},"✏️ Nom / numéro"),
         h("span",{}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")," ",
-          h("button",{class:"btn p",onclick:()=>{ etat.meta[cle]={etiq:et.value,fav:fav.checked}; chargerNatif(); sauver(); fermerDlg(); toutRafraichir(); }},"Enregistrer"))));
+          h("button",{class:"btn p",onclick:()=>{ etat.meta[cle]=Object.assign(etat.meta[cle]||{}, {etiq:et.value,fav:fav.checked}); enregistrerPhoto(k.num,tmp); chargerNatif(); sauver(); fermerDlg(); toutRafraichir(); }},"Enregistrer"))));
   };
 }
 
