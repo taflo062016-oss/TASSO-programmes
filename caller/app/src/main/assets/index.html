@@ -620,22 +620,27 @@ const ICONE_REGROUPER = `<svg viewBox="0 0 24 24" width="20" height="20" fill="n
 const SENS = {entrant:["↙️","Entrant"],sortant:["↗️","Sortant"],"manqué":["❌","Manqué"],"bloqué":["🚫","Bloqué"]};
 const noteDe = j => etat.notes.find(n=>n.journalId===j.id || (memeNumero(n.num,j.num) && Math.abs(n.date-j.date)<180e3));
 
-/* Suppression avec possibilité d'annuler pendant 5 secondes */
+/* Suppression avec possibilité d'annuler pendant 5 secondes (un ou plusieurs appels) */
 let attenteSuppr = null;
-function supprimerAppel(j){
+function supprimerAppel(j){ supprimerAppels([j]); }
+function supprimerAppels(liste){
   validerSuppression();
-  const i = etat.journal.indexOf(j); if(i<0) return;
-  etat.journal.splice(i,1); toutRafraichir();
-  const barre = h("div",{class:"annuler"}, "🗑️ Appel supprimé du journal",
-    h("button",{onclick:()=>{ clearTimeout(attenteSuppr.t); etat.journal.splice(Math.min(i,etat.journal.length),0,j); attenteSuppr=null; barre.remove(); toutRafraichir(); }},"Annuler"));
+  const retires = liste.map(j=>[etat.journal.indexOf(j), j]).filter(([i])=>i>=0).sort((a,b)=>b[0]-a[0]);
+  if(!retires.length) return;
+  retires.forEach(([i])=>etat.journal.splice(i,1)); toutRafraichir();
+  const n = retires.length;
+  const barre = h("div",{class:"annuler"}, `🗑️ ${n>1?n+" appels supprimés":"Appel supprimé"} du journal`,
+    h("button",{onclick:()=>{ clearTimeout(attenteSuppr.t); retires.slice().reverse().forEach(([i,j])=>etat.journal.splice(Math.min(i,etat.journal.length),0,j)); attenteSuppr=null; barre.remove(); toutRafraichir(); }},"Annuler"));
   document.body.append(barre);
-  attenteSuppr = { j, barre, t:setTimeout(validerSuppression, 5000) };
+  attenteSuppr = { liste: retires.map(x=>x[1]), barre, t:setTimeout(validerSuppression, 5000) };
 }
 function validerSuppression(){
   if(!attenteSuppr) return;
-  const {j, barre, t} = attenteSuppr; clearTimeout(t); barre.remove(); attenteSuppr=null;
-  if(NATIF && String(j.id).startsWith("j")){ const r=A.supprimerAppel(String(j.id).slice(1)); if(r!=="ok"){ toast("❌ "+r); chargerNatif(); toutRafraichir(); } }
-  else sauver();
+  const {liste, barre, t} = attenteSuppr; clearTimeout(t); barre.remove(); attenteSuppr=null;
+  let erreur = "";
+  liste.forEach(j=>{ if(NATIF && String(j.id).startsWith("j")){ const r=A.supprimerAppel(String(j.id).slice(1)); if(r!=="ok") erreur=r; } });
+  if(erreur){ toast("❌ "+erreur); chargerNatif(); toutRafraichir(); }
+  sauver();
 }
 
 /* Glisser vers la droite pour supprimer ; toucher pour afficher les actions */
@@ -712,13 +717,20 @@ function vHistorique(c){
     h("div",{class:"fiche",style:"margin:6px 0"}, `${l.length} appel(s) · durée totale ${fmtDuree(dureeTot)}`,
       ` · ${l.filter(j=>j.enreg).length} enregistré(s) · ${l.filter(j=>noteDe(j)).length} avec note`));
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel dans cette catégorie."));
+  const libCat = {tous:"tous les appels",entrant:"les appels entrants",sortant:"les appels sortants"}[s];
+  c.append(h("div",{class:"rangee",style:"justify-content:space-between"},
+    h("span",{class:"astuce",style:"margin:0"},"Glissez un appel vers la droite ou touchez ✕ pour le supprimer"),
+    h("button",{class:"btn rouge",onclick:()=>confirmer(`Supprimer ${libCat} de ce numéro ?`,`${l.length} appel(s) seront retirés du journal. Vous pourrez annuler pendant 5 secondes. Les enregistrements et les notes sont conservés.`,()=>supprimerAppels(l))},"🗑️ Tout supprimer")));
   l.forEach(j=>{
     const [ico,lib] = SENS[j.sens]||["•",j.sens]; const n=noteDe(j);
-    c.append(h("div",{class:"ligne",style:"align-items:flex-start"},
+    const ligne = h("div",{class:"ligne glissable",style:"align-items:flex-start"},
       h("div",{style:"font-size:20px"},ico),
       h("div",{class:"info"}, h("div",{},`${lib} · ${fmtDate(j.date)}`), h("small",{},j.duree?fmtDuree(j.duree):"pas de conversation"),
         n ? h("div",{style:"font-style:italic;margin-top:3px"},"📝 "+n.texte) : ""),
-      j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧") : ""));
+      j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧") : "",
+      h("button",{class:"btn",title:"Supprimer cet appel du journal",style:"color:var(--danger);font-weight:700",onclick:()=>supprimerAppel(j)},"✕"));
+    rendreGlissable(ligne, ()=>supprimerAppel(j), ()=>{});
+    c.append(h("div",{class:"blocAppel"}, h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne));
   });
 }
 function vContacts(c){
@@ -895,7 +907,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.5 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.6 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
