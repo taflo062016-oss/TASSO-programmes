@@ -188,6 +188,13 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .astuce{font-size:.8em;color:var(--texte2);margin:2px 0 6px}
 .annuler{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:1250;background:#222;color:#fff;border-radius:24px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--ombre)}
 .annuler button{border:0;border-radius:18px;background:#f9a825;color:#222;font-weight:700;padding:8px 14px}
+#majProg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1300;width:min(380px,92vw);background:var(--surface);color:var(--texte);border:2px solid var(--accent2);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:16px}
+#majProg h3{margin:0 0 8px;color:var(--accent)}
+.majBarre{height:14px;background:var(--bord);border-radius:7px;overflow:hidden;margin:10px 0 6px}
+.majBarre i{display:block;height:100%;width:0;background:var(--accent2);transition:width .2s}
+.majBarre i.indet{animation:clign 1s infinite}
+.majChiffres{display:flex;justify-content:space-between;gap:8px;font-size:.9em;color:var(--texte2);flex-wrap:wrap}
+.majChiffres b{color:var(--texte);font-size:1.2em}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;z-index:1200;display:none;max-width:90%;text-align:center}
 
 </style>
@@ -888,7 +895,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.4 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.5 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1357,7 +1364,8 @@ if(NATIF){
 let majManuelle = false;
 function verifierMaj(manuelle){
   majManuelle = !!manuelle;
-  if(!NATIF) return toast("La mise à jour se fait depuis l'application Android installée");
+  if(!NATIF){ // simulation pour le fichier de test
+    return recuMaj({etape:"verif",disponible:true,version:"(simulation)",actuelle:"maquette",notes:"Exemple de mise à jour simulée dans le navigateur."}); }
   if(manuelle) toast("Recherche d'une mise à jour…");
   A.verifierMaj();
 }
@@ -1371,11 +1379,45 @@ function recuMaj(e){
       h("p",{style:"color:var(--texte2);font-size:.9em"},"Vos contacts, enregistrements, notes et réglages sont conservés. Si Play Protect bloque l'installation, désactivez-le quelques minutes."),
       h("div",{class:"rangee",style:"justify-content:flex-end"},
         h("button",{class:"btn",onclick:fermerDlg},"Plus tard"),
-        h("button",{class:"btn p",onclick:()=>{ fermerDlg(); toast("Téléchargement de la mise à jour…"); A.installerMaj(); }},"Mettre à jour")));
+        h("button",{class:"btn p",onclick:()=>{ fermerDlg(); majProgression({lu:0,total:0,texte:"Connexion au serveur…"}); if(NATIF) A.installerMaj(); else simulerMaj(); }},"Mettre à jour")));
     return;
   }
+  if(e.etape==="progression"){ majProgression(e); return; }
+  if(e.etape==="installation"){ majProgression({lu:1,total:1,texte:"Installation… Confirmez « Mettre à jour » dans la fenêtre d'Android."}, true); return; }
+  if(e.etape==="annule"){ fermerProgression(); toast("Téléchargement annulé"); return; }
+  fermerProgression();
   if(e.message) toast(e.message);
 }
+/* Fenêtre de progression du téléchargement */
+const mo = o => (o/1048576).toFixed(2).replace(".",",")+" Mo";
+let majDebut = 0;
+function majProgression(e, fin){
+  let z = $("#majProg");
+  if(!z){
+    majDebut = Date.now();
+    z = h("div",{id:"majProg"},
+      h("h3",{},"⬇️ Mise à jour de TASSO' caller"),
+      h("div",{id:"majTexte"},""),
+      h("div",{class:"majBarre"},h("i",{id:"majRemplie"})),
+      h("div",{class:"majChiffres"},h("b",{id:"majPct"},"0 %"),h("span",{id:"majMo"},"")),
+      h("div",{class:"rangee",style:"justify-content:flex-end"},
+        h("button",{class:"btn",id:"majAnnuler",onclick:()=>{ if(NATIF) A.annulerMaj(); else { clearInterval(simulerMaj.t); recuMaj({etape:"annule"}); } }},"Annuler le téléchargement")));
+    document.body.append(z);
+  }
+  const pct = e.total>0 ? Math.min(100, Math.floor(e.lu*100/e.total)) : 0;
+  $("#majTexte").textContent = e.texte || "";
+  $("#majRemplie").style.width = (e.total>0?pct:5)+"%";
+  $("#majRemplie").classList.toggle("indet", !(e.total>0));
+  $("#majPct").textContent = e.total>0 ? pct+" %" : "…";
+  const sec = (Date.now()-majDebut)/1000, vit = sec>1 ? e.lu/sec : 0;
+  $("#majMo").textContent = e.total>0 && !fin ? `${mo(e.lu)} sur ${mo(e.total)}${vit?" · "+Math.round(vit/1024)+" Ko/s":""}${vit&&e.total>e.lu?" · reste ≈ "+Math.ceil((e.total-e.lu)/vit)+" s":""}` : "";
+  $("#majAnnuler").style.display = fin ? "none" : "";
+  if(fin) setTimeout(fermerProgression, NATIF ? 15000 : 2500);
+}
+function fermerProgression(){ $("#majProg")?.remove(); }
+function simulerMaj(){ const total=2.45*1048576; let lu=0;
+  simulerMaj.t=setInterval(()=>{ lu=Math.min(total, lu+total/25); recuMaj({etape:"progression",lu,total,texte:"Téléchargement… (simulation)"});
+    if(lu>=total){ clearInterval(simulerMaj.t); recuMaj({etape:"installation"}); } },200); }
 
 /* ===================== Démarrage ===================== */
 if(NATIF) chargerNatif();

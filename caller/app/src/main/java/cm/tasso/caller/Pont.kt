@@ -158,6 +158,7 @@ class Pont(private val a: MainActivity) {
     @JavascriptInterface fun allerA(ms: Int) = ui(Unit) { lecteur?.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST) }
     @JavascriptInterface fun verifierMaj() = Maj.verifier(a)
     @JavascriptInterface fun installerMaj() = ui(Unit) { Maj.installer(a) }
+    @JavascriptInterface fun annulerMaj() { Maj.annule = true }
     @JavascriptInterface fun partager(nom: String) = ui(Unit) {
         val f = java.io.File(Coffre.dossier(), nom)
         if (!f.exists()) { android.widget.Toast.makeText(a, "Fichier introuvable", android.widget.Toast.LENGTH_LONG).show(); return@ui }

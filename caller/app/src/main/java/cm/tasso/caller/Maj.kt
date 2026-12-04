@@ -17,6 +17,9 @@ import java.util.concurrent.Executors
 object Maj {
     private const val BASE = "https://github.com/taflo062016-oss/TASSO-programmes/releases/download/caller/"
     private val fil = Executors.newSingleThreadExecutor()
+    @Volatile var annule = false
+    private fun progression(lu: Long, total: Long, texte: String) =
+        emettre(JSONObject().put("etape", "progression").put("lu", lu).put("total", total).put("texte", texte))
 
     private fun emettre(o: JSONObject) = Telephonie.emettre(o.put("type", "maj"))
     private fun message(m: String) = emettre(JSONObject().put("etape", "info").put("message", m))
@@ -52,23 +55,28 @@ object Maj {
             return
         }
         val ctx = a.applicationContext
+        annule = false
         fil.execute {
             try {
                 val f = File(ctx.cacheDir, "maj.apk")
+                progression(0, 0, "Connexion au serveur…")
                 val cx = ouvrir(BASE + "TASSO-caller.apk")
                 if (cx.responseCode != 200) throw IllegalStateException("téléchargement refusé (${cx.responseCode})")
                 val total = cx.contentLengthLong
-                var lu = 0L; var palier = 25
+                var lu = 0L; var dernier = 0L
                 cx.inputStream.use { inp -> f.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024)
+                    val buf = ByteArray(32 * 1024)
                     while (true) {
+                        if (annule) { cx.disconnect(); f.delete(); emettre(JSONObject().put("etape", "annule")); return@execute }
                         val n = inp.read(buf); if (n < 0) break
                         out.write(buf, 0, n); lu += n
-                        if (total > 0 && lu * 100 / total >= palier) { message("Téléchargement : $palier %"); palier += 25 }
+                        val t = System.currentTimeMillis()
+                        if (t - dernier > 200) { dernier = t; progression(lu, total, "Téléchargement…") }
                     }
                 } }
                 cx.disconnect()
-                message("Installation de la mise à jour… Confirmez à l'écran.")
+                progression(lu, if (total > 0) total else lu, "Téléchargement terminé")
+                emettre(JSONObject().put("etape", "installation"))
                 val pi = ctx.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_STORE)
@@ -79,7 +87,7 @@ object Maj {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     s.commit(retour.intentSender)
                 }
-            } catch (e: Exception) { message("❌ Mise à jour impossible : ${e.message}") }
+            } catch (e: Exception) { emettre(JSONObject().put("etape", "erreur").put("message", "❌ Mise à jour impossible : ${e.message}")) }
         }
     }
 }
