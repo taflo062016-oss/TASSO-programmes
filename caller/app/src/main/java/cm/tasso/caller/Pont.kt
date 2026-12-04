@@ -119,6 +119,25 @@ class Pont(private val a: MainActivity) {
             catch (_: Exception) { }
         }
     }
+    /** Icône de l'application WhatsApp installée sur le téléphone (lue telle quelle, comme dans le menu Partager). */
+    private var iconeWA: String? = null
+    @JavascriptInterface fun iconeWhatsApp(): String {
+        iconeWA?.let { return it }
+        for (p in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            try {
+                val d = a.packageManager.getApplicationIcon(p)
+                val t = 96
+                val bmp = android.graphics.Bitmap.createBitmap(t, t, android.graphics.Bitmap.Config.ARGB_8888)
+                val cv = android.graphics.Canvas(bmp)
+                d.setBounds(0, 0, t, t); d.draw(cv)
+                val out = java.io.ByteArrayOutputStream()
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                iconeWA = "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                return iconeWA!!
+            } catch (_: Exception) { }
+        }
+        return ""
+    }
     /** Bascule vers WhatsApp : raccroche (si demandé), ouvre la discussion et met TASSO' caller en arrière-plan. */
     @JavascriptInterface fun basculerWhatsApp(num: String, raccrocher: Boolean) = ui(Unit) {
         if (raccrocher) Telephonie.raccrocher()
