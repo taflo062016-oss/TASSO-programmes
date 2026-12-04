@@ -72,6 +72,7 @@ object Coffre {
             val dst = File(dossier(), propre + if (chiffre) ".tca" else ".m4a")
             if (chiffre) chiffrer(src, dst) else src.copyTo(dst, overwrite = true)
             src.delete()
+            android.media.MediaScannerConnection.scanFile(ctx, arrayOf(dst.absolutePath), arrayOf(if (chiffre) "application/octet-stream" else "audio/mp4"), null)
             dst.name
         } catch (e: Exception) { "ERREUR : ${e.message}" }
     }

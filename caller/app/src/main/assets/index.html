@@ -217,16 +217,17 @@ const defaut = {
   etiquettes:["Centre de santé","Famille","Garage","Association","Personnel"],
   codeHash:null,
   reglages:{ methode:"Reconnaissance vocale", demanderFin:true, sauvegardeDrive:false, sauvegardePC:false, qualite:"Normale (96 kb/s)",
-    autoInconnus:true, bloquerArnaques:false, dossier:"Documents/TASSO caller", chiffrer:true }
+    autoInconnus:true, bloquerArnaques:false, dossier:"Documents/TASSO caller", chiffrer:false, verrou:false }
 };
 let etat;
 try { const lu = JSON.parse(localStorage.getItem(CLE)||"{}");
   etat = Object.assign(structuredClone(defaut), lu);
   etat.reglages = Object.assign(structuredClone(defaut.reglages), lu.reglages||{});
-  for(const b of Object.values(etat.barres)) if(!b.dock){ b.dock="haut"; etat.menusBas=false; } }
+  for(const b of Object.values(etat.barres)) if(!b.dock){ b.dock="haut"; etat.menusBas=false; }
+  if(!lu.v2){ etat.reglages.chiffrer=false; etat.reglages.verrou=false; etat.v2=true; } }
 catch(e){ etat = structuredClone(defaut); }
 function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(etat)); }catch(e){}
-  if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:!!R.chiffrer,methode:R.methode,
+  if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:false,methode:R.methode,
     arnaques:etat.arnaques.map(a=>chiffres(a.num).slice(-9))})); }catch(e){} } }
 
 /* exemple de départ */
@@ -542,12 +543,21 @@ function taches(){
 function rafraichir(id){
   const f = FEN[id]; if(!f) return;
   const c = f.querySelector(".corps"); c.innerHTML="";
-  if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.chiffrer) return ecranVerrou(c, toutRafraichir);
+  if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
   ({config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
 const toutRafraichir = ()=> Object.keys(FEN).forEach(rafraichir);
 
 /* ===================== Vues ===================== */
+/* Premier critère de recherche : contacts, numéros inconnus, ou les deux */
+const passeConnu = (num, v) => !v || v==="tous" || (v==="contacts" ? !!contactParNum(num) : !contactParNum(num));
+function filtreConnu(vue, id){
+  const v = vue.connu || "tous";
+  return h("div",{class:"rangee filtreConnu"},
+    h("b",{style:"margin-right:4px"},"Numéros :"),
+    ...[["tous","Les deux"],["contacts","👤 Contacts"],["inconnus","❓ Inconnus"]].map(([k,lib])=>
+      h("button",{class:"btn"+(v===k?" p":""),onclick:()=>{ vue.connu=k; rafraichir(id); }},lib)));
+}
 let saisie = "";
 function vClavier(c){
   const ecran = h("div",{class:"ecran-num",id:"ecranNum"}, saisie || " ");
@@ -569,11 +579,12 @@ function vClavier(c){
   maj();
 }
 function vJournal(c){
+  c.append(filtreConnu(vJournal,"journal"));
   const filtres = h("div",{class:"rangee"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
   c.append(filtres);
-  const l = etat.journal.filter(j=>f==="tous"||j.sens===f).sort((a,b)=>b.date-a.date);
+  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f)).sort((a,b)=>b.date-a.date);
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel."));
   l.forEach(j=>{
     const ico = {entrant:"↙️",sortant:"↗️","manqué":"❌","bloqué":"🚫"}[j.sens];
@@ -617,11 +628,11 @@ function vBiblio(c){
   sel.addEventListener("change",()=>{ vBiblio.e=sel.value; liste(); });
   tri.addEventListener("change",()=>{ vBiblio.t=tri.value; liste(); });
   const zone = h("div");
-  c.append(r, h("div",{class:"rangee"}, sel, tri), zone);
+  c.append(filtreConnu(vBiblio,"biblio"), r, h("div",{class:"rangee"}, sel, tri), zone);
   function liste(){
     zone.innerHTML="";
     const q=(vBiblio.q||"").toLowerCase();
-    let l = etat.enreg.filter(e=>(nomPour(e.contact,e.num)+e.num+e.note+e.etiq).toLowerCase().includes(q) && (!vBiblio.e||e.etiq===vBiblio.e));
+    let l = etat.enreg.filter(e=>passeConnu(e.num,vBiblio.connu) && (nomPour(e.contact,e.num)+e.num+e.note+e.etiq).toLowerCase().includes(q) && (!vBiblio.e||e.etiq===vBiblio.e));
     l.sort(vBiblio.t==="contact" ? (a,b)=>nomPour(a.contact,a.num).localeCompare(nomPour(b.contact,b.num)) : (a,b)=>b.date-a.date);
     if(!l.length) return zone.append(h("div",{class:"vide"},"Aucun enregistrement. Pendant un appel, touchez ⏺ Enregistrer."));
     let groupe = null;
@@ -641,8 +652,8 @@ function vBiblio(c){
           h("div",{class:"rangee"},
             h("button",{class:"btn p",onclick:()=>jouer(e,barre)}, enCours?"⏸ Pause":"▶ Écouter"),
             h("button",{class:"btn",onclick:()=>dlgNote(e)},"📝 Note"),
-            h("button",{class:"btn",onclick:()=>{ if(!NATIF) return toast("📤 Export lisible : dans l'application Android");
-              confirmer("Exporter une copie lisible ?","Une copie non protégée sera placée dans Musique › TASSO caller, pour l'envoyer par WhatsApp ou e-mail.",()=>toast(A.exporterAudio(e.fichier||""))); }},"📤 Exporter"),
+            h("button",{class:"btn",onclick:()=>{ if(!NATIF) return toast("📤 Partage (WhatsApp, e-mail, Drive…) dans l'application Android");
+              A.partager(e.fichier||""); }},"📤 Partager"),
             h("button",{class:"btn rouge",onclick:()=>confirmer("Supprimer cet enregistrement ?","Il ne pourra pas être récupéré.",()=>{
               if(NATIF && e.fichier) A.supprimerFichier(e.fichier); etat.enreg=etat.enreg.filter(x=>x.id!==e.id); etat.journal.forEach(j=>{ if(j.enreg===e.id) j.enreg=null; }); sauver(); toutRafraichir(); toast("Enregistrement supprimé"); })},"🗑️")))));
     });
@@ -680,15 +691,15 @@ function vParams(c){
     h("h4",{},"📲 Appels entrants"),
     chk("autoInconnus","Enregistrer automatiquement les appels entrants des numéros inconnus"),
     chk("bloquerArnaques","Bloquer automatiquement les numéros signalés comme arnaque (sinon : alerte rouge)"),
-    h("h4",{},"🔐 Dossier et protection"),
-    h("div",{class:"fiche"},"📁 Dossier : ",h("b",{},"Documents › TASSO caller"),h("br"),"Enregistrements et notes chiffrés : illisibles hors de TASSO' caller sans le code."),
-    chk("chiffrer","Protéger les enregistrements et le bloc-notes par un code"),
+    h("h4",{},"📁 Dossier des enregistrements"),
+    h("div",{class:"fiche"},"📁 ",h("b",{},"Documents › TASSO caller"),h("br"),"Fichiers audio .m4a ordinaires : lisibles sur ordinateur, autre téléphone, WhatsApp…"),
+    chk("verrou","Demander un code pour ouvrir Enregistrements et Bloc-notes dans l'application"),
     h("div",{class:"rangee"},
       h("button",{class:"btn",onclick:()=>{ if(!etat.codeHash) return toast("Aucun code : ouvrez Enregistrements pour en créer un");
         confirmer("Changer le code ?","Vous devrez saisir l'ancien code puis le nouveau.",()=>{ etat.codeHash=null; deverrouille=false; sauver(); ouvrir("biblio"); toast("Créez le nouveau code"); }); }},"🔑 Changer le code"),
       h("button",{class:"btn",onclick:()=>{ deverrouille=false; toutRafraichir(); toast("🔒 Verrouillé"); }},"🔒 Verrouiller maintenant")),
     h("h4",{},"☁️ Sauvegarde"),
-    chk("sauvegardeDrive","Copier automatiquement les enregistrements conservés sur Google Drive"),
+    chk("sauvegardeDrive","Copier automatiquement les enregistrements conservés sur Google Drive (en préparation)"),
     chk("sauvegardePC","Préparer une copie pour le PC (dossier Musique › TASSO caller)"),
     h("div",{class:"rangee"},h("button",{class:"btn p",onclick:exporter},"💾 Exporter une sauvegarde"),h("button",{class:"btn",onclick:importer},"📂 Importer")),
     h("h4",{},"🏷️ Étiquettes"), liste,
@@ -698,14 +709,14 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.1 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.2 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
     <p><b>Méthode d'enregistrement :</b> « Reconnaissance vocale », validée par essais réels sur Motorola edge 2024 (Android 14), avec et sans haut-parleur.</p>
     <p><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), APK construit par GitHub Actions, installé avec TASSO' Installateur.</p>
     <p><b>Identification de l'appelant :</b> pays d'après l'indicatif, opérateur camerounais probable d'après le préfixe, historique et notes locales, liste d'arnaques signalées par l'utilisateur. Aucune donnée n'est envoyée sur Internet, sauf si l'utilisateur touche « Rechercher sur le web ».</p>
-    <p><b>Protection :</b> enregistrements chiffrés (AES-256, clé gardée par le coffre-fort Android) dans Documents › TASSO caller ; bloc-notes et enregistrements accessibles par code.</p>
+    <p><b>Stockage :</b> enregistrements en fichiers audio .m4a ordinaires dans Documents › TASSO caller ; code d'accès facultatif dans l'application.</p>
     <p><b>Bibliothèques tierces :</b> aucune.</p>
     <p style="color:var(--texte2)">Les enregistrements restent dans le téléphone sauf si vous activez une sauvegarde.</p>`}));
 }
@@ -886,11 +897,11 @@ function conserverEnreg(e,j){
 function vNotes(c){
   const r = h("input",{placeholder:"🔍 Rechercher dans les notes…",value:vNotes.q||""});
   r.addEventListener("input",()=>{ vNotes.q=r.value; liste(); });
-  const zone = h("div"); c.append(r, zone);
+  const zone = h("div"); c.append(filtreConnu(vNotes,"notes"), r, zone);
   function liste(){
     zone.innerHTML="";
     const q=(vNotes.q||"").toLowerCase();
-    const l = etat.notes.filter(n=>(n.texte+n.num+nomPour(n.contact,n.num)).toLowerCase().includes(q)).sort((a,b)=>b.date-a.date);
+    const l = etat.notes.filter(n=>passeConnu(n.num,vNotes.connu) && (n.texte+n.num+nomPour(n.contact,n.num)).toLowerCase().includes(q)).sort((a,b)=>b.date-a.date);
     if(!l.length) return zone.append(h("div",{class:"vide"},"Aucune note. Pendant un appel, touchez 📝 Bloc-notes."));
     l.forEach(n=>{
       const nums = numerosDans(n.texte);
@@ -974,7 +985,7 @@ function ecranVerrou(c, suite){
   c.append(h("div",{class:"cadenas"},
     h("div",{style:"font-size:48px"},"🔒"),
     h("h3",{},creer?"Créez le code de protection":"Enregistrements protégés"),
-    h("p",{style:"color:var(--texte2)"},creer?"Ce code protège le dossier Documents › TASSO caller. Sans lui, les enregistrements et les notes ne peuvent pas être lus.":"Saisissez votre code (ou votre empreinte dans l'APK)."),
+    h("p",{style:"color:var(--texte2)"},creer?"Ce code sera demandé pour ouvrir Enregistrements et Bloc-notes dans TASSO' caller.":"Saisissez votre code (ou votre empreinte dans l'APK)."),
     code, creer?code2:"", h("button",{class:"btn p",style:"margin-top:10px",onclick:valider},creer?"Créer le code":"Déverrouiller")));
   setTimeout(()=>code.focus(),50);
 }

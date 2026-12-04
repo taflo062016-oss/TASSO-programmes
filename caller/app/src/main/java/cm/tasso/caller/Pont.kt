@@ -143,6 +143,19 @@ class Pont(private val a: MainActivity) {
         lecteur = MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start(); setOnCompletionListener { arreterLecteur() } }
         "ok"
     }
+    @JavascriptInterface fun partager(nom: String) = ui(Unit) {
+        val f = java.io.File(Coffre.dossier(), nom)
+        if (!f.exists()) { android.widget.Toast.makeText(a, "Fichier introuvable", android.widget.Toast.LENGTH_LONG).show(); return@ui }
+        if (nom.endsWith(".tca")) { android.widget.Toast.makeText(a, Coffre.exporterAudio(a, nom), android.widget.Toast.LENGTH_LONG).show(); return@ui }
+        android.media.MediaScannerConnection.scanFile(a, arrayOf(f.absolutePath), arrayOf("audio/mp4")) { _, uri ->
+            main.post {
+                if (uri == null) { android.widget.Toast.makeText(a, "Partage impossible pour le moment", android.widget.Toast.LENGTH_LONG).show(); return@post }
+                val envoi = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                a.startActivity(Intent.createChooser(envoi, "Partager l'enregistrement"))
+            }
+        }
+    }
     @JavascriptInterface fun stopLecture() = ui(Unit) { arreterLecteur() }
     private fun arreterLecteur() {
         try { lecteur?.stop() } catch (_: Exception) { }
