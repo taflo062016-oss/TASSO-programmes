@@ -24,47 +24,76 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:
 button{font:inherit;color:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:var(--texte);background:var(--surface);border:1px solid var(--bord);border-radius:8px;padding:8px;width:100%}
 
-/* Barre de menus */
-#menubar{position:fixed;left:0;right:0;top:0;z-index:900;display:flex;align-items:center;gap:2px;background:var(--accent);color:#fff;padding:0 6px;height:40px;box-shadow:var(--ombre)}
-#menubar.bas{top:auto;bottom:0}
-#menubar .poignee{cursor:grab;opacity:.7;padding:0 6px;font-size:18px}
-#menubar .titre{font-weight:700;margin-right:8px;white-space:nowrap}
+/* Structure : rien ne se superpose (en-tête, menus, barres d'outils, fenêtres, tâches) */
+html,body{height:100%}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#entete{flex:none;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--accent);color:#fff;font-weight:700;font-size:1.1em;z-index:960}
+#entete .heure{margin-left:auto;font-weight:400;opacity:.85;font-size:.85em}
+#menubar{flex:none;order:2;display:flex;align-items:center;gap:2px;background:var(--surface);border-bottom:1px solid var(--bord);padding:0 4px;min-height:40px;position:relative;z-index:940;flex-wrap:wrap}
+#app.menusBas #menubar{order:6;border-top:1px solid var(--bord);border-bottom:0}
+#menubar .poignee{cursor:pointer;color:var(--texte2);padding:0 6px;font-size:18px}
+#menus{display:flex;flex-wrap:wrap;align-items:center}
 .menu{position:relative}
-.menu>button{background:none;border:0;color:#fff;padding:0 10px;height:40px;white-space:nowrap}
-.menu>button:hover,.menu.ouvert>button{background:rgba(255,255,255,.18)}
-.sous{display:none;position:absolute;left:0;top:40px;min-width:230px;background:var(--surface);color:var(--texte);border:1px solid var(--bord);border-radius:0 0 var(--rayon) var(--rayon);box-shadow:var(--ombre);padding:4px 0;z-index:950}
-#menubar.bas .sous{top:auto;bottom:40px;border-radius:var(--rayon) var(--rayon) 0 0}
+.menu>button{background:none;border:0;color:var(--texte);padding:0 12px;height:40px;white-space:nowrap;font-weight:600}
+.menu>button:hover,.menu.ouvert>button{background:var(--surface2);color:var(--accent2)}
+.sous{display:none;position:absolute;left:0;top:40px;min-width:240px;max-height:70vh;overflow:auto;background:var(--surface);color:var(--texte);border:1px solid var(--bord);border-radius:0 0 var(--rayon) var(--rayon);box-shadow:var(--ombre);padding:4px 0;z-index:950}
+#app.menusBas .sous{top:auto;bottom:40px;border-radius:var(--rayon) var(--rayon) 0 0}
 .menu.ouvert .sous{display:block}
 @media (hover:hover){.menu:hover .sous{display:block}}
-.sous button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;padding:9px 14px}
+.sous button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 14px}
 .sous button:hover{background:var(--surface2)}
 .sous hr{border:0;border-top:1px solid var(--bord);margin:4px 0}
 .sous .coche::before{content:"✓ ";color:var(--accent2)}
-#menus{display:flex;overflow-x:auto;scrollbar-width:none}
+/* Petit écran : un seul bouton « Menu » qui déroule la liste des menus */
+#menuListe{display:none}
+.etroit #menus{display:none}
+.etroit #menuListe{display:block;position:relative}
+#menuListe>button{background:none;border:0;color:var(--texte);height:40px;padding:0 12px;font-weight:700}
+#listeMenus{display:none;position:absolute;left:0;top:40px;width:min(320px,92vw);max-height:70vh;overflow:auto;background:var(--surface);border:1px solid var(--bord);border-radius:0 0 var(--rayon) var(--rayon);box-shadow:var(--ombre);z-index:950}
+#app.menusBas #listeMenus{top:auto;bottom:40px;border-radius:var(--rayon) var(--rayon) 0 0}
+#listeMenus.on{display:block}
+#listeMenus .titreMenu{display:flex;justify-content:space-between;width:100%;border:0;background:var(--surface2);padding:11px 14px;font-weight:700;border-bottom:1px solid var(--bord)}
+#listeMenus .items{display:none;padding:2px 0}
+#listeMenus .items.on{display:block}
+#listeMenus .items button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 22px}
+#listeMenus .items button.coche::before{content:"✓ ";color:var(--accent2)}
+#listeMenus hr{border:0;border-top:1px solid var(--bord);margin:2px 0}
 
-/* Barre d'outils */
-.toolbar{position:fixed;z-index:800;display:flex;gap:4px;align-items:center;background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:var(--ombre);padding:4px}
-.toolbar.vertical{flex-direction:column}
+/* Barres d'outils ancrées (haut, bas, gauche, droite) */
+.dock{flex:none;display:flex;flex-direction:row;flex-wrap:wrap;gap:2px;background:var(--fond)}
+.dock:empty{display:none}
+#dockHaut{order:3} #dockBas{order:5}
+#milieu{order:4;flex:1;min-height:0;display:flex}
+#dockGauche,#dockDroite{flex-wrap:nowrap}
+.toolbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--surface);border:1px solid var(--bord);border-radius:8px;padding:3px;margin:2px}
+.toolbar.vertical{flex-direction:column;flex-wrap:nowrap;overflow-y:auto}
 .toolbar .poignee{cursor:grab;color:var(--texte2);padding:0 4px;font-size:16px;touch-action:none}
 .toolbar button.outil{width:var(--btn);height:var(--btn);border:0;border-radius:8px;background:var(--surface2);font-size:20px;position:relative}
 .toolbar button.outil:hover{background:var(--bord)}
 .toolbar .fermer{border:0;background:none;color:var(--texte2);font-size:16px}
+.choixDock{position:fixed;z-index:990;background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:var(--ombre);padding:4px 0;min-width:200px}
+.choixDock button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 14px}
+.choixDock button:hover{background:var(--surface2)}
+.fantome{position:fixed;z-index:995;pointer-events:none;opacity:.7;background:var(--accent2);color:#fff;padding:6px 10px;border-radius:8px}
 [data-tip]:hover::after{content:attr(data-tip);position:absolute;left:50%;top:110%;transform:translateX(-50%);background:#222;color:#fff;font-size:12px;padding:3px 7px;border-radius:5px;white-space:nowrap;z-index:999;pointer-events:none}
 
-/* Bureau, fenêtres */
-#bureau{position:absolute;inset:40px 0 44px 0}
-.fenetre{position:absolute;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:var(--ombre);min-width:260px;min-height:180px;overflow:hidden;resize:both}
-.fenetre.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;resize:none}
+/* Fenêtres en mosaïque : elles se partagent l'espace, aucune ne cache l'autre */
+#bureau{flex:1;min-width:0;min-height:0;display:flex;gap:6px;padding:6px;overflow:auto}
+#bureau.colonne{flex-direction:column}
+.fenetre{flex:1 1 0;min-width:0;min-height:120px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden}
+.fenetre.max{flex-grow:2.5}
 .fenetre.reduite{display:none}
-.fenetre .entete{display:flex;align-items:center;gap:6px;background:var(--surface2);border-bottom:1px solid var(--bord);padding:4px 6px 4px 12px;cursor:grab;touch-action:none}
+.fenetre[data-actif="1"]{border-color:var(--accent2)}
+.fenetre.cible{outline:3px dashed var(--accent2)}
+.fenetre .entete{display:flex;align-items:center;gap:6px;background:var(--surface2);border-bottom:1px solid var(--bord);padding:4px 6px 4px 12px;cursor:grab;touch-action:none;flex:none}
 .fenetre .entete b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fenetre .entete button{width:32px;height:28px;border:0;border-radius:6px;background:none;font-size:14px}
+.fenetre .entete button{width:34px;height:30px;border:0;border-radius:6px;background:none;font-size:14px}
 .fenetre .entete button:hover{background:var(--bord)}
 .fenetre .entete button.x:hover{background:var(--danger);color:#fff}
 .fenetre .corps{flex:1;overflow:auto;padding:var(--pad);user-select:text}
 
 /* Barre des tâches */
-#taches{position:fixed;left:0;right:0;bottom:0;height:44px;z-index:850;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
+#taches{flex:none;order:7;height:44px;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
 #taches button{border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
 #taches button.active{border-color:var(--accent2);color:var(--accent2);font-weight:600}
 #taches .accueil{background:var(--accent);color:#fff;border:0}
@@ -93,7 +122,7 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .appeler{display:block;margin:14px auto 4px;width:64px;height:64px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:28px}
 
 /* Écran d'appel */
-#ecranAppel{position:fixed;inset:0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(160deg,#0b2a4a,#1f4e79);color:#fff;padding:40px 20px 30px}
+#ecranAppel{position:fixed;inset:40px 0 0 0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(160deg,#0b2a4a,#1f4e79);color:#fff;padding:40px 20px 30px}
 #ecranAppel.on{display:flex}
 #ecranAppel .nom{font-size:1.8em;font-weight:700;text-align:center}
 #ecranAppel .num{opacity:.8;text-align:center}
@@ -111,7 +140,7 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .decrocher{width:72px;height:72px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:30px}
 
 /* Boîte de dialogue */
-#voile{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1100;display:none;align-items:center;justify-content:center;padding:16px}
+#voile{position:fixed;inset:40px 0 0 0;background:rgba(0,0,0,.45);z-index:1100;display:none;align-items:center;justify-content:center;padding:16px}
 #voile.on{display:flex}
 #dialogue{background:var(--surface);color:var(--texte);border-radius:14px;box-shadow:var(--ombre);width:min(420px,100%);max-height:90vh;overflow:auto;padding:18px;user-select:text}
 #dialogue h3{margin:0 0 8px;color:var(--accent)}
@@ -134,22 +163,26 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .cadenas{text-align:center;padding:30px 10px}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;z-index:1200;display:none;max-width:90%;text-align:center}
 
-@media (max-width:700px){
-  .fenetre{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;resize:none}
-  .fenetre .entete .bmax{display:none}
-}
 </style>
 </head>
 <body>
 
-<div id="menubar">
-  <span class="poignee" title="Déplacer la barre de menus (haut / bas)" id="poigneeMenus">⠿</span>
-  <span class="titre">📞 TASSO' caller</span>
-  <div id="menus"></div>
+<div id="app">
+  <div id="entete">📞 TASSO' caller <span class="heure" id="heure"></span></div>
+  <div id="menubar">
+    <span class="poignee" title="Placer la barre de menus en haut ou en bas" id="poigneeMenus">⠿</span>
+    <div id="menuListe"><button id="btnMenu">☰ Menu ▾</button><div id="listeMenus"></div></div>
+    <div id="menus"></div>
+  </div>
+  <div id="dockHaut" class="dock"></div>
+  <div id="milieu">
+    <div id="dockGauche" class="dock"></div>
+    <div id="bureau"></div>
+    <div id="dockDroite" class="dock"></div>
+  </div>
+  <div id="dockBas" class="dock"></div>
+  <div id="taches"></div>
 </div>
-
-<div id="bureau"></div>
-<div id="taches"></div>
 
 <div id="ecranAppel"></div>
 <div id="voile"><div id="dialogue"></div></div>
@@ -171,9 +204,7 @@ const T = k => (TXT[etat.langue]||TXT.fr)[k] || k;
 const CLE = NATIF ? "tasso-caller" : "tasso-caller-maquette";
 const defaut = {
   langue:"fr", theme:"clair", res:"normal", menusBas:false,
-  barres: innerWidth<700
-    ? { principale:{ouverte:true,x:6,y:innerHeight-44-62,vertical:false}, appel:{ouverte:false,x:6,y:innerHeight-44-120,vertical:false} }
-    : { principale:{ouverte:true,x:innerWidth-420,y:48,vertical:false}, appel:{ouverte:true,x:innerWidth-200,y:110,vertical:false} },
+  barres: { principale:{ouverte:true,dock:"haut"}, appel:{ouverte:innerWidth>=700,dock:"haut"} },
   meta:{},
   contacts: NATIF ? [] : [
     {id:1,nom:"Fournisseur Pharmacie",num:"+237 6 77 12 34 56",etiq:"Centre de santé",fav:true},
@@ -191,7 +222,8 @@ const defaut = {
 let etat;
 try { const lu = JSON.parse(localStorage.getItem(CLE)||"{}");
   etat = Object.assign(structuredClone(defaut), lu);
-  etat.reglages = Object.assign(structuredClone(defaut.reglages), lu.reglages||{}); }
+  etat.reglages = Object.assign(structuredClone(defaut.reglages), lu.reglages||{});
+  for(const b of Object.values(etat.barres)) if(!b.dock){ b.dock="haut"; etat.menusBas=false; } }
 catch(e){ etat = structuredClone(defaut); }
 function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(etat)); }catch(e){}
   if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:!!R.chiffrer,methode:R.methode,
@@ -286,9 +318,9 @@ let modifie = false;
 /* ===================== Thème & résolution ===================== */
 function appliquerAffichage(){
   document.body.className = `theme-${etat.theme} res-${etat.res}`;
-  $("#menubar").classList.toggle("bas", etat.menusBas);
-  $("#bureau").style.inset = etat.menusBas ? "0 0 84px 0" : "40px 0 44px 0";
-  $("#taches").style.bottom = etat.menusBas ? "40px" : "0";
+  $("#app").classList.toggle("menusBas", etat.menusBas);
+  $("#app").classList.toggle("etroit", innerWidth < 700);
+  $("#bureau").classList.toggle("colonne", innerWidth < 700);
   construireMenus();
 }
 
@@ -335,9 +367,10 @@ function construireMenus(){
       "-",
       ["Barre d'outils principale", ()=>basculerBarre("principale"), coche(etat.barres.principale.ouverte)],
       ["Barre d'outils Appel", ()=>basculerBarre("appel"), coche(etat.barres.appel.ouverte)],
-      ["Barre de menus en bas", ()=>{ etat.menusBas=!etat.menusBas; sauver(); appliquerAffichage(); }, coche(etat.menusBas)],
+      ["Barre de menus en haut", ()=>{ etat.menusBas=false; sauver(); appliquerAffichage(); }, coche(!etat.menusBas)],
+      ["Barre de menus en bas", ()=>{ etat.menusBas=true; sauver(); appliquerAffichage(); }, coche(etat.menusBas)],
       "-",
-      ["Réorganiser les fenêtres", cascade]
+      ["Afficher toutes les fenêtres", cascade]
     ]],
     ["Outils", [
       ["Configuration du téléphone", ()=>ouvrir("config")],
@@ -349,10 +382,11 @@ function construireMenus(){
       ["À propos", ()=>ouvrir("apropos")]
     ]]
   ];
+  // Grand écran : barre de menus qui se déroulent au survol
   const z = $("#menus"); z.innerHTML="";
   M.forEach(([titre, items])=>{
     const m = h("div",{class:"menu"});
-    const b = h("button",{onclick:e=>{ e.stopPropagation(); const o=m.classList.contains("ouvert"); fermerMenus(); if(!o) m.classList.add("ouvert"); }}, titre);
+    const b = h("button",{onclick:e=>{ e.stopPropagation(); const o=m.classList.contains("ouvert"); fermerMenus(); if(!o) m.classList.add("ouvert"); }}, titre+" ▾");
     const s = h("div",{class:"sous"});
     items.forEach(it=>{
       if(it==="-") return s.append(h("hr"));
@@ -360,11 +394,31 @@ function construireMenus(){
     });
     m.append(b,s); z.append(m);
   });
+  // Petit écran : liste déroulante de tous les menus
+  const L = $("#listeMenus"); L.innerHTML="";
+  M.forEach(([titre, items])=>{
+    const bloc = h("div",{class:"items"});
+    items.forEach(it=>{
+      if(it==="-") return bloc.append(h("hr"));
+      bloc.append(h("button",{class:it[2]||"",onclick:e=>{ e.stopPropagation(); fermerMenus(); it[1](); }}, it[0]));
+    });
+    const t = h("button",{class:"titreMenu",onclick:e=>{ e.stopPropagation(); const o=bloc.classList.contains("on");
+      L.querySelectorAll(".items").forEach(x=>x.classList.remove("on")); if(!o) bloc.classList.add("on"); }}, titre, h("span",{},"▾"));
+    L.append(t,bloc);
+  });
 }
-function fermerMenus(){ document.querySelectorAll(".menu.ouvert").forEach(m=>m.classList.remove("ouvert")); }
+function fermerMenus(){ document.querySelectorAll(".menu.ouvert").forEach(m=>m.classList.remove("ouvert")); $("#listeMenus")?.classList.remove("on"); document.querySelectorAll(".choixDock").forEach(x=>x.remove()); }
+$("#btnMenu").addEventListener("click",e=>{ e.stopPropagation(); const o=$("#listeMenus").classList.contains("on"); fermerMenus(); if(!o) $("#listeMenus").classList.add("on"); });
+addEventListener("resize",()=>appliquerAffichage());
+setInterval(()=>{ const hh=$("#heure"); if(hh) hh.textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); },1000);
 document.addEventListener("click", fermerMenus);
 function chg(k,v){ etat[k]=v; sauver(); appliquerAffichage(); }
-$("#poigneeMenus").addEventListener("click",()=>{ etat.menusBas=!etat.menusBas; sauver(); appliquerAffichage(); toast(etat.menusBas?"Barre de menus déplacée en bas":"Barre de menus déplacée en haut"); });
+$("#poigneeMenus").addEventListener("click",e=>{ e.stopPropagation(); fermerMenus();
+  const r=e.target.getBoundingClientRect();
+  const c=h("div",{class:"choixDock",style:`left:${r.left}px;${etat.menusBas?`bottom:${innerHeight-r.top}px`:`top:${r.bottom}px`}`},
+    h("button",{onclick:()=>{ etat.menusBas=false; sauver(); appliquerAffichage(); fermerMenus(); }},(etat.menusBas?"":"✓ ")+"Barre de menus en haut"),
+    h("button",{onclick:()=>{ etat.menusBas=true; sauver(); appliquerAffichage(); fermerMenus(); }},(etat.menusBas?"✓ ":"")+"Barre de menus en bas"));
+  document.body.append(c); });
 
 /* ===================== Barres d'outils déplaçables ===================== */
 const BARRES = {
@@ -378,74 +432,111 @@ const BARRES = {
     NATIF ? ["⌨️","Clavier",()=>ouvrir("clavier")] : ["📲","Simuler un appel de numéro inconnu",()=>appelEntrant("+237 6 51 23 45 67")],
     ["⭐","Favoris",()=>ouvrir("contacts")],["➕","Nouveau contact",()=>dlgContact()]]}
 };
+const DOCKS = {haut:"#dockHaut", bas:"#dockBas", gauche:"#dockGauche", droite:"#dockDroite"};
+const NOMS_DOCK = {haut:"En haut", bas:"En bas", gauche:"À gauche", droite:"À droite"};
 function construireBarres(){
   document.querySelectorAll(".toolbar").forEach(t=>t.remove());
   for(const [id,def] of Object.entries(BARRES)){
     const cfg = etat.barres[id]; if(!cfg.ouverte) continue;
-    const tb = h("div",{class:"toolbar"+(cfg.vertical?" vertical":""),id:"tb-"+id});
-    tb.style.left = cfg.x+"px"; tb.style.top = cfg.y+"px";
-    const p = h("span",{class:"poignee",title:"Glisser pour déplacer · double-clic : horizontal / vertical"},"⠿");
-    p.addEventListener("dblclick",()=>{ cfg.vertical=!cfg.vertical; sauver(); construireBarres(); });
+    const vertical = cfg.dock==="gauche" || cfg.dock==="droite";
+    const tb = h("div",{class:"toolbar"+(vertical?" vertical":""),id:"tb-"+id});
+    const p = h("span",{class:"poignee",title:"Glisser vers un bord pour déplacer la barre, ou toucher pour choisir sa place"},"⠿");
     tb.append(p);
-    def.outils.forEach(([ic,tip,fn])=> tb.append(h("button",{class:"outil","data-tip":tip,"aria-label":tip,onclick:fn},ic)));
-    tb.append(h("button",{class:"fermer",title:"Fermer la barre (Affichage pour la rouvrir)",onclick:()=>basculerBarre(id)},"✕"));
-    rendreDeplacable(tb,p,(x,y)=>{ cfg.x=x; cfg.y=y; sauver(); });
-    document.body.append(tb);
+    def.outils.forEach(([ic,tip,fn])=> tb.append(h("button",{class:"outil","data-tip":tip,"aria-label":tip,title:tip,onclick:fn},ic)));
+    tb.append(h("button",{class:"fermer",title:"Fermer la barre (menu Affichage pour la rouvrir)",onclick:()=>basculerBarre(id)},"✕"));
+    deplacerBarre(p, id, def.titre);
+    $(DOCKS[cfg.dock]||DOCKS.haut).append(tb);
   }
+}
+function placerBarre(id, dock){ etat.barres[id].dock=dock; sauver(); construireBarres(); toast(`Barre « ${BARRES[id].titre} » : ${NOMS_DOCK[dock].toLowerCase()}`); }
+/* Déplacement d'une barre : glisser vers un bord de l'écran, ou toucher la poignée pour choisir */
+function deplacerBarre(poignee, id, titre){
+  let glisse=false;
+  poignee.addEventListener("pointerdown", e=>{
+    e.preventDefault(); glisse=false;
+    const x0=e.clientX, y0=e.clientY; let fantome=null;
+    const bouge = ev=>{
+      if(!fantome && Math.hypot(ev.clientX-x0, ev.clientY-y0) < 12) return;
+      if(!fantome){ fantome=h("div",{class:"fantome"},"⠿ "+titre); document.body.append(fantome); glisse=true; }
+      fantome.style.left=(ev.clientX+8)+"px"; fantome.style.top=(ev.clientY+8)+"px";
+    };
+    const stop = ev=>{
+      removeEventListener("pointermove",bouge); removeEventListener("pointerup",stop);
+      if(fantome){ fantome.remove();
+        const fx=ev.clientX/innerWidth, fy=ev.clientY/innerHeight;
+        const d = (Math.min(fy, 1-fy) <= Math.min(fx, 1-fx) || innerWidth<700) ? (fy<.5?"haut":"bas") : (fx<.5?"gauche":"droite");
+        placerBarre(id,d);
+      }
+    };
+    addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
+  });
+  // simple toucher : liste des places possibles
+  poignee.addEventListener("click", e=>{
+    e.stopPropagation();
+    if(glisse){ glisse=false; return; }
+    fermerMenus();
+    const r=poignee.getBoundingClientRect();
+    const c=h("div",{class:"choixDock",style:`left:${Math.max(4,Math.min(r.left,innerWidth-214))}px;top:${Math.min(r.bottom,innerHeight-240)}px`},
+      h("div",{style:"padding:6px 14px;font-weight:700;color:var(--accent)"},"Barre « "+titre+" »"),
+      ...Object.keys(DOCKS).filter(d=>innerWidth>=700||d==="haut"||d==="bas").map(d=>h("button",{onclick:()=>{ fermerMenus(); placerBarre(id,d); }},(etat.barres[id].dock===d?"✓ ":"")+NOMS_DOCK[d])),
+      h("button",{onclick:()=>{ fermerMenus(); basculerBarre(id); }},"✕ Fermer la barre"));
+    c.addEventListener("click",ev2=>ev2.stopPropagation());
+    document.body.append(c);
+  });
 }
 function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sauver(); construireBarres(); construireMenus(); }
 
-function rendreDeplacable(el, poignee, fin){
-  poignee.addEventListener("pointerdown", e=>{
-    if(e.target.tagName==="BUTTON") return;
-    if(el.classList.contains("max")) return;
-    e.preventDefault();
-    const r = el.getBoundingClientRect(), dx=e.clientX-r.left, dy=e.clientY-r.top;
-    const parent = el.offsetParent ? el.offsetParent.getBoundingClientRect() : {left:0,top:0};
-    const bouge = ev=>{
-      const x=Math.max(0,Math.min(innerWidth-60, ev.clientX-dx-parent.left));
-      const y=Math.max(0,Math.min(innerHeight-40, ev.clientY-dy-parent.top));
-      el.style.left=x+"px"; el.style.top=y+"px";
-    };
-    const stop = ()=>{ removeEventListener("pointermove",bouge); removeEventListener("pointerup",stop);
-      fin && fin(parseInt(el.style.left),parseInt(el.style.top)); };
-    addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
-  });
-}
-
-/* ===================== Fenêtres ===================== */
+/* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
-let zTop = 10;
 const ICONES = {config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
 function ouvrir(id){
   if(FEN[id]){ FEN[id].classList.remove("reduite"); devant(FEN[id]); rafraichir(id); taches(); return; }
-  const n = Object.keys(FEN).length;
   const f = h("div",{class:"fenetre"});
-  f.style.left = (30+n*28)+"px"; f.style.top = (70+n*24)+"px";
-  f.style.width = id==="clavier"?"340px":"460px"; f.style.height = id==="clavier"?"560px":"480px";
-  const ent = h("div",{class:"entete"},
+  const ent = h("div",{class:"entete",title:"Glisser sur une autre fenêtre pour échanger leurs places"},
     h("b",{},`${ICONES[id]} ${T(id)}`),
-    h("button",{title:"Réduire",onclick:()=>{ f.classList.add("reduite"); taches(); }},"▁"),
-    h("button",{class:"bmax",title:"Agrandir / Restaurer",onclick:()=>f.classList.toggle("max")},"▢"),
-    h("button",{class:"x",title:"Fermer",onclick:()=>fermer(id)},"✕"));
+    h("button",{title:"Réduire (reste dans la barre des tâches)",onclick:e=>{ e.stopPropagation(); f.classList.add("reduite"); taches(); }},"▁"),
+    h("button",{title:"Agrandir / Restaurer (les autres fenêtres restent visibles)",onclick:e=>{ e.stopPropagation(); f.classList.toggle("max"); }},"▢"),
+    h("button",{class:"x",title:"Fermer",onclick:e=>{ e.stopPropagation(); fermer(id); }},"✕"));
   ent.addEventListener("dblclick",()=>f.classList.toggle("max"));
   const corps = h("div",{class:"corps"});
   f.append(ent,corps);
   f.addEventListener("pointerdown",()=>devant(f));
-  rendreDeplacable(f,ent);
+  echangerFenetres(f, ent);
   $("#bureau").append(f);
   FEN[id]=f; devant(f); rafraichir(id); taches();
 }
+/* Déplacer une fenêtre = l'échanger de place avec une autre (aucune ne recouvre l'autre) */
+function echangerFenetres(f, ent){
+  ent.addEventListener("pointerdown", e=>{
+    if(e.target.tagName==="BUTTON") return;
+    const x0=e.clientX, y0=e.clientY; let actif=false, cible=null;
+    const bouge = ev=>{
+      if(!actif && Math.hypot(ev.clientX-x0, ev.clientY-y0) < 15) return;
+      actif=true;
+      const sous = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".fenetre");
+      document.querySelectorAll(".fenetre.cible").forEach(x=>x.classList.remove("cible"));
+      cible = (sous && sous!==f) ? sous : null;
+      if(cible) cible.classList.add("cible");
+    };
+    const stop = ()=>{
+      removeEventListener("pointermove",bouge); removeEventListener("pointerup",stop);
+      document.querySelectorAll(".fenetre.cible").forEach(x=>x.classList.remove("cible"));
+      if(cible){ const b=$("#bureau"), marque=h("span"); b.insertBefore(marque,f); b.insertBefore(f,cible); b.insertBefore(cible,marque); marque.remove(); }
+    };
+    addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
+  });
+}
 function fermer(id){ FEN[id]?.remove(); delete FEN[id]; taches(); }
-function devant(f){ f.style.zIndex = ++zTop; document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1"; taches(); }
-function cascade(){ Object.values(FEN).forEach((f,i)=>{ f.classList.remove("max","reduite"); f.style.left=(30+i*28)+"px"; f.style.top=(20+i*24)+"px"; }); taches(); }
+function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1"; taches(); }
+function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
 function taches(){
   const z=$("#taches"); z.innerHTML="";
-  z.append(h("button",{class:"accueil",onclick:()=>{ Object.values(FEN).forEach(f=>f.classList.add("reduite")); ouvrir("clavier"); }},"🏠 "+T("accueil")));
+  z.append(h("button",{class:"accueil",onclick:()=>{ Object.entries(FEN).forEach(([id,f])=>{ if(id!=="clavier") f.classList.add("reduite"); }); ouvrir("clavier"); }},"🏠 "+T("accueil")));
   for(const [id,f] of Object.entries(FEN)){
-    z.append(h("button",{class:(f.dataset.actif&&!f.classList.contains("reduite"))?"active":"",
-      onclick:()=>{ if(f.classList.contains("reduite")){ f.classList.remove("reduite"); devant(f);} else if(f.dataset.actif){ f.classList.add("reduite"); taches(); } else devant(f); }},
-      `${ICONES[id]} ${T(id)}`));
+    const red = f.classList.contains("reduite");
+    z.append(h("button",{class:(!red && f.dataset.actif)?"active":"", title: red?"Afficher":"Réduire",
+      onclick:()=>{ if(red){ f.classList.remove("reduite"); devant(f); } else { f.classList.add("reduite"); taches(); } }},
+      `${red?"◻️ ":""}${ICONES[id]} ${T(id)}`));
   }
 }
 function rafraichir(id){
@@ -607,7 +698,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.0 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.1 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1037,7 +1128,7 @@ window.tasso = {
     if($("#voile").classList.contains("on")){ confirmerAbandon(); return "ok"; }
     const p=$("#panneauAppel.on"); if(p){ p.querySelector("button")?.click(); return "ok"; }
     if(appel) return "sortir";
-    const ouvertes = Object.entries(FEN).filter(([id,f])=>!f.classList.contains("reduite")).sort((a,b)=>b[1].style.zIndex-a[1].style.zIndex);
+    const ouvertes = Object.entries(FEN).filter(([id,f])=>!f.classList.contains("reduite")).sort((a,b)=>(b[1].dataset.actif?1:0)-(a[1].dataset.actif?1:0));
     if(ouvertes.length && !(ouvertes.length===1 && ouvertes[0][0]==="clavier")){ fermer(ouvertes[0][0]); if(!Object.keys(FEN).length) ouvrir("clavier"); return "ok"; }
     return "sortir";
   }
