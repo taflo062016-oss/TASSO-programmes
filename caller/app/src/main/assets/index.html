@@ -144,6 +144,14 @@ html,body{height:100%}
 .bulleSms.envoye{margin-left:auto;background:#e3f2e7;border-color:#b7dcc2}
 body.theme-sombre .bulleSms.envoye{background:#1f3a2a}
 .bulleSms small{color:var(--texte2);display:block}
+.rechWrap{position:relative;flex:1;min-width:180px}
+.suggest{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface);border:1px solid var(--accent2);border-radius:0 0 10px 10px;box-shadow:var(--ombre);max-height:300px;overflow:auto}
+.suggest.on{display:block}
+.suggest button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--bord);background:none;padding:6px 10px;text-align:left}
+.suggest button:hover{background:var(--surface2)}
+.suggest .avatar{width:30px;height:30px;font-size:12px}
+.suggest .sNom{flex:1} .suggest small{color:var(--texte2)}
+mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
 .statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
 .statsAppels th{color:var(--texte2);font-weight:600}
@@ -775,6 +783,65 @@ function rafraichir(id){
 }
 const toutRafraichir = ()=> Object.keys(FEN).forEach(rafraichir);
 
+/* ===================== Recherche sans accents, avec propositions ===================== */
+var sansAccent = t => (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g," ").replace(/\s+/g," ").trim();
+const normRech = t => sansAccent(t).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+/* Note de correspondance : 3 = un mot commence par la saisie, 2 = la saisie est dans le nom,
+   1 = les lettres saisies s'y trouvent dans cet ordre (même séparées), 0 = non */
+function correspond(texte, saisie){
+  const q = normRech(saisie); if(!q) return 3;
+  const t = normRech(texte);
+  if((" "+t).includes(" "+q)) return 3;
+  if(t.includes(q)) return 2;
+  const qs = q.replace(/ /g,""); let i=0;
+  for(const ch of t){ if(ch===qs[i]) i++; if(i===qs.length) return 1; }
+  return 0;
+}
+/* Un nom ou un numéro correspond-il à la recherche ? (numéros : à partir de 3 chiffres) */
+function trouve(saisie, ...textes){
+  const q=(saisie||"").trim(); if(!q) return true;
+  const qc=chiffres(q);
+  if(qc.length>=3 && qc.length===q.replace(/[\s+.-]/g,"").length) return textes.some(t=>chiffres(t).includes(qc));
+  return textes.some(t=>correspond(t,q)>0);
+}
+/* Surligne les lettres trouvées */
+function surligner(texte, saisie){
+  const q = normRech(saisie), base = sansAccent(texte);
+  const el = h("span");
+  if(!q){ el.textContent=texte; return el; }
+  let pos = base.indexOf(q);
+  if(pos>=0){ el.append(texte.slice(0,pos), h("mark",{},texte.slice(pos,pos+q.length)), texte.slice(pos+q.length)); return el; }
+  const qs=q.replace(/ /g,""); let i=0;
+  [...texte].forEach((ch,k)=>{ if(i<qs.length && sansAccent(ch)===qs[i]){ el.append(h("mark",{},ch)); i++; } else el.append(ch); });
+  return el;
+}
+/* Zone de recherche avec liste de propositions qui se met à jour à chaque lettre */
+function champRecherche(opts){
+  const input = h("input",{placeholder:opts.placeholder||"🔍 Rechercher…",value:opts.valeur||"",autocomplete:"off"});
+  if(opts.id) input.id = opts.id;
+  const liste = h("div",{class:"suggest"});
+  const z = h("div",{class:"rechWrap"}, input, liste);
+  const maj = ()=>{
+    liste.innerHTML="";
+    const q = input.value.trim();
+    if(!q || document.activeElement!==input){ liste.classList.remove("on"); return; }
+    const vus = new Set(), cands = [];
+    const qc=chiffres(q), qNum = qc.length>=3 && qc.length===q.replace(/[\s+.-]/g,"").length;
+    etat.contacts.forEach(k=>{ const sc = qNum ? (chiffres(k.num).includes(qc)?2:0) : correspond(k.nom,q); if(sc && !vus.has(k.nom)){ vus.add(k.nom); cands.push({sc, nom:k.nom, num:k.num}); } });
+    if(qc.length>=3) etat.journal.forEach(j=>{ if(chiffres(j.num).includes(qc) && !vus.has(j.num) && !contactParNum(j.num)){ vus.add(j.num); cands.push({sc:2, nom:j.num, num:j.num}); } });
+    cands.sort((a,b)=>b.sc-a.sc || a.nom.localeCompare(b.nom,"fr"));
+    if(!cands.length){ liste.classList.remove("on"); return; }
+    cands.slice(0,8).forEach(c=>liste.append(h("button",{onmousedown:e=>e.preventDefault(),onclick:()=>{ input.value=c.nom; liste.classList.remove("on"); opts.surSaisie(c.nom); input.blur(); }},
+      avatar(c.num,c.nom), h("span",{class:"sNom"}, surligner(c.nom,q)), c.nom!==c.num ? h("small",{},c.num) : "")));
+    liste.classList.add("on");
+  };
+  input.addEventListener("input",()=>{ opts.surSaisie(input.value); maj(); });
+  input.addEventListener("focus",maj);
+  input.addEventListener("blur",()=>setTimeout(()=>liste.classList.remove("on"),150));
+  z.input = input; z.maj = maj;
+  return z;
+}
+
 /* ===================== Vues ===================== */
 /* Premier critère de recherche : contacts, numéros inconnus, ou les deux */
 const passeConnu = (num, v) => !v || v==="tous" || (v==="contacts" ? !!contactParNum(num) : !contactParNum(num));
@@ -862,16 +929,20 @@ function rendreGlissable(ligne, surGlisse, surToucher){
 
 function vJournal(c){
   c.append(filtreConnu(vJournal,"journal"));
-  const rech = h("input",{id:"rechJournal",placeholder:"🔍 Rechercher un nom ou un numéro (journal + archive)…",value:vJournal.q||""});
-  rech.addEventListener("input",()=>{ vJournal.q=rech.value; clearTimeout(vJournal.t); vJournal.t=setTimeout(()=>{ rafraichir("journal"); const r=$("#rechJournal"); if(r){ r.focus(); r.setSelectionRange(r.value.length,r.value.length); } },250); });
+  const rech = champRecherche({id:"rechJournal",placeholder:"🔍 Nom ou numéro (journal + archive)…",valeur:vJournal.q||"",
+    surSaisie:v=>{ vJournal.q=v; clearTimeout(vJournal.t); vJournal.t=setTimeout(listeJ,200); }});
   c.append(rech);
   const filtres = h("div",{class:"rangee"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
   c.append(filtres, h("div",{class:"astuce"},"Touchez un appel pour ses actions · glissez-le vers la droite pour le supprimer"));
-  const q = (vJournal.q||"").toLowerCase().trim(), qc = chiffres(q);
-  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f) &&
-      (!q || nomPour(j.contact,j.num).toLowerCase().includes(q) || (qc.length>=3 && chiffres(j.num).includes(qc)))).sort((a,b)=>b.date-a.date);
+  const zoneJ = h("div"); c.append(zoneJ);
+  listeJ();
+  function listeJ(){
+  zoneJ.innerHTML=""; const c = zoneJ;
+  const q = (vJournal.q||"").trim();
+  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f) && trouve(q, nomPour(j.contact,j.num), j.num))
+      .sort((a,b)=>b.date-a.date);
   const nbArch = etat.journal.filter(j=>j.archive).length;
   c.append(h("div",{class:"astuce"},`${l.length} appel(s) affiché(s)${nbArch?` · ${nbArch} conservé(s) dans l'archive TASSO' caller`:""}`));
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel."));
@@ -906,6 +977,7 @@ function vJournal(c){
     }
     c.append(bloc);
   });
+  }
 }
 
 /* Historique d'un numéro (ouvert par « Regrouper ») */
@@ -959,15 +1031,14 @@ function vHistorique(c){
   });
 }
 function vContacts(c){
-  const r = h("input",{placeholder:"🔍 Rechercher un contact…",value:vContacts.q||""});
-  r.addEventListener("input",()=>{ vContacts.q=r.value; liste(); });
+  const r = champRecherche({placeholder:"🔍 Rechercher un contact…",valeur:vContacts.q||"",surSaisie:v=>{ vContacts.q=v; liste(); }});
   const zone = h("div");
   c.append(h("div",{class:"rangee"}, r, h("button",{class:"btn p",onclick:()=>dlgContact()},"➕ Nouveau"), h("button",{class:"btn",onclick:dlgGroupe},"📣 Message groupé")), zone);
   function liste(){
     zone.innerHTML="";
-    const q=(vContacts.q||"").toLowerCase();
-    etat.contacts.filter(k=>(k.nom+k.num+k.etiq).toLowerCase().includes(q))
-      .sort((a,b)=>(b.fav-a.fav)||a.nom.localeCompare(b.nom))
+    const q=(vContacts.q||"").trim();
+    etat.contacts.filter(k=>trouve(q, k.nom, k.num, k.etiq||""))
+      .sort((a,b)=>(correspond(b.nom,q)-correspond(a.nom,q))||(b.fav-a.fav)||a.nom.localeCompare(b.nom,"fr"))
       .forEach(k=> zone.append(h("div",{class:"ligne"},
         avatar(k.num, k.nom),
         h("div",{class:"info"}, h("div",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num), k.etiq?h("span",{class:"etiq"},k.etiq):""),
@@ -978,12 +1049,11 @@ function vContacts(c){
   liste();
 }
 function vBiblio(c){
-  const r = h("input",{id:"rechBiblio",placeholder:"🔍 Rechercher (nom, numéro, note, étiquette)…",value:vBiblio.q||""});
+  const r = champRecherche({id:"rechBiblio",placeholder:"🔍 Rechercher (nom, numéro, note, étiquette)…",valeur:vBiblio.q||"",surSaisie:v=>{ vBiblio.q=v; liste(); }});
   const sel = h("select",{}, h("option",{value:""},"Toutes les étiquettes"), etat.etiquettes.map(e=>h("option",{value:e},e)));
   sel.value = vBiblio.e||"";
   const tri = h("select",{}, h("option",{value:"date"},"Classer par date"), h("option",{value:"contact"},"Classer par contact"));
   tri.value = vBiblio.t||"date";
-  r.addEventListener("input",()=>{ vBiblio.q=r.value; liste(); });
   sel.addEventListener("change",()=>{ vBiblio.e=sel.value; liste(); });
   tri.addEventListener("change",()=>{ vBiblio.t=tri.value; liste(); });
   const zone = h("div");
@@ -991,7 +1061,7 @@ function vBiblio(c){
   function liste(){
     zone.innerHTML="";
     const q=(vBiblio.q||"").toLowerCase();
-    let l = etat.enreg.filter(e=>passeConnu(e.num,vBiblio.connu) && (nomPour(e.contact,e.num)+e.num+e.note+e.etiq).toLowerCase().includes(q) && (!vBiblio.e||e.etiq===vBiblio.e));
+    let l = etat.enreg.filter(e=>passeConnu(e.num,vBiblio.connu) && trouve(vBiblio.q, nomPour(e.contact,e.num), e.num, e.note||"", e.etiq||"") && (!vBiblio.e||e.etiq===vBiblio.e));
     l.sort(vBiblio.t==="contact" ? (a,b)=>nomPour(a.contact,a.num).localeCompare(nomPour(b.contact,b.num)) : (a,b)=>b.date-a.date);
     if(!l.length) return zone.append(h("div",{class:"vide"},"Aucun enregistrement. Pendant un appel, touchez ⏺ Enregistrer."));
     let groupe = null;
@@ -1160,7 +1230,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.17 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.18 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1243,10 +1313,10 @@ function afficherAppel(){
 
   /* --- Contacts pendant l'appel (trouver et communiquer un numéro) --- */
   function pContacts(){
-    const r = h("input",{placeholder:"🔍 Nom, numéro ou étiquette…"});
+    const r = h("input",{placeholder:"🔍 Nom, numéro ou étiquette (sans accents)…"});
     const liste = h("div",{style:"max-height:46vh;overflow:auto;margin-top:6px"});
-    const maj = ()=>{ liste.innerHTML=""; const q=r.value.toLowerCase();
-      etat.contacts.filter(k=>(k.nom+k.num+k.etiq).toLowerCase().includes(q)).sort((a,b)=>(b.fav-a.fav)||a.nom.localeCompare(b.nom))
+    const maj = ()=>{ liste.innerHTML=""; const q=r.value.trim();
+      etat.contacts.filter(k=>trouve(q, k.nom, k.num, k.etiq||"")).sort((a,b)=>(correspond(b.nom,q)-correspond(a.nom,q))||(b.fav-a.fav)||a.nom.localeCompare(b.nom,"fr"))
         .forEach(k=> liste.append(h("div",{class:"ligne",style:"flex-wrap:wrap"},
           avatar(k.num, k.nom),
           h("div",{class:"info"}, h("b",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num)),
@@ -1366,13 +1436,12 @@ function conserverEnreg(e,j){
 
 /* ===================== Bloc-notes et arnaques ===================== */
 function vNotes(c){
-  const r = h("input",{placeholder:"🔍 Rechercher dans les notes…",value:vNotes.q||""});
-  r.addEventListener("input",()=>{ vNotes.q=r.value; liste(); });
+  const r = champRecherche({placeholder:"🔍 Rechercher dans les notes…",valeur:vNotes.q||"",surSaisie:v=>{ vNotes.q=v; liste(); }});
   const zone = h("div"); c.append(filtreConnu(vNotes,"notes"), r, zone);
   function liste(){
     zone.innerHTML="";
     const q=(vNotes.q||"").toLowerCase();
-    const l = etat.notes.filter(n=>passeConnu(n.num,vNotes.connu) && (n.texte+n.num+nomPour(n.contact,n.num)).toLowerCase().includes(q)).sort((a,b)=>b.date-a.date);
+    const l = etat.notes.filter(n=>passeConnu(n.num,vNotes.connu) && trouve(vNotes.q, n.texte, n.num, nomPour(n.contact,n.num))).sort((a,b)=>b.date-a.date);
     if(!l.length) return zone.append(h("div",{class:"vide"},"Aucune note. Pendant un appel, touchez 📝 Bloc-notes."));
     l.forEach(n=>{
       const nums = numerosDans(n.texte);
@@ -1808,7 +1877,7 @@ function smsDe(num){
 }
 
 /* ===================== Assistant vocal « TASSO » ===================== */
-const sansAccent = t => (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’']/g," ").replace(/\s+/g," ").trim();
+sansAccent = t => (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’']/g," ").replace(/\s+/g," ").trim();
 let assistOuvert = false;
 function parler(t){
   if(!etat.reglages.voix && etat.reglages.voix!==undefined) return;
