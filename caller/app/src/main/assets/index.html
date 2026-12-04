@@ -79,10 +79,12 @@ html,body{height:100%}
 #dockHaut{order:3} #dockBas{order:5}
 #milieu{order:4;flex:1;min-height:0;display:flex}
 #dockGauche,#dockDroite{flex-wrap:nowrap}
-.toolbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:var(--surface);border:1px solid var(--bord);border-radius:8px;padding:3px;margin:2px}
+.toolbar{display:flex;flex-wrap:nowrap;gap:3px;align-items:center;background:var(--surface);border:1px solid var(--bord);border-radius:8px;padding:3px;margin:2px;min-width:0;max-width:calc(100% - 4px)}
 .toolbar.vertical{flex-direction:column;flex-wrap:nowrap;overflow-y:auto}
 .toolbar .poignee{cursor:grab;color:var(--texte2);padding:0 4px;font-size:16px;touch-action:none}
-.toolbar button.outil{width:var(--btn);height:var(--btn);border:0;border-radius:8px;background:var(--surface2);font-size:20px;position:relative}
+.toolbar button.outil{flex:1 1 0;min-width:26px;max-width:var(--btn);width:var(--btn);height:calc(var(--btn) - 6px);border:0;border-radius:8px;background:var(--surface2);font-size:clamp(14px,4.2vw,20px);position:relative;padding:0}
+.toolbar.vertical button.outil{flex:none;width:var(--btn);height:var(--btn)}
+.toolbar .poignee,.toolbar .fermer{flex:none}
 .toolbar button.outil:hover{background:var(--bord)}
 .toolbar .fermer{border:0;background:none;color:var(--texte2);font-size:16px}
 .choixDock{position:fixed;z-index:990;background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:var(--ombre);padding:4px 0;min-width:200px}
@@ -194,18 +196,16 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .attente.on{display:block}
 .numdetecte{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap}
 .cadenas{text-align:center;padding:30px 10px}
-.lecteur{flex:1 1 230px;min-width:200px;align-self:stretch;background:var(--surface2);border:2px solid var(--accent2);border-radius:8px;padding:4px 6px;user-select:none;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.lecTitre{display:flex;align-items:center;gap:6px;font-size:.85em;min-width:0}
-.lecTitre b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lecTemps{color:var(--texte2);white-space:nowrap;font-variant-numeric:tabular-nums}
-.lecPiste{position:relative;height:26px;display:flex;align-items:center}
-.lecPiste input[type=range]{width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:var(--accent2);height:26px;position:relative;z-index:2}
-.lecSection{position:absolute;top:6px;height:14px;background:rgba(249,168,37,.45);border:1px solid #f9a825;border-radius:4px;z-index:1;display:none}
-.lecBoutons{display:flex;gap:3px;justify-content:space-between}
-.lb{flex:1;min-width:0;height:30px;border:0;border-radius:6px;background:var(--surface);font-size:14px;font-weight:700;padding:0}
-.lecTitre .lb{flex:none;width:30px}
+.lecteur{flex:1 1 250px;min-width:0;margin:3px 0 3px 4px;background:var(--surface2);border:2px solid var(--accent2);border-radius:8px;padding:2px 4px;user-select:none;display:flex;flex-direction:column;gap:1px}
+.lecLigne{display:flex;align-items:center;gap:3px;min-width:0}
+.lecNom{flex:1;min-width:0;font-size:.78em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lecTemps{color:var(--texte2);white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.75em}
+.lecPiste{position:relative;flex:1;min-width:60px;height:24px;display:flex;align-items:center}
+.lecPiste input[type=range]{width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:var(--accent2);height:24px;position:relative;z-index:2}
+.lecSection{position:absolute;top:6px;height:12px;background:rgba(249,168,37,.45);border:1px solid #f9a825;border-radius:4px;z-index:1;display:none}
+.lb{flex:none;min-width:26px;height:24px;border:0;border-radius:5px;background:var(--surface);font-size:12px;font-weight:700;padding:0 3px}
 .lb:hover{background:var(--bord)} .lb.on{background:#f9a825;color:#222}
-.lecAB{font-size:.75em;color:var(--texte2);text-align:center;min-height:0}
+.lecAB{font-size:.7em;color:var(--texte2);text-align:center}
 .lecAB:empty{display:none}
 .blocAppel{position:relative;overflow:hidden;border-bottom:1px solid var(--bord)}
 .blocAppel .ligne{border-bottom:0;background:var(--surface);position:relative;z-index:1}
@@ -971,7 +971,7 @@ function lecArret(fermer){
 /* Le lecteur s'installe dans l'espace libre de la barre d'outils principale (sinon sous les barres du haut) */
 function lecPlacer(){
   if(!L.el) L.el = h("div",{class:"lecteur"});
-  const hote = $("#tb-principale") || $("#dockHaut");
+  const hote = $("#menubar");
   if(L.el.parentNode!==hote) hote.append(L.el);
   L.el.style.display = L.e ? "" : "none";
 }
@@ -983,13 +983,14 @@ function lecDessiner(){
   curseur.addEventListener("input",()=>lecAller(+curseur.value));
   const B=(ic,tip,fn,id)=>h("button",{class:"lb",title:tip,"aria-label":tip,onclick:fn,...(id?{id}:{})},ic);
   z.append(
-    h("div",{class:"lecTitre"}, h("b",{},"🎧 "+nomPour(L.e.contact,L.e.num)),
-      h("span",{class:"lecTemps"}, h("span",{id:"lecPos"},fmtMs(L.pos)), " / "+fmtMs(L.duree)),
-      B("✕","Fermer le lecteur",()=>lecArret(false))),
-    h("div",{class:"lecPiste"}, h("div",{class:"lecSection",id:"lecSection"}), curseur),
-    h("div",{class:"lecBoutons"},
-      B("⏪","Reculer de 10 secondes",()=>lecAller(L.pos-10000)),
+    h("div",{class:"lecLigne"},
       B("⏸","Lecture / Pause",()=>L.joue?lecPause():lecLecture(),"lecJoue"),
+      h("div",{class:"lecPiste"}, h("div",{class:"lecSection",id:"lecSection"}), curseur),
+      h("span",{class:"lecTemps"}, h("span",{id:"lecPos"},fmtMs(L.pos)), "/"+fmtMs(L.duree)),
+      B("✕","Fermer le lecteur",()=>lecArret(false))),
+    h("div",{class:"lecLigne"},
+      h("span",{class:"lecNom",title:nomPour(L.e.contact,L.e.num)},"🎧 "+nomPour(L.e.contact,L.e.num)),
+      B("⏪","Reculer de 10 secondes",()=>lecAller(L.pos-10000)),
       B("⏹","Arrêt (retour au début)",()=>{ lecPause(); lecAller(L.A ?? 0); }),
       B("⏩","Avancer de 10 secondes",()=>lecAller(L.pos+10000)),
       B("[A","Début de la section à répéter",()=>{ L.A=L.pos; if(L.B!=null && L.B<=L.A) L.B=null; lecMaj(); toast("Début de section : "+fmtMs(L.A)); }),
@@ -1047,7 +1048,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.11 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.12 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
