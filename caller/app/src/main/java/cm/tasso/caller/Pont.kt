@@ -140,9 +140,17 @@ class Pont(private val a: MainActivity) {
     @JavascriptInterface fun lire(nom: String): String = ui("Lecture impossible") {
         arreterLecteur()
         val f = Coffre.pourLecture(a, nom)
-        lecteur = MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start(); setOnCompletionListener { arreterLecteur() } }
+        lecteur = MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start() }
         "ok"
     }
+    @JavascriptInterface fun duree(): Int = ui(0) { lecteur?.duration ?: 0 }
+    @JavascriptInterface fun position(): Int = ui(0) { lecteur?.currentPosition ?: 0 }
+    @JavascriptInterface fun enLecture(): Boolean = ui(false) { lecteur?.isPlaying == true }
+    @JavascriptInterface fun pause() = ui(Unit) { lecteur?.let { if (it.isPlaying) it.pause() } }
+    @JavascriptInterface fun reprendre() = ui(Unit) { lecteur?.start() }
+    @JavascriptInterface fun allerA(ms: Int) = ui(Unit) { lecteur?.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST) }
+    @JavascriptInterface fun verifierMaj() = Maj.verifier(a)
+    @JavascriptInterface fun installerMaj() = ui(Unit) { Maj.installer(a) }
     @JavascriptInterface fun partager(nom: String) = ui(Unit) {
         val f = java.io.File(Coffre.dossier(), nom)
         if (!f.exists()) { android.widget.Toast.makeText(a, "Fichier introuvable", android.widget.Toast.LENGTH_LONG).show(); return@ui }

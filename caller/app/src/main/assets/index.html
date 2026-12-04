@@ -161,6 +161,19 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .attente.on{display:block}
 .numdetecte{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap}
 .cadenas{text-align:center;padding:30px 10px}
+.lecteur{flex:1 1 230px;min-width:200px;align-self:stretch;background:var(--surface2);border:2px solid var(--accent2);border-radius:8px;padding:4px 6px;user-select:none;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.lecTitre{display:flex;align-items:center;gap:6px;font-size:.85em;min-width:0}
+.lecTitre b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lecTemps{color:var(--texte2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lecPiste{position:relative;height:26px;display:flex;align-items:center}
+.lecPiste input[type=range]{width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:var(--accent2);height:26px;position:relative;z-index:2}
+.lecSection{position:absolute;top:6px;height:14px;background:rgba(249,168,37,.45);border:1px solid #f9a825;border-radius:4px;z-index:1;display:none}
+.lecBoutons{display:flex;gap:3px;justify-content:space-between}
+.lb{flex:1;min-width:0;height:30px;border:0;border-radius:6px;background:var(--surface);font-size:14px;font-weight:700;padding:0}
+.lecTitre .lb{flex:none;width:30px}
+.lb:hover{background:var(--bord)} .lb.on{background:#f9a825;color:#222}
+.lecAB{font-size:.75em;color:var(--texte2);text-align:center;min-height:0}
+.lecAB:empty{display:none}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:24px;z-index:1200;display:none;max-width:90%;text-align:center}
 
 </style>
@@ -380,6 +393,7 @@ function construireMenus(){
     ]],
     ["Aide", [
       ["Mode d'emploi", aideDlg],
+      ["Rechercher une mise à jour", ()=>verifierMaj(true)],
       ["À propos", ()=>ouvrir("apropos")]
     ]]
   ];
@@ -448,6 +462,7 @@ function construireBarres(){
     deplacerBarre(p, id, def.titre);
     $(DOCKS[cfg.dock]||DOCKS.haut).append(tb);
   }
+  if(typeof L!=="undefined" && L.el) lecPlacer();
 }
 function placerBarre(id, dock){ etat.barres[id].dock=dock; sauver(); construireBarres(); toast(`Barre « ${BARRES[id].titre} » : ${NOMS_DOCK[dock].toLowerCase()}`); }
 /* Déplacement d'une barre : glisser vers un bord de l'écran, ou toucher la poignée pour choisir */
@@ -617,7 +632,6 @@ function vContacts(c){
   }
   liste();
 }
-let lecture = null;
 function vBiblio(c){
   const r = h("input",{id:"rechBiblio",placeholder:"🔍 Rechercher (nom, numéro, note, étiquette)…",value:vBiblio.q||""});
   const sel = h("select",{}, h("option",{value:""},"Toutes les étiquettes"), etat.etiquettes.map(e=>h("option",{value:e},e)));
@@ -639,8 +653,7 @@ function vBiblio(c){
     l.forEach(e=>{
       const nom = nomPour(e.contact,e.num);
       if(vBiblio.t==="contact" && groupe!==nom){ groupe=nom; zone.append(h("h4",{style:"margin:14px 0 4px;color:var(--accent)"},nom)); }
-      const barre = h("div",{class:"barre"},h("i"));
-      const enCours = lecture && lecture.id===e.id;
+      const enCours = L.e && L.e.id===e.id;
       zone.append(h("div",{class:"ligne",id:"e"+e.id,style:"align-items:flex-start"},
         h("div",{class:"avatar"},initiales(nom)),
         h("div",{class:"info"},
@@ -648,28 +661,93 @@ function vBiblio(c){
           h("small",{},`${fmtDate(e.date)} · ${fmtDuree(e.duree)}`),
           e.etiq?h("span",{class:"etiq"},e.etiq):"",
           e.note?h("div",{style:"margin-top:4px;font-style:italic"},"📝 "+e.note):"",
-          barre,
           h("div",{class:"rangee"},
-            h("button",{class:"btn p",onclick:()=>jouer(e,barre)}, enCours?"⏸ Pause":"▶ Écouter"),
+            h("button",{class:"btn p",onclick:()=>jouer(e)}, enCours?"🎧 En lecture":"▶ Écouter"),
             h("button",{class:"btn",onclick:()=>dlgNote(e)},"📝 Note"),
             h("button",{class:"btn",onclick:()=>{ if(!NATIF) return toast("📤 Partage (WhatsApp, e-mail, Drive…) dans l'application Android");
               A.partager(e.fichier||""); }},"📤 Partager"),
             h("button",{class:"btn rouge",onclick:()=>confirmer("Supprimer cet enregistrement ?","Il ne pourra pas être récupéré.",()=>{
-              if(NATIF && e.fichier) A.supprimerFichier(e.fichier); etat.enreg=etat.enreg.filter(x=>x.id!==e.id); etat.journal.forEach(j=>{ if(j.enreg===e.id) j.enreg=null; }); sauver(); toutRafraichir(); toast("Enregistrement supprimé"); })},"🗑️")))));
+              if(L.e && L.e.id===e.id) lecArret(false); if(NATIF && e.fichier) A.supprimerFichier(e.fichier); etat.enreg=etat.enreg.filter(x=>x.id!==e.id); etat.journal.forEach(j=>{ if(j.enreg===e.id) j.enreg=null; }); sauver(); toutRafraichir(); toast("Enregistrement supprimé"); })},"🗑️")))));
     });
   }
   liste();
 }
-function jouer(e,barre){
-  if(lecture && lecture.id===e.id){ clearInterval(lecture.t); lecture=null; if(NATIF) A.stopLecture(); rafraichir("biblio"); return; }
-  if(lecture) clearInterval(lecture.t);
-  if(NATIF){ const r = A.lire(e.fichier||""); if(r!=="ok"){ lecture=null; return toast("❌ "+r); } }
-  let pos=0; lecture={id:e.id};
-  rafraichir("biblio");
-  const b = () => document.querySelector(`#e${e.id} .barre i`);
-  lecture.t = setInterval(()=>{ pos+=1; const el=b(); if(el) el.style.width=(pos/e.duree*100)+"%";
-    if(pos>=e.duree){ clearInterval(lecture.t); lecture=null; rafraichir("biblio"); } }, 1000/8);
-  if(!NATIF) toast("▶ Lecture simulée (le son réel sera dans l'APK)");
+/* ===================== Lecteur des enregistrements ===================== */
+/* Barre de lecture : lecture, pause, arrêt, ±10 s, barre de progression à toucher, boucle d'une section A–B */
+const L = { e:null, duree:0, pos:0, joue:false, A:null, B:null, boucle:false, t:null, el:null };
+const fmtMs = ms => { const s=Math.max(0,Math.floor(ms/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+function jouer(e){
+  if(L.e && L.e.id===e.id){ L.joue ? lecPause() : lecLecture(); return; }
+  lecArret(true);
+  if(NATIF){ const r=A.lire(e.fichier||""); if(r!=="ok") return toast("❌ "+r); L.duree = A.duree() || e.duree*1000; }
+  else { L.duree = e.duree*1000; toast("▶ Lecture simulée (le son réel est dans l'APK)"); }
+  Object.assign(L,{e, pos:0, joue:true, A:null, B:null, boucle:false});
+  L.t = setInterval(lecTic, 250);
+  lecDessiner(); rafraichir("biblio");
+}
+function lecTic(){
+  if(!L.e) return;
+  if(NATIF){ L.pos = A.position(); if(L.joue && !A.enLecture() && L.pos>=L.duree-400) return lecFin(); }
+  else if(L.joue){ L.pos += 250; }
+  if(L.boucle && L.A!=null && L.B!=null && L.pos >= L.B) lecAller(L.A);
+  if(!NATIF && L.pos >= L.duree) return lecFin();
+  lecMaj();
+}
+function lecFin(){
+  if(L.boucle && L.A!=null && L.B!=null){ lecAller(L.A); lecLecture(); return; }
+  L.joue=false; L.pos=L.duree; lecMaj();
+}
+function lecLecture(){ if(!L.e) return; if(L.pos>=L.duree-300) lecAller(L.A ?? 0); if(NATIF) A.reprendre(); L.joue=true; lecMaj(); }
+function lecPause(){ if(NATIF) A.pause(); L.joue=false; lecMaj(); }
+function lecAller(ms){ ms=Math.max(0,Math.min(L.duree,ms)); if(NATIF) A.allerA(Math.round(ms)); L.pos=ms; lecMaj(); }
+function lecArret(fermer){
+  if(L.t) clearInterval(L.t);
+  if(NATIF && L.e) A.stopLecture();
+  const avait = !!L.e;
+  Object.assign(L,{e:null, pos:0, joue:false, A:null, B:null, boucle:false, t:null});
+  if(L.el){ L.el.innerHTML=""; L.el.style.display="none"; }
+  if(avait && !fermer) rafraichir("biblio");
+}
+/* Le lecteur s'installe dans l'espace libre de la barre d'outils principale (sinon sous les barres du haut) */
+function lecPlacer(){
+  if(!L.el) L.el = h("div",{class:"lecteur"});
+  const hote = $("#tb-principale") || $("#dockHaut");
+  if(L.el.parentNode!==hote) hote.append(L.el);
+  L.el.style.display = L.e ? "" : "none";
+}
+function lecDessiner(){
+  lecPlacer();
+  const z=L.el; z.innerHTML="";
+  if(!L.e) return;
+  const curseur = h("input",{type:"range",min:"0",max:String(L.duree),step:"100",value:String(L.pos),id:"lecCurseur","aria-label":"Position de lecture"});
+  curseur.addEventListener("input",()=>lecAller(+curseur.value));
+  const B=(ic,tip,fn,id)=>h("button",{class:"lb",title:tip,"aria-label":tip,onclick:fn,...(id?{id}:{})},ic);
+  z.append(
+    h("div",{class:"lecTitre"}, h("b",{},"🎧 "+nomPour(L.e.contact,L.e.num)),
+      h("span",{class:"lecTemps"}, h("span",{id:"lecPos"},fmtMs(L.pos)), " / "+fmtMs(L.duree)),
+      B("✕","Fermer le lecteur",()=>lecArret(false))),
+    h("div",{class:"lecPiste"}, h("div",{class:"lecSection",id:"lecSection"}), curseur),
+    h("div",{class:"lecBoutons"},
+      B("⏪","Reculer de 10 secondes",()=>lecAller(L.pos-10000)),
+      B("⏸","Lecture / Pause",()=>L.joue?lecPause():lecLecture(),"lecJoue"),
+      B("⏹","Arrêt (retour au début)",()=>{ lecPause(); lecAller(L.A ?? 0); }),
+      B("⏩","Avancer de 10 secondes",()=>lecAller(L.pos+10000)),
+      B("[A","Début de la section à répéter",()=>{ L.A=L.pos; if(L.B!=null && L.B<=L.A) L.B=null; lecMaj(); toast("Début de section : "+fmtMs(L.A)); }),
+      B("B]","Fin de la section : la boucle démarre",()=>{ if(L.A==null) L.A=0; if(L.pos<=L.A) return toast("La fin doit être après le début"); L.B=L.pos; L.boucle=true; lecAller(L.A); lecLecture(); }),
+      B("🔁","Répéter la section A–B (marche / arrêt)",()=>{ if(L.A==null||L.B==null) return toast("Marquez d'abord [A puis B]"); L.boucle=!L.boucle; lecMaj(); },"lecBoucle"),
+      B("⌫","Effacer la section A–B",()=>{ L.A=L.B=null; L.boucle=false; lecMaj(); })),
+    h("div",{class:"lecAB",id:"lecAB"}));
+  lecMaj();
+}
+function lecMaj(){
+  if(!L.e || !L.el) return;
+  const c=L.el.querySelector("#lecCurseur"); if(c && document.activeElement!==c) c.value=String(L.pos);
+  const p=L.el.querySelector("#lecPos"); if(p) p.textContent=fmtMs(L.pos);
+  const j=L.el.querySelector("#lecJoue"); if(j) j.textContent = L.joue ? "⏸" : "▶";
+  const b=L.el.querySelector("#lecBoucle"); if(b) b.classList.toggle("on", L.boucle);
+  const ab=L.el.querySelector("#lecAB"); if(ab) ab.textContent = L.A!=null ? `A ${fmtMs(L.A)}${L.B!=null?" → B "+fmtMs(L.B):""}${L.boucle?" 🔁":""}` : "";
+  const s=L.el.querySelector("#lecSection");
+  if(s){ if(L.A!=null){ const a=L.A/L.duree*100, fin=(L.B??L.pos)/L.duree*100; s.style.left=a+"%"; s.style.width=Math.max(.5,fin-a)+"%"; s.style.display="block"; } else s.style.display="none"; }
 }
 function vParams(c){
   const R = etat.reglages;
@@ -709,7 +787,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.2 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.3 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1116,6 +1194,7 @@ window.tasso = {
   evenement(e){
     if(typeof e==="string") e=JSON.parse(e);
     if(e.type==="config"||e.type==="reprise"){ chargerNatif(); toutRafraichir(); return; }
+    if(e.type==="maj"){ recuMaj(e); return; }
     if(e.type==="composer"){ saisie=e.num||""; ouvrir("clavier"); rafraichir("clavier"); return; }
     if(e.type!=="etat") return;
     if(e.etat==="sonnerie"){ if(!appel) appelEntrant(e.num); return; }
@@ -1173,6 +1252,30 @@ if(NATIF){
   };
 }
 
+/* ===================== Mise à jour depuis l'application ===================== */
+let majManuelle = false;
+function verifierMaj(manuelle){
+  majManuelle = !!manuelle;
+  if(!NATIF) return toast("La mise à jour se fait depuis l'application Android installée");
+  if(manuelle) toast("Recherche d'une mise à jour…");
+  A.verifierMaj();
+}
+function recuMaj(e){
+  if(e.etape==="verif"){
+    if(e.erreur){ if(majManuelle) toast("❌ "+e.erreur); return; }
+    if(!e.disponible){ if(majManuelle) toast(`✅ TASSO' caller est à jour (version ${e.actuelle})`); return; }
+    dialogue(h("h3",{},"⬇️ Mise à jour disponible"),
+      h("p",{},`Version installée : ${e.actuelle}`), h("p",{},h("b",{},`Nouvelle version : ${e.version}`)),
+      e.notes ? h("div",{class:"fiche",style:"white-space:pre-wrap"},e.notes) : "",
+      h("p",{style:"color:var(--texte2);font-size:.9em"},"Vos contacts, enregistrements, notes et réglages sont conservés. Si Play Protect bloque l'installation, désactivez-le quelques minutes."),
+      h("div",{class:"rangee",style:"justify-content:flex-end"},
+        h("button",{class:"btn",onclick:fermerDlg},"Plus tard"),
+        h("button",{class:"btn p",onclick:()=>{ fermerDlg(); toast("Téléchargement de la mise à jour…"); A.installerMaj(); }},"Mettre à jour")));
+    return;
+  }
+  if(e.message) toast(e.message);
+}
+
 /* ===================== Démarrage ===================== */
 if(NATIF) chargerNatif();
 appliquerAffichage();
@@ -1181,6 +1284,9 @@ ouvrir("clavier");
 sauver();
 if(NATIF){
   if(!configOK()) ouvrir("config");
+  // vérification automatique (au plus une fois par jour)
+  const auj = new Date().toISOString().slice(0,10);
+  if(etat.majVue !== auj){ etat.majVue = auj; sauver(); setTimeout(()=>verifierMaj(false), 4000); }
   try{ JSON.parse(A.synchro()).forEach(e=>tasso.evenement(e)); }catch(e){}
 }
 </script>
