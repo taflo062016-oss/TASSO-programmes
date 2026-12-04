@@ -15,6 +15,20 @@ body.theme-sombre{ --fond:#14171c; --surface:#1f242c; --surface2:#2a313b; --text
   --accent:#5aa0e6; --accent2:#7bb6f0; --bord:#3a4350; --ombre:0 6px 24px rgba(0,0,0,.5); }
 body.theme-bleu{ --fond:#dce8f5; --surface:#f7fbff; --surface2:#e6f0fa; --texte:#0d2236; --texte2:#3c5872;
   --accent:#0b3d6e; --accent2:#1565c0; --bord:#b3c9df; }
+/* Thème de Noël (automatique du 10 décembre au 6 janvier, modifiable) */
+body.theme-noel{ --fond:#f4efe6; --surface:#fffdf8; --surface2:#f8ebe3; --texte:#2a1a12; --texte2:#6b4f40;
+  --accent:#a4161a; --accent2:#1b7a3e; --ok:#1b7a3e; --bord:#e7d2c2; --or:#d4a017; }
+body.theme-noel #entete{background:linear-gradient(90deg,#8e1015,#b81d24 45%,#1b6b38);position:relative;overflow:hidden}
+body.theme-noel #entete::after{content:"🎄 Joyeuses fêtes";order:1;margin-left:auto;font-weight:400;font-size:.75em;opacity:.95;white-space:nowrap}
+body.theme-noel #entete .heure{order:2;margin-left:8px}
+body.theme-noel .neige{position:absolute;top:-10px;color:#fff;opacity:.85;pointer-events:none;animation:tombe linear infinite;font-size:12px}
+@keyframes tombe{to{transform:translateY(60px) rotate(180deg)}}
+body.theme-noel .toolbar,body.theme-noel .fenetre{border-color:var(--or)}
+body.theme-noel .fenetre .entete{background:linear-gradient(90deg,#fbefe6,#eef6ef)}
+body.theme-noel .btn.p{background:var(--accent)}
+body.theme-noel #taches .accueil{background:linear-gradient(90deg,#a4161a,#1b7a3e)}
+body.theme-noel .menu>button:hover,body.theme-noel .menu.ouvert>button{color:var(--accent)}
+body:not(.theme-noel) .neige{display:none}
 body.res-compact{ --t:13px; --pad:6px; --btn:36px; }
 body.res-grand{ --t:18px; --pad:14px; --btn:54px; }
 
@@ -395,6 +409,7 @@ function construireMenus(){
       ["Thème : Clair", ()=>chg("theme","clair"), coche(etat.theme==="clair")],
       ["Thème : Sombre", ()=>chg("theme","sombre"), coche(etat.theme==="sombre")],
       ["Thème : Bleu professionnel", ()=>chg("theme","bleu"), coche(etat.theme==="bleu")],
+      ["Thème : Noël 🎄", ()=>chg("theme","noel"), coche(etat.theme==="noel")],
       "-",
       ["Résolution : Compact", ()=>chg("res","compact"), coche(etat.res==="compact")],
       ["Résolution : Normal", ()=>chg("res","normal"), coche(etat.res==="normal")],
@@ -448,7 +463,32 @@ $("#btnMenu").addEventListener("click",e=>{ e.stopPropagation(); const o=$("#lis
 addEventListener("resize",()=>appliquerAffichage());
 setInterval(()=>{ const hh=$("#heure"); if(hh) hh.textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); },1000);
 document.addEventListener("click", fermerMenus);
-function chg(k,v){ etat[k]=v; sauver(); appliquerAffichage(); }
+function chg(k,v){
+  if(k==="theme"){ const sid=saisonNoel(); if(sid){ if(v!=="noel") etat.noelRefus=sid; else etat.noelRefus=null; } }
+  etat[k]=v; sauver(); appliquerAffichage(); }
+
+/* ---- Noël : du 10 décembre au 6 janvier, le thème s'installe seul une fois par saison ---- */
+function aujourdhui(){ const q=new URLSearchParams(location.search).get("date"); const d=q?new Date(q+"T12:00:00"):new Date(); return isNaN(d)?new Date():d; }
+function saisonNoel(d=aujourdhui()){ const m=d.getMonth(), j=d.getDate();
+  if(m===11 && j>=10) return d.getFullYear(); if(m===0 && j<=6) return d.getFullYear()-1; return null; }
+function verifierNoel(){
+  const sid = saisonNoel();
+  if(sid){
+    if(etat.theme!=="noel" && etat.noelAuto!==sid && etat.noelRefus!==sid){
+      etat.themeAvantNoel = etat.theme; etat.theme="noel"; etat.noelAuto=sid; sauver(); appliquerAffichage();
+      setTimeout(()=>toast("🎄 Thème de Noël activé. Pour changer : Menu › Affichage › Thème"),800);
+    }
+  } else if(etat.noelAuto){
+    if(etat.theme==="noel"){ etat.theme = etat.themeAvantNoel || "clair"; appliquerAffichage(); }
+    etat.noelAuto=null; etat.noelRefus=null; sauver();
+  }
+}
+function neige(){
+  const e=$("#entete"); if(!e || e.querySelector(".neige")) return;
+  for(let i=0;i<14;i++){ const f=h("span",{class:"neige"},i%3?"❄":"✦");
+    f.style.left=(Math.random()*100)+"%"; f.style.animationDuration=(3+Math.random()*4)+"s"; f.style.animationDelay=(-Math.random()*6)+"s";
+    f.style.fontSize=(8+Math.random()*8)+"px"; e.append(f); }
+}
 $("#poigneeMenus").addEventListener("click",e=>{ e.stopPropagation(); fermerMenus();
   const r=e.target.getBoundingClientRect();
   const c=h("div",{class:"choixDock",style:`left:${r.left}px;${etat.menusBas?`bottom:${innerHeight-r.top}px`:`top:${r.bottom}px`}`},
@@ -907,7 +947,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.6 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.7 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1434,6 +1474,9 @@ function simulerMaj(){ const total=2.45*1048576; let lu=0;
 /* ===================== Démarrage ===================== */
 if(NATIF) chargerNatif();
 appliquerAffichage();
+neige();
+verifierNoel();
+setInterval(verifierNoel, 3600e3);
 construireBarres();
 ouvrir("clavier");
 sauver();
