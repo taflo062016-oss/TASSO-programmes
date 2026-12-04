@@ -1,0 +1,238 @@
+package cm.tasso.caller
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.ContactsContract
+import android.telecom.Call
+import android.telecom.CallAudioState
+import android.telecom.InCallService
+import android.telecom.VideoProfile
+import org.json.JSONObject
+
+/** État des appels, partagé entre le service d'appel, l'écran et le pont JavaScript. */
+object Telephonie {
+    var service: AppelService? = null
+    var appel: Call? = null
+    var ecouteur: ((String) -> Unit)? = null      // l'écran (WebView), s'il est ouvert
+    val enAttente = mutableListOf<String>()       // événements à rejouer à l'ouverture de l'écran
+    private val actifsVus = HashSet<Call>()
+    private val debuts = HashMap<Call, Long>()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun numero(c: Call): String = c.details?.handle?.schemeSpecificPart ?: ""
+    fun sens(c: Call): String =
+        if (c.details?.callDirection == Call.Details.DIRECTION_OUTGOING) "sortant" else "entrant"
+
+    fun emettre(o: JSONObject) {
+        val s = o.toString()
+        val e = ecouteur
+        if (e != null) main.post { e(s) } else synchronized(enAttente) { enAttente.add(s) }
+    }
+
+    fun etatJson(c: Call, etat: String) = JSONObject().apply {
+        put("type", "etat"); put("etat", etat); put("num", numero(c)); put("sens", sens(c))
+        put("cle", System.identityHashCode(c))
+        val ct = c.details?.connectTimeMillis ?: 0L
+        put("debut", if (ct > 0) ct else (debuts[c] ?: System.currentTimeMillis()))
+        put("rec", Enregistreur.actif); put("auto", Enregistreur.auto)
+        val a = service?.callAudioState
+        put("muet", a?.isMuted == true); put("hp", a?.route == CallAudioState.ROUTE_SPEAKER)
+    }
+
+    fun etatCourant(): JSONObject? {
+        val c = appel ?: return null
+        val e = when (c.state) {
+            Call.STATE_RINGING -> "sonnerie"
+            Call.STATE_ACTIVE -> "actif"
+            Call.STATE_HOLDING -> "attente"
+            Call.STATE_DISCONNECTED -> return null
+            else -> "composition"
+        }
+        return etatJson(c, e)
+    }
+
+    fun changement(ctx: Context, c: Call) {
+        debuts.getOrPut(c) { System.currentTimeMillis() }
+        when (c.state) {
+            Call.STATE_RINGING -> {
+                val num = numero(c)
+                if (Reglages.bloquerArnaques(ctx) && Reglages.estArnaque(ctx, num)) { c.reject(false, null); return }
+                emettre(etatJson(c, "sonnerie"))
+                Notifs.sonnerie(ctx, num, nomContact(ctx, num))
+            }
+            Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_PULLING_CALL -> {
+                emettre(etatJson(c, "composition")); Notifs.enCours(ctx, numero(c))
+            }
+            Call.STATE_ACTIVE -> {
+                if (actifsVus.add(c)) {
+                    val num = numero(c)
+                    if (sens(c) == "entrant" && Reglages.autoInconnus(ctx) && nomContact(ctx, num) == null && !Enregistreur.actif) {
+                        if (Enregistreur.demarrer() == "ok") Enregistreur.auto = true
+                    }
+                }
+                emettre(etatJson(c, "actif")); Notifs.enCours(ctx, numero(c))
+            }
+            Call.STATE_HOLDING -> emettre(etatJson(c, "attente"))
+            Call.STATE_DISCONNECTED -> terminer(ctx, c)
+        }
+    }
+
+    fun terminer(ctx: Context, c: Call) {
+        if (!debuts.containsKey(c)) return
+        val o = etatJson(c, "termine")
+        val auto = Enregistreur.auto
+        val ct = c.details?.connectTimeMillis ?: 0L
+        o.put("duree", if (ct > 0) ((System.currentTimeMillis() - ct) / 1000).toInt() else 0)
+        // Un seul appel à la fois est enregistré : on termine l'enregistrement avec le dernier appel.
+        if (service?.calls?.none { it != c && it.state != Call.STATE_DISCONNECTED } != false) {
+            Enregistreur.arreter()?.let { (temp, d) -> o.put("temp", temp); o.put("recDuree", d); o.put("auto", auto) }
+        }
+        debuts.remove(c); actifsVus.remove(c)
+        emettre(o)
+        if (appel == c) appel = service?.calls?.lastOrNull { it != c }
+        if (appel == null) Notifs.effacer(ctx)
+    }
+
+    fun nomContact(ctx: Context, num: String): String? {
+        if (num.isBlank()) return null
+        return try {
+            ctx.contentResolver.query(
+                Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(num)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null
+            )?.use { if (it.moveToFirst()) it.getString(0) else null }
+        } catch (_: Exception) { null }
+    }
+
+    // --- commandes venant de l'écran ---
+    fun repondre() { appel?.answer(VideoProfile.STATE_AUDIO_ONLY) }
+    fun refuser() { appel?.let { if (it.state == Call.STATE_RINGING) it.reject(false, null) else it.disconnect() } }
+    fun raccrocher() { appel?.disconnect() }
+    fun attente(oui: Boolean) { appel?.let { if (oui) it.hold() else it.unhold() } }
+    fun dtmf(ch: Char) { appel?.let { c -> c.playDtmfTone(ch); main.postDelayed({ c.stopDtmfTone() }, 180) } }
+    @Suppress("DEPRECATION")
+    fun muet(oui: Boolean) { service?.setMuted(oui) }
+    @Suppress("DEPRECATION")
+    fun hautParleur(oui: Boolean) {
+        val s = service ?: return
+        val routes = s.callAudioState?.supportedRouteMask ?: 0
+        val sinon = when {
+            routes and CallAudioState.ROUTE_BLUETOOTH != 0 -> CallAudioState.ROUTE_BLUETOOTH
+            routes and CallAudioState.ROUTE_WIRED_HEADSET != 0 -> CallAudioState.ROUTE_WIRED_HEADSET
+            else -> CallAudioState.ROUTE_EARPIECE
+        }
+        s.setAudioRoute(if (oui) CallAudioState.ROUTE_SPEAKER else sinon)
+    }
+}
+
+/** Service appelé par Android pour chaque appel quand TASSO' caller est l'application Téléphone. */
+class AppelService : InCallService() {
+    private val rappel = object : Call.Callback() {
+        override fun onStateChanged(call: Call, state: Int) { Telephonie.changement(this@AppelService, call) }
+    }
+
+    override fun onCallAdded(call: Call) {
+        super.onCallAdded(call)
+        Telephonie.service = this
+        Telephonie.appel = call
+        call.registerCallback(rappel)
+        Telephonie.changement(this, call)
+        try {
+            startActivity(Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("appel", true))
+        } catch (_: Exception) { /* la notification plein écran prend le relais */ }
+    }
+
+    override fun onCallRemoved(call: Call) {
+        call.unregisterCallback(rappel)
+        Telephonie.terminer(this, call)
+        super.onCallRemoved(call)
+    }
+
+    override fun onCallAudioStateChanged(audioState: CallAudioState?) {
+        super.onCallAudioStateChanged(audioState)
+        Telephonie.appel?.let { Telephonie.etatCourant()?.let { o -> Telephonie.emettre(o) } }
+    }
+
+    override fun onDestroy() {
+        Enregistreur.arreter()
+        if (Telephonie.service === this) Telephonie.service = null
+        super.onDestroy()
+    }
+}
+
+/** Boutons des notifications (Répondre, Refuser, Raccrocher). */
+class ActionsAppel : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            "repondre" -> Telephonie.repondre()
+            "refuser" -> Telephonie.refuser()
+            "raccrocher" -> Telephonie.raccrocher()
+        }
+    }
+}
+
+object Notifs {
+    private const val CANAL = "appels"
+    private const val ID = 7
+
+    private fun canal(ctx: Context): NotificationManager {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CANAL) == null) {
+            nm.createNotificationChannel(NotificationChannel(CANAL, "Appels", NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null); description = "Appels entrants et en cours"
+            })
+        }
+        return nm
+    }
+
+    private fun ecran(ctx: Context) = PendingIntent.getActivity(ctx, 1,
+        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("appel", true),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    private fun action(ctx: Context, a: String, code: Int) = PendingIntent.getBroadcast(ctx, code,
+        Intent(ctx, ActionsAppel::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
+
+    fun sonnerie(ctx: Context, num: String, nom: String?) {
+        try {
+            val n = Notification.Builder(ctx, CANAL)
+                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setContentTitle("Appel entrant")
+                .setContentText(nom ?: num.ifBlank { "Numéro masqué" })
+                .setCategory(Notification.CATEGORY_CALL)
+                .setOngoing(true)
+                .setFullScreenIntent(ecran(ctx), true)
+                .setContentIntent(ecran(ctx))
+                .addAction(Notification.Action.Builder(null, "Refuser", action(ctx, "refuser", 2)).build())
+                .addAction(Notification.Action.Builder(null, "Répondre", action(ctx, "repondre", 3)).build())
+                .build()
+            canal(ctx).notify(ID, n)
+        } catch (_: Exception) { }
+    }
+
+    fun enCours(ctx: Context, num: String) {
+        try {
+            val n = Notification.Builder(ctx, CANAL)
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setContentTitle("Appel en cours")
+                .setContentText(Telephonie.nomContact(ctx, num) ?: num)
+                .setCategory(Notification.CATEGORY_CALL)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(ecran(ctx))
+                .addAction(Notification.Action.Builder(null, "Raccrocher", action(ctx, "raccrocher", 4)).build())
+                .build()
+            canal(ctx).notify(ID, n)
+        } catch (_: Exception) { }
+    }
+
+    fun effacer(ctx: Context) { try { canal(ctx).cancel(ID) } catch (_: Exception) { } }
+}

@@ -1,0 +1,168 @@
+package cm.tasso.caller
+
+import android.Manifest
+import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentUris
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.CallLog
+import android.provider.ContactsContract
+import android.provider.Settings
+import android.telecom.TelecomManager
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Fonctions du téléphone accessibles depuis l'interface (objet JavaScript « Android »). */
+class Pont(private val a: MainActivity) {
+    private val main = Handler(Looper.getMainLooper())
+    private var lecteur: MediaPlayer? = null
+
+    /** Exécute sur le fil principal et attend le résultat. */
+    private fun <T> ui(defaut: T, bloc: () -> T): T {
+        if (Looper.myLooper() == Looper.getMainLooper()) return try { bloc() } catch (e: Exception) { defaut }
+        var r = defaut
+        val l = CountDownLatch(1)
+        main.post { try { r = bloc() } catch (_: Exception) { } finally { l.countDown() } }
+        l.await(5, TimeUnit.SECONDS)
+        return r
+    }
+    private fun ok(p: String) = a.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+    // ---------- Configuration ----------
+    @JavascriptInterface fun etat(): String = JSONObject().apply {
+        put("role", a.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_DIALER))
+        put("enregistreur", EnregistreurService.instance != null)
+        put("autorisations", JSONObject().apply {
+            put("micro", ok(Manifest.permission.RECORD_AUDIO))
+            put("tel", ok(Manifest.permission.CALL_PHONE) && ok(Manifest.permission.READ_PHONE_STATE))
+            put("contacts", ok(Manifest.permission.READ_CONTACTS))
+            put("journal", ok(Manifest.permission.READ_CALL_LOG))
+            put("notif", ok(Manifest.permission.POST_NOTIFICATIONS))
+        })
+    }.toString()
+    @JavascriptInterface fun demanderRole() = ui(Unit) { a.demanderRole() }
+    @JavascriptInterface fun demanderAutorisations() = ui(Unit) { a.demanderAutorisations() }
+    @JavascriptInterface fun ouvrirAccessibilite() = ui(Unit) { a.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+    @JavascriptInterface fun ouvrirInfosAppli() = ui(Unit) {
+        a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.packageName}")))
+    }
+    @JavascriptInterface fun reglages(json: String) { try { Reglages.enregistrer(a, json) } catch (_: Exception) { } }
+    @JavascriptInterface fun synchro(): String {
+        val l = JSONArray()
+        synchronized(Telephonie.enAttente) { Telephonie.enAttente.forEach { l.put(JSONObject(it)) }; Telephonie.enAttente.clear() }
+        Telephonie.etatCourant()?.let { l.put(it) }
+        a.numeroAComposer?.let { l.put(JSONObject().put("type", "composer").put("num", it)); a.numeroAComposer = null }
+        return l.toString()
+    }
+
+    // ---------- Contacts et journal ----------
+    @JavascriptInterface fun contacts(): String {
+        val l = JSONArray()
+        if (!ok(Manifest.permission.READ_CONTACTS)) return l.toString()
+        val vus = HashSet<String>()
+        a.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER), null, null,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { c ->
+            while (c.moveToNext()) {
+                val num = c.getString(2) ?: continue
+                val cle = c.getLong(0).toString() + num.filter { it.isDigit() }.takeLast(9)
+                if (!vus.add(cle)) continue
+                l.put(JSONObject().put("id", c.getLong(0)).put("nom", c.getString(1) ?: num).put("num", num))
+            }
+        }
+        return l.toString()
+    }
+
+    @JavascriptInterface fun journal(): String {
+        val l = JSONArray()
+        if (!ok(Manifest.permission.READ_CALL_LOG)) return l.toString()
+        a.contentResolver.query(CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
+            null, null, CallLog.Calls.DATE + " DESC")?.use { c ->
+            var n = 0
+            while (c.moveToNext() && n++ < 400) {
+                val sens = when (c.getInt(2)) {
+                    CallLog.Calls.OUTGOING_TYPE -> "sortant"
+                    CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> "manqué"
+                    CallLog.Calls.BLOCKED_TYPE -> "bloqué"
+                    else -> "entrant"
+                }
+                l.put(JSONObject().put("id", c.getLong(0)).put("num", c.getString(1) ?: "").put("sens", sens)
+                    .put("date", c.getLong(3)).put("duree", c.getInt(4)))
+            }
+        }
+        return l.toString()
+    }
+
+    @JavascriptInterface fun nouveauContact(num: String) = ui(Unit) {
+        a.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+            .putExtra(ContactsContract.Intents.Insert.PHONE, num))
+    }
+    @JavascriptInterface fun modifierContact(id: String) = ui(Unit) {
+        a.startActivity(Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong())))
+    }
+
+    // ---------- Appels ----------
+    @JavascriptInterface fun appeler(num: String): String = ui("Appel impossible") {
+        if (!ok(Manifest.permission.CALL_PHONE)) { a.demanderAutorisations(); return@ui "Autorisez d'abord l'application à passer des appels" }
+        a.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", num.trim(), null), Bundle())
+        "ok"
+    }
+    @JavascriptInterface fun repondre() = ui(Unit) { Telephonie.repondre() }
+    @JavascriptInterface fun refuser() = ui(Unit) { Telephonie.refuser() }
+    @JavascriptInterface fun raccrocher() = ui(Unit) { Telephonie.raccrocher() }
+    @JavascriptInterface fun muet(oui: Boolean) = ui(Unit) { Telephonie.muet(oui) }
+    @JavascriptInterface fun hautParleur(oui: Boolean) = ui(Unit) { Telephonie.hautParleur(oui) }
+    @JavascriptInterface fun attente(oui: Boolean) = ui(Unit) { Telephonie.attente(oui) }
+    @JavascriptInterface fun dtmf(t: String) = ui(Unit) { t.firstOrNull()?.let { Telephonie.dtmf(it) } }
+    @JavascriptInterface fun enregistrer(oui: Boolean): String = ui("Erreur") {
+        if (!ok(Manifest.permission.RECORD_AUDIO)) return@ui "Autorisez d'abord le micro (Outils › Configuration)"
+        if (oui) Enregistreur.demarrer() else Enregistreur.pause()
+    }
+
+    // ---------- Enregistrements ----------
+    @JavascriptInterface fun conserver(temp: String, base: String): String = Coffre.conserver(a, temp, base)
+    @JavascriptInterface fun supprimerTemp(temp: String) = Coffre.supprimerTemp(a, temp)
+    @JavascriptInterface fun supprimerFichier(nom: String) = Coffre.supprimer(nom)
+    @JavascriptInterface fun exporterAudio(nom: String): String = Coffre.exporterAudio(a, nom)
+    @JavascriptInterface fun lire(nom: String): String = ui("Lecture impossible") {
+        arreterLecteur()
+        val f = Coffre.pourLecture(a, nom)
+        lecteur = MediaPlayer().apply { setDataSource(f.absolutePath); prepare(); start(); setOnCompletionListener { arreterLecteur() } }
+        "ok"
+    }
+    @JavascriptInterface fun stopLecture() = ui(Unit) { arreterLecteur() }
+    private fun arreterLecteur() {
+        try { lecteur?.stop() } catch (_: Exception) { }
+        lecteur?.release(); lecteur = null
+        java.io.File(a.cacheDir, "lecture.m4a").delete()
+    }
+
+    // ---------- Divers ----------
+    @JavascriptInterface fun enregistrerFichier(nom: String, contenu: String): String = Coffre.ecrireTexte(nom, contenu)
+    @JavascriptInterface fun copier(t: String) = ui(Unit) {
+        a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TASSO caller", t))
+    }
+    @JavascriptInterface fun sms(num: String, texte: String) = ui(Unit) {
+        a.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(num))).putExtra("sms_body", texte))
+    }
+    @JavascriptInterface fun ouvrirLien(u: String) = ui(Unit) {
+        if (u.startsWith("https://")) a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+    }
+    @JavascriptInterface fun imprimer(html: String) = ui(Unit) { a.imprimer(html) }
+    @JavascriptInterface fun quitter() = ui(Unit) { a.finishAndRemoveTask() }
+    @JavascriptInterface fun hacher(t: String): String =
+        MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
+}

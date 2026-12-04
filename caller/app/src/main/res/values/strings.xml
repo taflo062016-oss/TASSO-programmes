@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TASSO\' caller</string>
+    <string name="service_nom">TASSO\' caller – enregistreur</string>
+    <string name="service_description">Permet à TASSO\' caller d\'enregistrer vos appels quand vous le demandez (et les appels des numéros inconnus si l\'option est active). Les enregistrements restent chiffrés dans le téléphone.</string>
+</resources>
