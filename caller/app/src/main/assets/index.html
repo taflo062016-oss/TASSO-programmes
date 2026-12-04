@@ -647,6 +647,7 @@ function vBiblio(c){
           h("div",{},h("b",{},nom)),
           h("small",{},`${fmtDate(e.date)} · ${fmtDuree(e.duree)}`),
           e.etiq?h("span",{class:"etiq"},e.etiq):"",
+          e.drive?h("span",{class:"etiq"},"☁️ Drive"):"",
           e.note?h("div",{style:"margin-top:4px;font-style:italic"},"📝 "+e.note):"",
           barre,
           h("div",{class:"rangee"},
@@ -699,25 +700,40 @@ function vParams(c){
         confirmer("Changer le code ?","Vous devrez saisir l'ancien code puis le nouveau.",()=>{ etat.codeHash=null; deverrouille=false; sauver(); ouvrir("biblio"); toast("Créez le nouveau code"); }); }},"🔑 Changer le code"),
       h("button",{class:"btn",onclick:()=>{ deverrouille=false; toutRafraichir(); toast("🔒 Verrouillé"); }},"🔒 Verrouiller maintenant")),
     h("h4",{},"☁️ Sauvegarde"),
-    chk("sauvegardeDrive","Copier automatiquement les enregistrements conservés sur Google Drive (en préparation)"),
-    chk("sauvegardePC","Préparer une copie pour le PC (dossier Musique › TASSO caller)"),
+    blocDrive(),
     h("div",{class:"rangee"},h("button",{class:"btn p",onclick:exporter},"💾 Exporter une sauvegarde"),h("button",{class:"btn",onclick:importer},"📂 Importer")),
     h("h4",{},"🏷️ Étiquettes"), liste,
     h("div",{class:"rangee"}, nv, h("button",{class:"btn p",onclick:()=>{ const v=nv.value.trim(); if(v&&!etat.etiquettes.includes(v)){ etat.etiquettes.push(v); sauver(); majEt(); nv.value=""; } }},"Ajouter"))
   );
 }
+function blocDrive(){
+  const R = etat.reglages;
+  const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!!R.sauvegardeDrive;
+  i.addEventListener("change",()=>{
+    if(!NATIF){ R.sauvegardeDrive=i.checked; sauver(); return toast(i.checked?"☁️ (simulation) Drive activé":"Drive désactivé"); }
+    if(i.checked){ i.checked=false; toast("Connexion à Google…"); A.connecterDrive(); }
+    else { A.deconnecterDrive(); R.sauvegardeDrive=false; sauver(); toast("Envoi vers Google Drive désactivé"); rafraichir("params"); }
+  });
+  let info = "";
+  if(NATIF){ try{ const d=JSON.parse(A.etatDrive()); info = (d.attente?`⏳ ${d.attente} enregistrement(s) en attente d'envoi. `:"") + (d.message||""); }catch(e){} }
+  return h("div",{},
+    h("label",{class:"champ",style:"display:flex;align-items:center"},i,"Envoyer automatiquement chaque enregistrement conservé dans Google Drive (dossier « TASSO caller », fichiers .m4a)"),
+    info ? h("div",{class:"fiche",style:"font-size:.9em"},info) : "",
+    NATIF && R.sauvegardeDrive ? h("button",{class:"btn",onclick:()=>{ etat.enreg.filter(e=>e.fichier && !e.drive).forEach(e=>A.envoyerDrive(e.fichier)); toast("☁️ Envoi des enregistrements pas encore sur Drive…"); }},"☁️ Envoyer maintenant ce qui manque") : "");
+}
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.2 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.3 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
     <p><b>Méthode d'enregistrement :</b> « Reconnaissance vocale », validée par essais réels sur Motorola edge 2024 (Android 14), avec et sans haut-parleur.</p>
     <p><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), APK construit par GitHub Actions, installé avec TASSO' Installateur.</p>
     <p><b>Identification de l'appelant :</b> pays d'après l'indicatif, opérateur camerounais probable d'après le préfixe, historique et notes locales, liste d'arnaques signalées par l'utilisateur. Aucune donnée n'est envoyée sur Internet, sauf si l'utilisateur touche « Rechercher sur le web ».</p>
-    <p><b>Stockage :</b> enregistrements en fichiers audio .m4a ordinaires dans Documents › TASSO caller ; code d'accès facultatif dans l'application.</p>
-    <p><b>Bibliothèques tierces :</b> aucune.</p>
+    <p><b>Stockage :</b> enregistrements en fichiers audio .m4a ordinaires dans Documents › TASSO caller ; copie automatique facultative dans Google Drive (dossier « TASSO caller ») ; code d'accès facultatif dans l'application.</p>
+    <p><b>Bibliothèque tierce :</b> Google Play services – autorisation Google (licence Google), pour l'envoi vers Drive.</p>
+
     <p style="color:var(--texte2)">Les enregistrements restent dans le téléphone sauf si vous activez une sauvegarde.</p>`}));
 }
 
@@ -889,7 +905,8 @@ function finAppel(duree, recDuree, temp){
 }
 function conserverEnreg(e,j){
   if(NATIF && e.temp){ const f = A.conserver(e.temp, "appel_"+new Date(e.date).toISOString().slice(0,19).replace(/[:T]/g,"-")+"_"+chiffres(e.num).slice(-9));
-    if(f.startsWith("ERREUR")) return toast("❌ "+f); e.fichier=f; delete e.temp; }
+    if(f.startsWith("ERREUR")) return toast("❌ "+f); e.fichier=f; delete e.temp;
+    if(etat.reglages.sauvegardeDrive) A.envoyerDrive(f); }
   etat.enreg.push(e); if(j) j.enreg=e.id; sauver(); toutRafraichir(); toast("✅ Enregistrement conservé");
 }
 
@@ -1116,6 +1133,12 @@ window.tasso = {
   evenement(e){
     if(typeof e==="string") e=JSON.parse(e);
     if(e.type==="config"||e.type==="reprise"){ chargerNatif(); toutRafraichir(); return; }
+    if(e.type==="drive"){
+      if(e.message) toast(e.message);
+      if(e.connecte!==undefined){ etat.reglages.sauvegardeDrive=!!e.connecte; sauver(); rafraichir("params"); }
+      if(e.fichier && e.ok){ const x=etat.enreg.find(r=>r.fichier===e.fichier); if(x){ x.drive=true; sauver(); rafraichir("biblio"); } }
+      return;
+    }
     if(e.type==="composer"){ saisie=e.num||""; ouvrir("clavier"); rafraichir("clavier"); return; }
     if(e.type!=="etat") return;
     if(e.etat==="sonnerie"){ if(!appel) appelEntrant(e.num); return; }

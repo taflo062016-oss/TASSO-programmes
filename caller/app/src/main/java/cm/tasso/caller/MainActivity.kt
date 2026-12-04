@@ -52,6 +52,12 @@ class MainActivity : Activity() {
         }
         setContentView(web)
         web.loadUrl("file:///android_asset/index.html")
+        // Au retour de la connexion Internet, envoyer ce qui attend
+        try {
+            getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) { Drive.envoyer(this@MainActivity) }
+            })
+        } catch (_: Exception) { }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -80,6 +86,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) web.evaluateJavascript("window.tasso && tasso.evenement({type:'reprise'})", null)
+        Drive.envoyer(this)
     }
 
     override fun onDestroy() {
@@ -106,6 +113,25 @@ class MainActivity : Activity() {
         ), 1)
     }
 
+    /** Demande l'accord Google pour envoyer les enregistrements dans Drive. */
+    fun connecterDrive() {
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).authorize(Drive.requete())
+            .addOnSuccessListener { r ->
+                if (r.hasResolution()) {
+                    try { startIntentSenderForResult(r.pendingIntent!!.intentSender, 40, null, 0, 0, 0) }
+                    catch (e: Exception) { resultatDrive(false, "Connexion Google impossible : ${e.message}") }
+                } else resultatDrive(true, null)
+            }
+            .addOnFailureListener { e -> resultatDrive(false, "Connexion Google refusée : ${e.message}") }
+    }
+
+    private fun resultatDrive(ok: Boolean, erreur: String?) {
+        Drive.setActif(this, ok)
+        val m = if (ok) "✅ Google Drive connecté : les enregistrements conservés iront dans le dossier « TASSO caller »." else (erreur ?: "Connexion annulée")
+        Telephonie.emettre(JSONObject().put("type", "drive").put("connecte", ok).put("message", m))
+        if (ok) Drive.envoyer(this)
+    }
+
     fun imprimer(html: String) {
         val v = WebView(this)
         vueImpression = v
@@ -128,6 +154,13 @@ class MainActivity : Activity() {
     @Deprecated("API simple suffisante ici")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 40) {
+            try {
+                com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)
+                resultatDrive(true, null)
+            } catch (e: Exception) { resultatDrive(false, "Connexion Google annulée ou refusée") }
+            return
+        }
         if (requestCode == 20) {
             val u = data?.data
             choixFichier?.onReceiveValue(if (resultCode == RESULT_OK && u != null) arrayOf(u) else null)

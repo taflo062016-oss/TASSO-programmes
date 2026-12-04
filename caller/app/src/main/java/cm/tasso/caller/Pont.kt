@@ -156,6 +156,10 @@ class Pont(private val a: MainActivity) {
             }
         }
     }
+    @JavascriptInterface fun connecterDrive() = ui(Unit) { a.connecterDrive() }
+    @JavascriptInterface fun deconnecterDrive() { Drive.setActif(a, false) }
+    @JavascriptInterface fun etatDrive(): String = Drive.etat(a)
+    @JavascriptInterface fun envoyerDrive(nom: String) = Drive.ajouter(a, nom)
     @JavascriptInterface fun stopLecture() = ui(Unit) { arreterLecteur() }
     private fun arreterLecteur() {
         try { lecteur?.stop() } catch (_: Exception) { }

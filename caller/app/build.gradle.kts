@@ -38,3 +38,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    // Autorisation Google (envoi des enregistrements vers Google Drive)
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
+}
