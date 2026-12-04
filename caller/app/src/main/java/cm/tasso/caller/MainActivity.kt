@@ -115,7 +115,8 @@ class MainActivity : Activity() {
             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
             .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Je vous écoute…")
-            .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            // Pas d'obligation « hors connexion » : Google utilise Internet si le français hors ligne n'est pas installé
+            .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         try { startActivityForResult(i, 50) }
         catch (e: Exception) { voix(null, "La reconnaissance vocale n'est pas disponible sur ce téléphone (installez ou activez « Google » / « Reconnaissance vocale »).") }
     }
