@@ -255,6 +255,11 @@ class Pont(private val a: MainActivity) {
 
     // ---------- Divers ----------
     @JavascriptInterface fun enregistrerFichier(nom: String, contenu: String): String = Coffre.ecrireTexte(nom, contenu)
+    @JavascriptInterface fun partagerTexte(texte: String, titre: String) = ui(Unit) {
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte)
+        if (titre.isNotBlank()) i.putExtra(Intent.EXTRA_SUBJECT, titre)
+        a.startActivity(Intent.createChooser(i, "Partager le numéro"))
+    }
     @JavascriptInterface fun copier(t: String) = ui(Unit) {
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TASSO caller", t))
     }

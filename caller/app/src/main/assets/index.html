@@ -130,6 +130,12 @@ html,body{height:100%}
 .btn.wa{background:#25d366;color:#fff;padding:4px 10px;min-height:0}
 .basculeWA{border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:10px 22px;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 #ecranAppel.panneau .basculeWA{display:none}
+.statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
+.statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
+.statsAppels th{color:var(--texte2);font-weight:600}
+.statsAppels td:nth-child(n+2),.statsAppels th:nth-child(n+2){text-align:right}
+.statsAppels tr.total td{font-weight:700;border-bottom:0}
+#ecranAppel .statsAppels th,#ecranAppel .statsAppels td{border-color:rgba(255,255,255,.25)}
 .avecIco{display:inline-flex;align-items:center;gap:6px}
 .icoWA{display:inline-block;flex:none;border-radius:22%;object-fit:contain}
 .pastilleWA{vertical-align:middle;margin-left:8px;font-size:.45em;font-weight:700;background:#25d366;color:#fff;border-radius:12px;padding:3px 8px}
@@ -317,6 +323,8 @@ const h = (tag, attrs={}, ...enfants) => { const e=document.createElement(tag);
   enfants.flat().forEach(c=> e.append(c instanceof Node?c:document.createTextNode(c))); return e; };
 const contactDe = id => etat.contacts.find(c=>c.id===id);
 const nomPour = (id,num) => (contactDe(id)||contactParNum(num)||{}).nom || num;
+const fmtVolume = s => { s=Math.round(s||0); const hh=Math.floor(s/3600), m=Math.floor(s%3600/60), sec=s%60;
+  return hh ? `${hh} h ${String(m).padStart(2,"0")} min` : m ? `${m} min ${String(sec).padStart(2,"0")} s` : `${sec} s`; };
 const fmtDuree = s => `${Math.floor(s/60)} min ${String(s%60).padStart(2,"0")} s`;
 const fmtDate = t => new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 const initiales = n => n.replace(/[^A-Za-zÀ-ÿ0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(m=>m[0]).join("").toUpperCase()||"#";
@@ -453,6 +461,14 @@ function ficheAppelant(num, compact){
     h("div",{}, hist.length ? `🕘 ${hist.length} appel(s) avec ce numéro · dernier le ${fmtDate(dernier.date)}` : "🕘 Jamais appelé auparavant"),
     notes.length ? h("div",{},`📝 ${notes.length} note(s) : « ${notes[notes.length-1].texte.slice(0,60)}${notes[notes.length-1].texte.length>60?"…":""} »`) : "");
   if(!compact){
+    const ent = hist.filter(j=>j.sens==="entrant"), sor = hist.filter(j=>j.sens==="sortant"), man = hist.filter(j=>j.sens==="manqué"||j.sens==="bloqué");
+    const vol = l => fmtVolume(l.reduce((t,j)=>t+(j.duree||0),0));
+    box.append(h("table",{class:"statsAppels"},
+      h("tr",{},h("th",{},""),h("th",{},"Appels"),h("th",{},"Volume horaire")),
+      h("tr",{},h("td",{},"↙️ Entrants"),h("td",{},String(ent.length)),h("td",{},vol(ent))),
+      h("tr",{},h("td",{},"↗️ Sortants"),h("td",{},String(sor.length)),h("td",{},vol(sor))),
+      man.length ? h("tr",{},h("td",{},"❌ Manqués"),h("td",{},String(man.length)),h("td",{},"–")) : "",
+      h("tr",{class:"total"},h("td",{},"Total"),h("td",{},String(hist.length)),h("td",{},vol(hist)))));
     box.append(h("div",{class:"rangee"},
       h("button",{class:"btn",onclick:()=>{ const u="https://www.google.com/search?q="+encodeURIComponent('"'+num+'"'); if(NATIF) A.ouvrirLien(u); else window.open(u,"_blank"); }},"🔎 Rechercher sur le web"),
       s ? h("button",{class:"btn",onclick:()=>{ etat.arnaques=etat.arnaques.filter(x=>x!==s); sauver(); toast("Signalement retiré"); toutRafraichir(); }},"Retirer le signalement")
@@ -760,6 +776,13 @@ const ICONE_REGROUPER = `<svg viewBox="0 0 24 24" width="20" height="20" fill="n
 const SENS = {entrant:["↙️","Entrant"],sortant:["↗️","Sortant"],"manqué":["❌","Manqué"],"bloqué":["🚫","Bloqué"]};
 const noteDe = j => etat.notes.find(n=>n.journalId===j.id || (memeNumero(n.num,j.num) && Math.abs(n.date-j.date)<180e3));
 
+/* Partager un numéro : WhatsApp, SMS, e-mail… (fenêtre « Partager » d'Android) */
+function partagerNumero(num){
+  const k = contactParNum(num);
+  const texte = k ? `${k.nom} : ${num}` : num;
+  if(NATIF) return A.partagerTexte(texte, k ? k.nom : "");
+  if(navigator.share) navigator.share({text:texte}).catch(()=>{}); else { copier(texte); toast("📋 Copié : "+texte); }
+}
 /* Suppression avec possibilité d'annuler pendant 5 secondes (un ou plusieurs appels) */
 let attenteSuppr = null;
 function supprimerAppel(j){ supprimerAppels([j]); }
@@ -829,6 +852,7 @@ function vJournal(c){
         h("button",{class:"action vert",title:"Appeler ce numéro",onclick:()=>demarrerAppel(j.contact,j.num,"sortant")},"📞",h("small",{},"Appeler")),
         reg,
         h("button",{class:"action",title:"Fiche de l'appelant",onclick:()=>dialogue(h("h3",{},"ℹ️ "+nomPour(j.contact,j.num)),h("p",{},j.num),ficheAppelant(j.num),h("div",{class:"rangee",style:"justify-content:flex-end"},h("button",{class:"btn p",onclick:fermerDlg},"Fermer")))},"ℹ️",h("small",{},"Fiche")),
+        h("button",{class:"action",title:"Partager ce numéro (WhatsApp, SMS, e-mail…)",onclick:()=>partagerNumero(j.num)},"📤",h("small",{},"Partager")),
         j.enreg ? h("button",{class:"action",title:"Écouter l'enregistrement",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧",h("small",{},"Écouter")) : "",
         n ? h("div",{class:"noteAppel"},"📝 "+n.texte) : ""));
     }
@@ -1048,7 +1072,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.12 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.13 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
