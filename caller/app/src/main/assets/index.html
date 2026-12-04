@@ -130,6 +130,8 @@ html,body{height:100%}
 .btn.wa{background:#25d366;color:#fff;padding:4px 10px;min-height:0}
 .basculeWA{border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:10px 22px;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 #ecranAppel.panneau .basculeWA{display:none}
+.periode{background:var(--surface2);border-left:3px solid var(--accent2);padding:4px 8px;margin:4px 0;border-radius:4px;font-size:.92em}
+#ecranAppel .periode{background:rgba(255,255,255,.12)}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
 .statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
 .statsAppels th{color:var(--texte2);font-weight:600}
@@ -299,7 +301,9 @@ try { const lu = JSON.parse(localStorage.getItem(CLE)||"{}");
   for(const b of Object.values(etat.barres)) if(!b.dock){ b.dock="haut"; etat.menusBas=false; }
   if(!lu.v2){ etat.reglages.chiffrer=false; etat.reglages.verrou=false; etat.v2=true; } }
 catch(e){ etat = structuredClone(defaut); }
-function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(etat)); }catch(e){}
+/* En mode Android, contacts et journal sont relus du téléphone : inutile de les recopier (l'archive suffit) */
+function sansListesVives(k,v){ return (NATIF && (k==="journal"||k==="contacts")) ? undefined : v; }
+function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(etat, sansListesVives)); }catch(e){}
   if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:false,methode:R.methode,
     arnaques:etat.arnaques.map(a=>chiffres(a.num).slice(-9))})); }catch(e){} } }
 
@@ -446,6 +450,15 @@ function ligneWhatsApp(num, k){
   if(k) return h("div",{style:"opacity:.8"},"⚪ Pas de compte WhatsApp connu pour ce contact");
   return h("div",{class:"lienWA"}, h("span",{style:"opacity:.85"},"❔ WhatsApp : inconnu"), h("button",{class:"btn wa avecIco",onclick:ouvrirWA}, icoWA(16), "Vérifier dans WhatsApp"));
 }
+function periodeTexte(liste){
+  if(!liste.length) return "";
+  const dates = liste.map(j=>j.date), d0=Math.min(...dates), d1=Math.max(...dates);
+  const jours = Math.max(0, Math.round((Date.now()-d0)/86400e3));
+  const ans=Math.floor(jours/365), mois=Math.floor(jours%365/30), j=jours%365%30;
+  const duree = jours<1 ? "aujourd'hui" : [ans?`${ans} an${ans>1?"s":""}`:"", mois?`${mois} mois`:"", !ans&&j?`${j} jour${j>1?"s":""}`:""].filter(Boolean).join(" ");
+  const fd = t=>new Date(t).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"});
+  return `📅 Premier échange le ${fd(d0)}, dernier le ${fd(d1)} · relation depuis ${duree}`;
+}
 function ficheAppelant(num, compact){
   const a = analyserNumero(num), k = contactParNum(num), s = arnaquePour(num);
   const hist = etat.journal.filter(j=>memeNumero(j.num,num));
@@ -459,6 +472,7 @@ function ficheAppelant(num, compact){
     h("div",{}, k ? "👤 Contact : "+k.nom : "👤 Numéro absent de vos contacts"),
     ligneWhatsApp(num, k),
     h("div",{}, hist.length ? `🕘 ${hist.length} appel(s) avec ce numéro · dernier le ${fmtDate(dernier.date)}` : "🕘 Jamais appelé auparavant"),
+    hist.length && !compact ? h("div",{class:"periode"}, periodeTexte(hist)) : "",
     notes.length ? h("div",{},`📝 ${notes.length} note(s) : « ${notes[notes.length-1].texte.slice(0,60)}${notes[notes.length-1].texte.length>60?"…":""} »`) : "");
   if(!compact){
     const ent = hist.filter(j=>j.sens==="entrant"), sor = hist.filter(j=>j.sens==="sortant"), man = hist.filter(j=>j.sens==="manqué"||j.sens==="bloqué");
@@ -790,10 +804,10 @@ function supprimerAppels(liste){
   validerSuppression();
   const retires = liste.map(j=>[etat.journal.indexOf(j), j]).filter(([i])=>i>=0).sort((a,b)=>b[0]-a[0]);
   if(!retires.length) return;
-  retires.forEach(([i])=>etat.journal.splice(i,1)); toutRafraichir();
+  retires.forEach(([i,j])=>{ etat.journal.splice(i,1); if(etat.archive && j.cle && etat.archive[j.cle]){ j._arch=etat.archive[j.cle]; delete etat.archive[j.cle]; } }); toutRafraichir();
   const n = retires.length;
   const barre = h("div",{class:"annuler"}, `🗑️ ${n>1?n+" appels supprimés":"Appel supprimé"} du journal`,
-    h("button",{onclick:()=>{ clearTimeout(attenteSuppr.t); retires.slice().reverse().forEach(([i,j])=>etat.journal.splice(Math.min(i,etat.journal.length),0,j)); attenteSuppr=null; barre.remove(); toutRafraichir(); }},"Annuler"));
+    h("button",{onclick:()=>{ clearTimeout(attenteSuppr.t); retires.slice().reverse().forEach(([i,j])=>{ etat.journal.splice(Math.min(i,etat.journal.length),0,j); if(j._arch) etat.archive[j.cle]=j._arch; }); attenteSuppr=null; barre.remove(); toutRafraichir(); }},"Annuler"));
   document.body.append(barre);
   attenteSuppr = { liste: retires.map(x=>x[1]), barre, t:setTimeout(validerSuppression, 5000) };
 }
@@ -801,7 +815,7 @@ function validerSuppression(){
   if(!attenteSuppr) return;
   const {liste, barre, t} = attenteSuppr; clearTimeout(t); barre.remove(); attenteSuppr=null;
   let erreur = "";
-  liste.forEach(j=>{ if(NATIF && String(j.id).startsWith("j")){ const r=A.supprimerAppel(String(j.id).slice(1)); if(r!=="ok") erreur=r; } });
+  liste.forEach(j=>{ if(NATIF && String(j.id).startsWith("j")){ const r=A.supprimerAppel(String(j.id).slice(1)); if(r!=="ok" && !/introuvable/.test(r)) erreur=r; } });
   if(erreur){ toast("❌ "+erreur); chargerNatif(); toutRafraichir(); }
   sauver();
 }
@@ -827,12 +841,20 @@ function rendreGlissable(ligne, surGlisse, surToucher){
 
 function vJournal(c){
   c.append(filtreConnu(vJournal,"journal"));
+  const rech = h("input",{id:"rechJournal",placeholder:"🔍 Rechercher un nom ou un numéro (journal + archive)…",value:vJournal.q||""});
+  rech.addEventListener("input",()=>{ vJournal.q=rech.value; clearTimeout(vJournal.t); vJournal.t=setTimeout(()=>{ rafraichir("journal"); const r=$("#rechJournal"); if(r){ r.focus(); r.setSelectionRange(r.value.length,r.value.length); } },250); });
+  c.append(rech);
   const filtres = h("div",{class:"rangee"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
   c.append(filtres, h("div",{class:"astuce"},"Touchez un appel pour ses actions · glissez-le vers la droite pour le supprimer"));
-  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f)).sort((a,b)=>b.date-a.date);
+  const q = (vJournal.q||"").toLowerCase().trim(), qc = chiffres(q);
+  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f) &&
+      (!q || nomPour(j.contact,j.num).toLowerCase().includes(q) || (qc.length>=3 && chiffres(j.num).includes(qc)))).sort((a,b)=>b.date-a.date);
+  const nbArch = etat.journal.filter(j=>j.archive).length;
+  c.append(h("div",{class:"astuce"},`${l.length} appel(s) affiché(s)${nbArch?` · ${nbArch} conservé(s) dans l'archive TASSO' caller`:""}`));
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel."));
+  if(l.length>300 && !q){ c.append(h("div",{class:"astuce"},"Seuls les 300 plus récents sont affichés : utilisez la recherche ou « Regrouper » pour les plus anciens.")); l.length=300; }
   l.forEach(j=>{
     const [ico] = SENS[j.sens]||["•"];
     const nom = (arnaquePour(j.num)?"⚠️ ":"")+nomPour(j.contact,j.num);
@@ -841,7 +863,8 @@ function vJournal(c){
     const bloc = h("div",{class:"blocAppel"});
     const ligne = h("div",{class:"ligne glissable"+(ouvert?" choisie":"")},
       avatar(j.num, nom),
-      h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`)));
+      h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`,
+        j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "")));
     rendreGlissable(ligne, ()=>supprimerAppel(j), ()=>{ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); });
     bloc.append(h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne);
     if(ouvert){
@@ -878,7 +901,8 @@ function vHistorique(c){
     h("div",{class:"rangee"},
       ...[["tous",`Les deux (${tous.length})`],["entrant",`↙️ Entrants (${nb(estEntrant)})`],["sortant",`↗️ Sortants (${nb(j=>!estEntrant(j))})`]].map(([k,lib])=>
         h("button",{class:"btn"+(s===k?" p":""),onclick:()=>{ vHistorique.sens=k; rafraichir("historique"); }},lib))),
-    h("div",{class:"fiche",style:"margin:6px 0"}, `${l.length} appel(s) · durée totale ${fmtDuree(dureeTot)}`,
+    h("div",{class:"periode"}, periodeTexte(tous)),
+    h("div",{class:"fiche",style:"margin:6px 0"}, `${l.length} appel(s) · durée totale ${fmtVolume(dureeTot)}`,
       ` · ${l.filter(j=>j.enreg).length} enregistré(s) · ${l.filter(j=>noteDe(j)).length} avec note`));
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel dans cette catégorie."));
   const libCat = {tous:"tous les appels",entrant:"les appels entrants",sortant:"les appels sortants"}[s];
@@ -1072,7 +1096,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.13 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.14 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1475,9 +1499,19 @@ function chargerNatif(){
   try{ const cs = JSON.parse(A.contacts());
     etat.contacts = cs.map((c,i)=>{ const cle=chiffres(c.num).slice(-9); const m=etat.meta[cle]||{};
       return {id:"c"+i+"_"+cle, sysId:c.id, nom:c.nom, num:c.num, etiq:m.etiq||"", fav:!!m.fav, photo:c.photo||null}; }); }catch(e){}
-  try{ const js = JSON.parse(A.journal());
-    etat.journal = js.map(j=>({id:"j"+j.id, contact:(contactParNum(j.num)||{}).id||null, num:j.num, sens:j.sens, date:j.date, duree:j.duree,
-      enreg:(etat.enreg.find(e=>memeNumero(e.num,j.num)&&Math.abs(e.date-j.date)<180e3)||{}).id||null})); }catch(e){}
+  /* Archive : chaque appel lu dans le journal du téléphone est recopié et gardé sans limite */
+  etat.archive = etat.archive || {};
+  const presents = new Set();
+  try{ JSON.parse(A.journal()).forEach(j=>{
+      const cle = cleNum(j.num)+"_"+Math.round(j.date/1000);
+      presents.add(cle);
+      etat.archive[cle] = {num:j.num, sens:j.sens, date:j.date, duree:j.duree, sysId:j.id};
+    }); }catch(e){}
+  etat.journal = Object.entries(etat.archive).map(([cle,a])=>({
+    id: presents.has(cle) ? "j"+a.sysId : "a"+cle, cle, archive: !presents.has(cle),
+    contact:(contactParNum(a.num)||{}).id||null, num:a.num, sens:a.sens, date:a.date, duree:a.duree,
+    enreg:(etat.enreg.find(e=>memeNumero(e.num,a.num)&&Math.abs(e.date-a.date)<180e3)||{}).id||null }));
+  try{ localStorage.setItem(CLE, JSON.stringify(etat, sansListesVives)); }catch(e){}
 }
 function vConfig(c){
   if(!NATIF){ c.append(h("p",{},"Dans le navigateur, tout est simulé. Cette fenêtre sert dans l'application Android pour vérifier les réglages du téléphone.")); return; }

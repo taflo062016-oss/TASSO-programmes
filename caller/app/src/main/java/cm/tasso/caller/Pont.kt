@@ -166,7 +166,7 @@ class Pont(private val a: MainActivity) {
             arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
             null, null, CallLog.Calls.DATE + " DESC")?.use { c ->
             var n = 0
-            while (c.moveToNext() && n++ < 400) {
+            while (c.moveToNext() && n++ < 1000) {
                 val sens = when (c.getInt(2)) {
                     CallLog.Calls.OUTGOING_TYPE -> "sortant"
                     CallLog.Calls.MISSED_TYPE, CallLog.Calls.REJECTED_TYPE -> "manqué"
