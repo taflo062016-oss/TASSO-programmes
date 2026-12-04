@@ -126,6 +126,8 @@ html,body{height:100%}
 .editPhoto .avatar.grand{margin:0 8px 0 0}
 .lienWA{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn.wa{background:#25d366;color:#fff;padding:4px 10px;min-height:0}
+.basculeWA{border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:10px 22px;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+#ecranAppel.panneau .basculeWA{display:none}
 .pastilleWA{display:inline-block;vertical-align:middle;margin-left:8px;font-size:.45em;font-weight:700;background:#25d366;color:#fff;border-radius:12px;padding:3px 8px}
 .grilleEmoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin:6px 0}
 .grilleEmoji button{height:40px;border:1px solid var(--bord);border-radius:8px;background:var(--surface);font-size:22px;padding:0}
@@ -1037,7 +1039,7 @@ function vParams(c){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.9 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.10 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1184,6 +1186,7 @@ function afficherAppel(){
       bandeauAttente,
       !appel.contact ? ficheAppelant(appel.num,true) : ""),
     h("div",{class:"commandes"}, bMuet, bClav, bHp, bRec, bNote, bAtt, bCont, bFiche, bAjout),
+    surWhatsApp(appel.num) ? h("button",{class:"basculeWA",onclick:basculerWA},"🟢 Basculer sur WhatsApp") : "",
     panneau,
     h("button",{class:"raccrocher",title:"Raccrocher",onclick:raccrocher},"✆"),
     h("div",{style:"font-size:12px;opacity:.7;text-align:center"},"Maquette : aucun appel réel n'est passé. Aucune annonce n'est faite à l'interlocuteur."));
@@ -1192,6 +1195,21 @@ function afficherAppel(){
 let ctxAudio=null;
 function bip(){ try{ ctxAudio=ctxAudio||new AudioContext(); const o=ctxAudio.createOscillator(), g=ctxAudio.createGain();
   o.frequency.value=941; g.gain.value=.05; o.connect(g); g.connect(ctxAudio.destination); o.start(); o.stop(ctxAudio.currentTime+.08); }catch(e){} }
+/* Passer de l'appel téléphonique à WhatsApp */
+function basculerWA(){
+  const num = appel.num, n = nomPour(appel.contact, num);
+  const aller = raccrocher => {
+    fermerDlg();
+    if(NATIF){ A.basculerWhatsApp(num, raccrocher); return; }
+    if(raccrocher) window.raccrocher(); toast(`💬 Ouverture de WhatsApp avec ${n} (simulation)`);
+  };
+  dialogue(h("h3",{},"🟢 Basculer sur WhatsApp"), h("p",{},`Ouvrir la discussion WhatsApp avec ${n} ?`),
+    appel.rec ? h("p",{style:"color:var(--texte2);font-size:.9em"},"L'enregistrement en cours s'arrêtera si vous raccrochez ; on vous demandera ensuite de le conserver ou non.") : "",
+    h("div",{style:"display:flex;flex-direction:column;gap:8px"},
+      h("button",{class:"btn wa",style:"padding:12px",onclick:()=>aller(true)},"📵 Raccrocher et ouvrir WhatsApp"),
+      h("button",{class:"btn",style:"padding:12px",onclick:()=>aller(false)},"Ouvrir WhatsApp sans raccrocher"),
+      h("button",{class:"btn",onclick:fermerDlg},"Annuler")));
+}
 function numerosDans(t){ return [...new Set((t||"").match(/(\+?\d[\d .-]{6,}\d)/g)||[])].map(x=>x.trim()).filter(x=>chiffres(x).length>=8); }
 function majChrono(){ if(!appel) return; if(NATIF && !appel.actif) return; const s=Math.floor((Date.now()-appel.debut)/1000); const c=$("#chrono"); if(c) c.textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; }
 function raccrocher(){

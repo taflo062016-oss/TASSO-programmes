@@ -112,7 +112,18 @@ class Pont(private val a: MainActivity) {
     @JavascriptInterface fun ouvrirWhatsApp(num: String) = ui(Unit) {
         var d = num.filter { it.isDigit() }
         if (num.trim().startsWith("00")) d = d.drop(2) else if (!num.trim().startsWith("+") && d.length == 9) d = "237$d"
-        a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$d")))
+        val u = Uri.parse("https://wa.me/$d")
+        val essais = listOf("com.whatsapp", "com.whatsapp.w4b", null)
+        for (p in essais) {
+            try { a.startActivity(Intent(Intent.ACTION_VIEW, u).apply { if (p != null) setPackage(p) }); return@ui }
+            catch (_: Exception) { }
+        }
+    }
+    /** Bascule vers WhatsApp : raccroche (si demandé), ouvre la discussion et met TASSO' caller en arrière-plan. */
+    @JavascriptInterface fun basculerWhatsApp(num: String, raccrocher: Boolean) = ui(Unit) {
+        if (raccrocher) Telephonie.raccrocher()
+        ouvrirWhatsApp(num)
+        a.moveTaskToBack(true)
     }
 
     /** Vignette de la photo du contact (si le téléphone en a une), en image intégrée. */
