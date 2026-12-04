@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="assistant"
+        android:enabled="true"
+        android:icon="@drawable/micro"
+        android:shortcutShortLabel="@string/raccourci_assistant"
+        android:shortcutLongLabel="@string/raccourci_assistant_long">
+        <intent
+            android:action="cm.tasso.caller.ASSISTANT"
+            android:targetPackage="cm.tasso.caller"
+            android:targetClass="cm.tasso.caller.MainActivity" />
+    </shortcut>
+</shortcuts>

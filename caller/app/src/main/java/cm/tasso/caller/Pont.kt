@@ -62,6 +62,7 @@ class Pont(private val a: MainActivity) {
         val l = JSONArray()
         synchronized(Telephonie.enAttente) { Telephonie.enAttente.forEach { l.put(JSONObject(it)) }; Telephonie.enAttente.clear() }
         Telephonie.etatCourant()?.let { l.put(it) }
+        if (a.assistantDemande) { a.assistantDemande = false; l.put(JSONObject().put("type", "assistant")) }
         a.numeroAComposer?.let { l.put(JSONObject().put("type", "composer").put("num", it)); a.numeroAComposer = null }
         return l.toString()
     }
@@ -260,6 +261,28 @@ class Pont(private val a: MainActivity) {
         if (titre.isNotBlank()) i.putExtra(Intent.EXTRA_SUBJECT, titre)
         a.startActivity(Intent.createChooser(i, "Partager le numéro"))
     }
+    // ---------- Assistant vocal ----------
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsPret = false
+    private var enAttenteVoix: String? = null
+    @JavascriptInterface fun ecouter() = ui(Unit) { a.ecouter() }
+    @JavascriptInterface fun parler(t: String) = ui(Unit) {
+        val propre = t.replace(Regex("[^\\p{L}\\p{N}\\s.,:;!?'’()+-]"), "")
+        val m = tts
+        if (m == null) {
+            enAttenteVoix = propre
+            tts = android.speech.tts.TextToSpeech(a) { st ->
+                if (st == android.speech.tts.TextToSpeech.SUCCESS) {
+                    tts?.language = java.util.Locale.FRANCE; ttsPret = true
+                    enAttenteVoix?.let { tts?.speak(it, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tasso") }
+                    enAttenteVoix = null
+                }
+            }
+        } else if (ttsPret) m.speak(propre, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tasso")
+        else enAttenteVoix = propre
+    }
+    @JavascriptInterface fun arreterVoix() = ui(Unit) { tts?.stop() }
+
     @JavascriptInterface fun copier(t: String) = ui(Unit) {
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TASSO caller", t))
     }

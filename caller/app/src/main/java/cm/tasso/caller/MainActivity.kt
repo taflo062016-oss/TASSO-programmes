@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private var choixFichier: ValueCallback<Array<Uri>>? = null
     private var vueImpression: WebView? = null
     var numeroAComposer: String? = null
+    var assistantDemande = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +60,7 @@ class MainActivity : Activity() {
         setIntent(intent)
         lireIntent(intent)
         majEcranVerrouille()
+        if (assistantDemande) { assistantDemande = false; web.evaluateJavascript("window.tasso && tasso.evenement({type:'assistant'})", null) }
         numeroAComposer?.let { n ->
             numeroAComposer = null
             web.evaluateJavascript("window.tasso && tasso.evenement(${JSONObject().put("type", "composer").put("num", n)})", null)
@@ -66,6 +68,7 @@ class MainActivity : Activity() {
     }
 
     private fun lireIntent(i: Intent?) {
+        if (i?.action == "cm.tasso.caller.ASSISTANT") assistantDemande = true
         val d = i?.data
         if (d != null && d.scheme == "tel") numeroAComposer = d.schemeSpecificPart
     }
@@ -106,6 +109,22 @@ class MainActivity : Activity() {
         ), 1)
     }
 
+    /** Reconnaissance vocale d'Android, en français */
+    fun ecouter() {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Je vous écoute…")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        try { startActivityForResult(i, 50) }
+        catch (e: Exception) { voix(null, "La reconnaissance vocale n'est pas disponible sur ce téléphone (installez ou activez « Google » / « Reconnaissance vocale »).") }
+    }
+    private fun voix(texte: String?, erreur: String?) {
+        val o = JSONObject().put("type", "voix")
+        if (texte != null) o.put("texte", texte) else o.put("erreur", erreur ?: "Je n'ai rien entendu.")
+        web.evaluateJavascript("window.tasso && tasso.evenement($o)", null)
+    }
+
     fun imprimer(html: String) {
         val v = WebView(this)
         vueImpression = v
@@ -128,6 +147,11 @@ class MainActivity : Activity() {
     @Deprecated("API simple suffisante ici")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 50) {
+            val t = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            voix(t, if (resultCode == RESULT_OK) null else "Écoute annulée.")
+            return
+        }
         if (requestCode == 20) {
             val u = data?.data
             choixFichier?.onReceiveValue(if (resultCode == RESULT_OK && u != null) arrayOf(u) else null)
