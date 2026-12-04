@@ -139,6 +139,11 @@ html,body{height:100%}
 .assistListe{margin:6px 0 0;padding-left:18px;font-size:.9em}
 .exemples{margin:8px 0;font-size:.9em} .exemples summary{cursor:pointer;color:var(--accent2);font-weight:600}
 .microAppel{position:absolute;top:10px;right:12px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px}
+.btnRefusMsg{border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;border-radius:22px;padding:10px 18px;font-weight:600}
+.bulleSms{max-width:85%;margin:4px 0;padding:6px 10px;border-radius:12px;background:var(--surface2);border:1px solid var(--bord)}
+.bulleSms.envoye{margin-left:auto;background:#e3f2e7;border-color:#b7dcc2}
+body.theme-sombre .bulleSms.envoye{background:#1f3a2a}
+.bulleSms small{color:var(--texte2);display:block}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
 .statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
 .statsAppels th{color:var(--texte2);font-weight:600}
@@ -277,7 +282,7 @@ const NATIF = !!A;
 const TXT = {
   fr: {
     clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements",
-    params:"Paramètres", apropos:"À propos", config:"Configuration", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
+    params:"Paramètres", apropos:"À propos", config:"Configuration", rappels:"Rappels programmés", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
   }
 };
 const T = k => (TXT[etat.langue]||TXT.fr)[k] || k;
@@ -311,7 +316,7 @@ catch(e){ etat = structuredClone(defaut); }
 /* En mode Android, contacts et journal sont relus du téléphone : inutile de les recopier (l'archive suffit) */
 function sansListesVives(k,v){ return (NATIF && (k==="journal"||k==="contacts")) ? undefined : v; }
 function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(etat, sansListesVives)); }catch(e){}
-  if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:false,methode:R.methode,
+  if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:false,methode:R.methode,manqueMode:R.manqueMode||"notification",manqueCible:R.manqueCible||"contacts",manqueTexte:R.manqueTexte||"",
     arnaques:etat.arnaques.map(a=>chiffres(a.num).slice(-9))})); }catch(e){} } }
 
 /* exemple de départ */
@@ -494,7 +499,10 @@ function ficheAppelant(num, compact){
       h("button",{class:"btn",onclick:()=>{ const u="https://www.google.com/search?q="+encodeURIComponent('"'+num+'"'); if(NATIF) A.ouvrirLien(u); else window.open(u,"_blank"); }},"🔎 Rechercher sur le web"),
       s ? h("button",{class:"btn",onclick:()=>{ etat.arnaques=etat.arnaques.filter(x=>x!==s); sauver(); toast("Signalement retiré"); toutRafraichir(); }},"Retirer le signalement")
         : h("button",{class:"btn rouge",onclick:()=>dlgSignaler(num)},"🚫 Signaler arnaque"),
-      !k ? h("button",{class:"btn",onclick:()=>dlgContact(null,num)},"➕ Contact") : ""));
+      !k ? h("button",{class:"btn",onclick:()=>dlgContact(null,num)},"➕ Contact") : "",
+      h("button",{class:"btn",onclick:()=>envoyerMessage(num,"")},"💬 Message"),
+      h("button",{class:"btn",onclick:()=>dlgRappel(num)},"⏰ Rappel"),
+      h("button",{class:"btn",onclick:()=>dlgRdv(num,"")},"📅 RDV")));
   }
   return box;
 }
@@ -529,7 +537,12 @@ function construireMenus(){
       ["Contacts", ()=>ouvrir("contacts")],
       "-",
       ["Bloc-notes d'appels", ()=>ouvrir("notes")],
+      ["Rappels programmés", ()=>ouvrir("rappels")],
       ["Arnaques signalées", ()=>ouvrir("arnaques")],
+      "-",
+      ["📣 Message groupé…", dlgGroupe],
+      ["📇 Ma carte de visite…", dlgCarte],
+      ["📇 Envoyer ma carte de visite", ()=>envoyerCarte()],
       ...(NATIF ? [] : ["-",
       ["Simuler : appel d'un contact", ()=>appelEntrant(etat.contacts[0].num)],
       ["Simuler : numéro inconnu", ()=>appelEntrant("+237 6 51 23 45 67")],
@@ -703,7 +716,7 @@ function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sa
 
 /* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
-const ICONES = {historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
+const ICONES = {rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
 function ouvrir(id){
   if(FEN[id]){ FEN[id].classList.remove("reduite"); devant(FEN[id]); rafraichir(id); taches(); return; }
   const f = h("div",{class:"fenetre"});
@@ -758,7 +771,7 @@ function rafraichir(id){
   const f = FEN[id]; if(!f) return;
   const c = f.querySelector(".corps"); c.innerHTML="";
   if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
-  ({historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
+  ({rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
 const toutRafraichir = ()=> Object.keys(FEN).forEach(rafraichir);
 
@@ -884,6 +897,10 @@ function vJournal(c){
         reg,
         h("button",{class:"action",title:"Fiche de l'appelant",onclick:()=>dialogue(h("h3",{},"ℹ️ "+nomPour(j.contact,j.num)),h("p",{},j.num),ficheAppelant(j.num),h("div",{class:"rangee",style:"justify-content:flex-end"},h("button",{class:"btn p",onclick:fermerDlg},"Fermer")))},"ℹ️",h("small",{},"Fiche")),
         h("button",{class:"action",title:"Partager ce numéro (WhatsApp, SMS, e-mail…)",onclick:()=>partagerNumero(j.num)},"📤",h("small",{},"Partager")),
+        h("button",{class:"action",title:"Envoyer un message (SMS ou WhatsApp)",onclick:()=>envoyerMessage(j.num,"")},"💬",h("small",{},"Message")),
+        h("button",{class:"action",title:"Programmer un rappel",onclick:()=>dlgRappel(j.num)},"⏰",h("small",{},"Rappel")),
+        h("button",{class:"action",title:"Créer un rendez-vous dans l'agenda",onclick:()=>dlgRdv(j.num, n?n.texte:"")},"📅",h("small",{},"RDV")),
+        h("button",{class:"action",title:"Envoyer ma carte de visite",onclick:()=>envoyerCarte(j.num)},"📇",h("small",{},"Ma carte")),
         j.enreg ? h("button",{class:"action",title:"Écouter l'enregistrement",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧",h("small",{},"Écouter")) : "",
         n ? h("div",{class:"noteAppel"},"📝 "+n.texte) : ""));
     }
@@ -912,6 +929,18 @@ function vHistorique(c){
     h("div",{class:"periode"}, periodeTexte(tous)),
     h("div",{class:"fiche",style:"margin:6px 0"}, `${l.length} appel(s) · durée totale ${fmtVolume(dureeTot)}`,
       ` · ${l.filter(j=>j.enreg).length} enregistré(s) · ${l.filter(j=>noteDe(j)).length} avec note`));
+  const smsZone = h("div");
+  const boutonSms = h("button",{class:"btn",onclick:()=>{
+      if(NATIF && !A.peutLireSms()){ A.autoriserLectureSms(); return toast("Autorisez la lecture des SMS, puis touchez à nouveau"); }
+      vHistorique.sms = !vHistorique.sms; rafraichir("historique"); }}, vHistorique.sms ? "💬 Masquer les SMS" : "💬 Voir les SMS échangés");
+  c.append(h("div",{class:"rangee"}, boutonSms));
+  if(vHistorique.sms){
+    const sms = smsDe(num);
+    smsZone.append(h("h4",{style:"margin:8px 0 4px"},`💬 ${sms.length} SMS échangé(s)`));
+    if(!sms.length) smsZone.append(h("div",{class:"astuce"}, NATIF && !A.peutLireSms() ? "Android n'a pas accordé la lecture des SMS à TASSO' caller." : "Aucun SMS avec ce numéro."));
+    sms.slice(0,50).forEach(m=>smsZone.append(h("div",{class:"bulleSms"+(m.envoye?" envoye":"")}, h("small",{},(m.envoye?"Envoyé · ":"Reçu · ")+fmtDate(m.date)), h("div",{},m.texte))));
+    c.append(smsZone);
+  }
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel dans cette catégorie."));
   const libCat = {tous:"tous les appels",entrant:"les appels entrants",sortant:"les appels sortants"}[s];
   c.append(h("div",{class:"rangee",style:"justify-content:space-between"},
@@ -933,7 +962,7 @@ function vContacts(c){
   const r = h("input",{placeholder:"🔍 Rechercher un contact…",value:vContacts.q||""});
   r.addEventListener("input",()=>{ vContacts.q=r.value; liste(); });
   const zone = h("div");
-  c.append(h("div",{class:"rangee"}, r, h("button",{class:"btn p",onclick:()=>dlgContact()},"➕ Nouveau")), zone);
+  c.append(h("div",{class:"rangee"}, r, h("button",{class:"btn p",onclick:()=>dlgContact()},"➕ Nouveau"), h("button",{class:"btn",onclick:dlgGroupe},"📣 Message groupé")), zone);
   function liste(){
     zone.innerHTML="";
     const q=(vContacts.q||"").toLowerCase();
@@ -981,7 +1010,7 @@ function vBiblio(c){
             h("button",{class:"btn p",onclick:()=>jouer(e)}, enCours?"🎧 En lecture":"▶ Écouter"),
             h("button",{class:"btn",onclick:()=>dlgNote(e)},"📝 Note"),
             h("button",{class:"btn",onclick:()=>{ if(!NATIF) return toast("📤 Partage (WhatsApp, e-mail, Drive…) dans l'application Android");
-              A.partager(e.fichier||""); }},"📤 Partager"),
+              A.partagerAvecTexte(e.fichier||"", `Appel avec ${nomPour(e.contact,e.num)} (${e.num}) du ${fmtDate(e.date)} · ${fmtDuree(e.duree)}${e.etiq?" · "+e.etiq:""}${e.note?"\nNote : "+e.note:""}`); }},"📤 Partager"),
             h("button",{class:"btn rouge",onclick:()=>confirmer("Supprimer cet enregistrement ?","Il ne pourra pas être récupéré.",()=>{
               if(L.e && L.e.id===e.id) lecArret(false); if(NATIF && e.fichier) A.supprimerFichier(e.fichier); etat.enreg=etat.enreg.filter(x=>x.id!==e.id); etat.journal.forEach(j=>{ if(j.enreg===e.id) j.enreg=null; }); sauver(); toutRafraichir(); toast("Enregistrement supprimé"); })},"🗑️")))));
     });
@@ -1085,6 +1114,7 @@ function vParams(c){
     chk("demanderFin","Demander « Conserver / Supprimer » à la fin de chaque appel enregistré"),
     h("h4",{},"🎤 Assistant vocal"),
     chk("voix","Lire les réponses de l'assistant à voix haute"),
+    blocMessages(),
     h("h4",{},"📲 Appels entrants"),
     chk("autoInconnus","Enregistrer automatiquement les appels entrants des numéros inconnus"),
     chk("bloquerArnaques","Bloquer automatiquement les numéros signalés comme arnaque (sinon : alerte rouge)"),
@@ -1103,10 +1133,34 @@ function vParams(c){
     h("div",{class:"rangee"}, nv, h("button",{class:"btn p",onclick:()=>{ const v=nv.value.trim(); if(v&&!etat.etiquettes.includes(v)){ etat.etiquettes.push(v); sauver(); majEt(); nv.value=""; } }},"Ajouter"))
   );
 }
+function blocMessages(){
+  const R = etat.reglages;
+  const liste = h("div");
+  const majL = ()=>{ liste.innerHTML=""; reponsesRapides().forEach((r,i)=>liste.append(h("div",{class:"rangee",style:"margin:3px 0"},
+      h("span",{style:"flex:1"},"• "+r), h("button",{class:"btn",onclick:()=>{ R.reponses=reponsesRapides().filter((_,k)=>k!==i); sauver(); majL(); }},"✕")))); };
+  majL();
+  const nv = h("input",{placeholder:"Nouvelle réponse rapide"});
+  const mode = h("select",{}, h("option",{value:"non"},"Ne rien faire"), h("option",{value:"notification"},"Notification : répondre en un toucher (SMS ou WhatsApp)"), h("option",{value:"sms"},"Envoyer le SMS automatiquement"));
+  mode.value = R.manqueMode || "notification";
+  mode.addEventListener("change",()=>{ R.manqueMode=mode.value; sauver(); if(mode.value==="sms" && NATIF && !A.peutEnvoyerSms()){ A.autoriserEnvoiSms(); toast("Autorisez l'envoi de SMS. Sinon, une notification sera proposée."); } });
+  const cible = h("select",{}, h("option",{value:"contacts"},"Seulement mes contacts"), h("option",{value:"tous"},"Tous les numéros"));
+  cible.value = R.manqueCible || "contacts"; cible.addEventListener("change",()=>{ R.manqueCible=cible.value; sauver(); });
+  const texte = h("textarea",{rows:"2"}); texte.value = R.manqueTexte || "Désolé, je n'ai pas pu répondre. Je vous rappelle dès que possible.";
+  texte.addEventListener("change",()=>{ R.manqueTexte=texte.value; sauver(); });
+  if(!R.manqueTexte){ R.manqueTexte=texte.value; }
+  return h("div",{},
+    h("h4",{},"💬 Réponses rapides (appel refusé)"), liste,
+    h("div",{class:"rangee"}, nv, h("button",{class:"btn p",onclick:()=>{ const v=nv.value.trim(); if(v){ R.reponses=reponsesRapides().concat([v]); sauver(); nv.value=""; majL(); } }},"Ajouter")),
+    h("h4",{},"📵 Appels manqués"),
+    h("label",{class:"champ"},h("span",{},"Que faire ?"),mode), h("label",{class:"champ"},h("span",{},"Pour qui ?"),cible),
+    h("label",{class:"champ"},h("span",{},"Message"),texte),
+    h("p",{class:"astuce"},"WhatsApp n'autorise pas l'envoi automatique : il est proposé dans la notification, en un toucher."),
+    h("h4",{},"📇 Carte de visite"), h("div",{class:"rangee"}, h("button",{class:"btn",onclick:dlgCarte},"✏️ Modifier ma carte"), h("button",{class:"btn p",onclick:()=>envoyerCarte()},"📤 Envoyer")));
+}
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.16 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.17 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1146,6 +1200,7 @@ function appelEntrant(num){
     h("div",{class:"entrant"},
       h("button",{class:"raccrocher",title:"Refuser",onclick:()=>{ if(NATIF) return A.refuser(); ec.className=""; etat.journal.push({id:Date.now(),contact:k?k.id:null,num,sens:"manqué",date:Date.now(),duree:0,enreg:null}); sauver(); toutRafraichir(); }},"✆"),
       h("button",{class:"decrocher",title:"Décrocher",onclick:()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); }},"📞")),
+    h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message"),
     !k && !s ? h("div",{style:"font-size:12px;opacity:.75;text-align:center"}, etat.reglages.autoInconnus?"Numéro inconnu : l'enregistrement démarrera automatiquement si vous décrochez.":"") : "");
 }
 function afficherAppel(){
@@ -1332,6 +1387,7 @@ function vNotes(c){
             h("button",{class:"btn",onclick:()=>{ copier(x); toast("Numéro copié"); }},"Copier"))),
           h("div",{class:"rangee"},
             h("button",{class:"btn",onclick:()=>dlgTexteNote(n)},"✏️ Modifier"),
+            n.num ? h("button",{class:"btn",onclick:()=>envoyerNote(n)},"📤 Envoyer à "+nomPour(n.contact,n.num)) : "",
             h("button",{class:"btn rouge",onclick:()=>confirmer("Supprimer cette note ?","Elle ne pourra pas être récupérée.",()=>{ etat.notes=etat.notes.filter(x=>x!==n); sauver(); toutRafraichir(); })},"🗑️")))));
     });
   }
@@ -1549,6 +1605,7 @@ window.tasso = {
     if(e.type==="config"||e.type==="reprise"){ chargerNatif(); toutRafraichir(); return; }
     if(e.type==="maj"){ recuMaj(e); return; }
     if(e.type==="voix"){ recuVoix(e); return; }
+    if(e.type==="rappelEchu"){ rafraichir("rappels"); return; }
     if(e.type==="assistant"){ ouvrirAssistant(true); return; }
     if(e.type==="composer"){ saisie=e.num||""; ouvrir("clavier"); rafraichir("clavier"); return; }
     if(e.type!=="etat") return;
@@ -1606,6 +1663,148 @@ if(NATIF){
         h("span",{}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")," ",
           h("button",{class:"btn p",onclick:()=>{ etat.meta[cle]=Object.assign(etat.meta[cle]||{}, {etiq:et.value,fav:fav.checked}); enregistrerPhoto(k.num,tmp); chargerNatif(); sauver(); fermerDlg(); toutRafraichir(); }},"Enregistrer"))));
   };
+}
+
+/* ===================== Messages, rappels, agenda, carte de visite ===================== */
+const REPONSES_DEFAUT = ["Je suis en consultation, je vous rappelle dès que possible.","Je suis en réunion, écrivez-moi s'il vous plaît.","Je suis sur la route, je vous rappelle plus tard.","Je ne peux pas répondre maintenant. C'est urgent ?"];
+const reponsesRapides = () => (etat.reglages.reponses && etat.reglages.reponses.length) ? etat.reglages.reponses : REPONSES_DEFAUT;
+
+/* Choix du canal : WhatsApp d'abord si le contact y est, sinon SMS. Le texte reste modifiable. */
+function envoyerMessage(num, texte, titre){
+  const zone = h("textarea",{rows:"4"}); zone.value = texte||"";
+  const viaSms = ()=>{ fermerDlg(); if(NATIF) A.sms(num, zone.value); else toast("💬 SMS préparé (simulation) : "+zone.value.slice(0,40)+"…"); };
+  const viaWA  = ()=>{ fermerDlg(); if(NATIF) A.whatsappTexte(num, zone.value); else toast("WhatsApp préparé (simulation)"); };
+  const bWA  = h("button",{class:"btn wa avecIco",style:"padding:12px;justify-content:center",onclick:viaWA}, icoWA(20), "WhatsApp");
+  const bSms = h("button",{class:"btn p",style:"padding:12px",onclick:viaSms},"💬 SMS");
+  dialogue(h("h3",{},titre||"✉️ Envoyer un message"), h("p",{style:"margin:0 0 6px"},"À : "+nomPour(null,num)+(contactParNum(num)?" ("+num+")":"")), zone,
+    h("div",{style:"display:flex;flex-direction:column;gap:8px;margin-top:8px"}, ...(surWhatsApp(num)?[bWA,bSms]:[bSms,bWA]),
+      h("button",{class:"btn",onclick:fermerDlg},"Annuler")),
+    h("p",{style:"font-size:.85em;color:var(--texte2)"},"Le message s'ouvre déjà écrit : il reste à toucher « Envoyer »."));
+}
+
+/* 1. Refuser un appel avec un message */
+function refuserAvecMessage(num){
+  dialogue(h("h3",{},"💬 Refuser avec un message"),
+    h("div",{style:"display:flex;flex-direction:column;gap:6px"},
+      ...reponsesRapides().map(r=>h("button",{class:"btn",style:"text-align:left",onclick:()=>{ fermerDlg(); if(NATIF) A.refuser(); else $("#ecranAppel").className=""; envoyerMessage(num, r, "💬 Réponse à l'appel refusé"); }}, r)),
+      h("button",{class:"btn",style:"text-align:left",onclick:()=>{ fermerDlg(); if(NATIF) A.refuser(); else $("#ecranAppel").className=""; envoyerMessage(num, "", "💬 Réponse à l'appel refusé"); }},"✏️ Écrire un autre message…"),
+      h("button",{class:"btn",onclick:fermerDlg},"Annuler")));
+}
+
+/* 3. Envoyer une note à l'interlocuteur */
+function envoyerNote(n){ envoyerMessage(n.num, "Comme convenu : "+n.texte.replace(/^🎙️ /,""), "📤 Envoyer la note"); }
+
+/* 5. Message groupé à une étiquette */
+function dlgGroupe(){
+  modifie = true;
+  const sel = h("select",{}, h("option",{value:""},"— Choisir une étiquette —"), etat.etiquettes.map(e=>h("option",{value:e},e)), h("option",{value:"*fav"},"⭐ Favoris"));
+  const zone = h("textarea",{rows:"4",placeholder:"Votre message…"});
+  const infos = h("div",{class:"astuce"});
+  const dest = ()=> etat.contacts.filter(k=> sel.value==="*fav" ? k.fav : (sel.value && k.etiq===sel.value));
+  sel.addEventListener("change",()=>{ const d=dest(); infos.textContent = d.length ? `${d.length} destinataire(s) : ${d.map(k=>k.nom).join(", ")}` : "Aucun contact avec cette étiquette."; });
+  dialogue(h("h3",{},"📣 Message groupé"), h("label",{class:"champ"},h("span",{},"Destinataires"),sel), infos, h("label",{class:"champ"},h("span",{},"Message"),zone),
+    h("div",{style:"display:flex;flex-direction:column;gap:8px"},
+      h("button",{class:"btn p",onclick:()=>{ const d=dest(); if(!d.length||!zone.value.trim()) return toast("Choisissez une étiquette et écrivez le message");
+        fermerDlg(); if(NATIF) A.smsGroupe(d.map(k=>k.num).join(","), zone.value); else toast(`💬 SMS groupé préparé pour ${d.length} contact(s) (simulation)`); }},"💬 Un SMS à tous (dans Messages)"),
+      h("button",{class:"btn wa avecIco",style:"justify-content:center",onclick:()=>{ const d=dest(); if(!d.length||!zone.value.trim()) return toast("Choisissez une étiquette et écrivez le message");
+        fermerDlg(); envoiWAunParUn(d, zone.value); }}, icoWA(18), "WhatsApp, contact par contact"),
+      h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")));
+}
+function envoiWAunParUn(liste, texte){
+  const etatEnvoi = {};
+  const rendu = ()=>{
+    dialogue(h("h3",{class:"avecIco"},icoWA(22),"Envoi WhatsApp"), h("p",{class:"astuce"},"Touchez chaque nom : WhatsApp s'ouvre avec le message prêt. Revenez ici pour le suivant."),
+      h("div",{style:"display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto"},
+        ...liste.map(k=>h("button",{class:"btn"+(etatEnvoi[k.num]?"":" p"),style:"text-align:left",onclick:()=>{ etatEnvoi[k.num]=true; if(NATIF) A.whatsappTexte(k.num,texte); else toast("WhatsApp (simulation) : "+k.nom); rendu(); }},
+          (etatEnvoi[k.num]?"✅ ":"➡️ ")+k.nom))),
+      h("div",{class:"rangee",style:"justify-content:flex-end"},h("button",{class:"btn",onclick:fermerDlg},"Terminer")));
+  };
+  rendu();
+}
+
+/* 6. Rappels programmés */
+function dlgRappel(num){
+  const nom = nomPour(null,num);
+  const quand = d=>{ const r=new Date(Date.now()+d); return r; };
+  const demain9 = ()=>{ const d=new Date(); d.setDate(d.getDate()+1); d.setHours(9,0,0,0); return d; };
+  const libre = h("input",{type:"datetime-local"});
+  const note = h("input",{placeholder:"Motif (facultatif) : ex. confirmer la livraison"});
+  const prog = d=>{
+    if(!(d instanceof Date) || isNaN(d) || d<=new Date()) return toast("Choisissez une heure à venir");
+    const id = Math.floor(Math.random()*1e9);
+    if(NATIF){ const r=A.programmerRappel(id, num, nom, d.getTime(), note.value.trim()); if(r!=="ok") return toast("❌ "+r); }
+    etat.rappels = (etat.rappels||[]).concat([{id, num, nom, quand:d.getTime(), note:note.value.trim()}]); sauver(); fermerDlg(); toutRafraichir();
+    toast(`⏰ Rappel le ${d.toLocaleString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}`);
+  };
+  dialogue(h("h3",{},"⏰ Rappeler "+nom), note,
+    h("div",{class:"rangee"},
+      h("button",{class:"btn",onclick:()=>prog(quand(30*60e3))},"Dans 30 min"), h("button",{class:"btn",onclick:()=>prog(quand(3600e3))},"Dans 1 h"),
+      h("button",{class:"btn",onclick:()=>prog(quand(3*3600e3))},"Dans 3 h"), h("button",{class:"btn",onclick:()=>prog(demain9())},"Demain 9 h")),
+    h("label",{class:"champ"},h("span",{},"Ou à une date précise"),libre),
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"), h("button",{class:"btn p",onclick:()=>prog(new Date(libre.value))},"Programmer")),
+    h("p",{class:"astuce"},"À l'heure dite, une notification propose 📞 Appeler, SMS ou WhatsApp."));
+}
+function vRappels(c){
+  const l = (etat.rappels||[]).filter(r=>r.quand>Date.now()-86400e3).sort((a,b)=>a.quand-b.quand);
+  if(!l.length) return c.append(h("div",{class:"vide"},"Aucun rappel programmé. Dans le journal, touchez un appel puis ⏰ Rappel."));
+  l.forEach(r=>c.append(h("div",{class:"ligne"}, avatar(r.num, r.nom),
+    h("div",{class:"info"}, h("b",{},r.nom), h("small",{},(r.quand<Date.now()?"⏱️ passé · ":"⏰ ")+new Date(r.quand).toLocaleString("fr-FR",{weekday:"long",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})), r.note?h("div",{style:"font-style:italic"},r.note):""),
+    h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(null,r.num,"sortant")},"📞"),
+    h("button",{class:"btn",title:"Annuler le rappel",style:"color:var(--danger)",onclick:()=>{ if(NATIF) A.annulerRappel(r.id); etat.rappels=etat.rappels.filter(x=>x!==r); sauver(); rafraichir("rappels"); }},"✕"))));
+}
+
+/* 7. Rendez-vous dans l'agenda, avec confirmation possible */
+function dlgRdv(num, texteNote){
+  modifie = true;
+  const nom = nomPour(null,num);
+  const objet = h("input",{value:"RDV – "+nom});
+  const d0 = new Date(Date.now()+86400e3); d0.setHours(9,0,0,0);
+  const pad=n=>String(n).padStart(2,"0");
+  const quand = h("input",{type:"datetime-local",value:`${d0.getFullYear()}-${pad(d0.getMonth()+1)}-${pad(d0.getDate())}T09:00`});
+  const duree = h("select",{}, ...[["15","15 min"],["30","30 min"],["60","1 h"],["120","2 h"]].map(([v,l])=>h("option",{value:v},l))); duree.value="30";
+  const lieu = h("input",{placeholder:"Lieu (facultatif)"});
+  const conf = h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); conf.checked=true;
+  dialogue(h("h3",{},"📅 Rendez-vous avec "+nom),
+    h("label",{class:"champ"},h("span",{},"Objet"),objet), h("label",{class:"champ"},h("span",{},"Date et heure"),quand),
+    h("label",{class:"champ"},h("span",{},"Durée"),duree), lieu,
+    h("label",{class:"champ",style:"display:flex;align-items:center"},conf,"Envoyer ensuite une confirmation (SMS ou WhatsApp)"),
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler"),
+      h("button",{class:"btn p",onclick:()=>{
+        const d=new Date(quand.value); if(isNaN(d)) return toast("Date invalide");
+        const fin = d.getTime()+(+duree.value)*60e3;
+        const desc = `${nom} – ${num}${texteNote?"\n"+texteNote:""}\n(créé par TASSO' caller)`;
+        fermerDlg();
+        if(NATIF) A.agenda(objet.value, desc, d.getTime(), fin, lieu.value); else toast("📅 Ajouté à l'agenda (simulation)");
+        if(conf.checked){ const txt=`Bonjour, je vous confirme notre rendez-vous le ${d.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})} à ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}${lieu.value?" ("+lieu.value+")":""}.`;
+          setTimeout(()=>envoyerMessage(num, txt, "✅ Confirmer le rendez-vous"), NATIF?1500:300); }
+      }},"Ajouter à l'agenda")));
+}
+
+/* 9. Carte de visite */
+function texteCarte(){
+  const c = etat.carte || {};
+  if(!c.nom) return null;
+  return ["📇 "+c.nom, c.fonction, c.organisation, c.tel?"📞 "+c.tel:"", c.email?"✉️ "+c.email:"", c.adresse?"📍 "+c.adresse:""].filter(Boolean).join("\n");
+}
+function dlgCarte(){
+  modifie = true;
+  const c = etat.carte || (etat.carte={nom:"NKENLIFACK Florent TASSO' NDOMBOU",fonction:"Directeur",organisation:"Centre de Santé DÉÏ GRACIA",tel:"",email:"",adresse:""});
+  const champs = [["nom","Nom"],["fonction","Fonction"],["organisation","Organisation"],["tel","Téléphone"],["email","E-mail"],["adresse","Adresse"]]
+    .map(([k,l])=>{ const i=h("input",{value:c[k]||""}); i.addEventListener("input",()=>{ c[k]=i.value; }); return h("label",{class:"champ"},h("span",{},l),i); });
+  dialogue(h("h3",{},"📇 Ma carte de visite"), ...champs,
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:()=>{ sauver(); fermerDlg(); toast("Carte enregistrée"); }},"Enregistrer"),
+      h("button",{class:"btn p",onclick:()=>{ sauver(); fermerDlg(); envoyerCarte(); }},"Enregistrer et envoyer")));
+}
+function envoyerCarte(num){
+  const t = texteCarte(); if(!t) return dlgCarte();
+  if(num) return envoyerMessage(num, t, "📇 Envoyer ma carte de visite");
+  if(NATIF) A.partagerTexte(t, "Carte de visite"); else { copier(t); toast("📋 Carte copiée"); }
+}
+
+/* 4. SMS échangés (dans l'historique du numéro) */
+function smsDe(num){
+  if(!NATIF) return [{date:Date.now()-7200e3,envoye:false,texte:"Bonjour, la livraison est prête. (exemple)"},{date:Date.now()-3600e3,envoye:true,texte:"Merci, je passe demain. (exemple)"}];
+  try{ return JSON.parse(A.smsAvec(num)); }catch(e){ return []; }
 }
 
 /* ===================== Assistant vocal « TASSO » ===================== */

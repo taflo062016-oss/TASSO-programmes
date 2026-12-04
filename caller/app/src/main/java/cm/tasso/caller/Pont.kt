@@ -234,7 +234,8 @@ class Pont(private val a: MainActivity) {
     @JavascriptInterface fun verifierMaj() = Maj.verifier(a)
     @JavascriptInterface fun installerMaj() = ui(Unit) { Maj.installer(a) }
     @JavascriptInterface fun annulerMaj() { Maj.annule = true }
-    @JavascriptInterface fun partager(nom: String) = ui(Unit) {
+    @JavascriptInterface fun partager(nom: String) = partagerAvecTexte(nom, "")
+    @JavascriptInterface fun partagerAvecTexte(nom: String, texte: String) = ui(Unit) {
         val f = java.io.File(Coffre.dossier(), nom)
         if (!f.exists()) { android.widget.Toast.makeText(a, "Fichier introuvable", android.widget.Toast.LENGTH_LONG).show(); return@ui }
         if (nom.endsWith(".tca")) { android.widget.Toast.makeText(a, Coffre.exporterAudio(a, nom), android.widget.Toast.LENGTH_LONG).show(); return@ui }
@@ -243,6 +244,7 @@ class Pont(private val a: MainActivity) {
                 if (uri == null) { android.widget.Toast.makeText(a, "Partage impossible pour le moment", android.widget.Toast.LENGTH_LONG).show(); return@post }
                 val envoi = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (texte.isNotBlank()) envoi.putExtra(Intent.EXTRA_TEXT, texte).putExtra(Intent.EXTRA_SUBJECT, "Enregistrement d'appel – TASSO' caller")
                 a.startActivity(Intent.createChooser(envoi, "Partager l'enregistrement"))
             }
         }
@@ -282,6 +284,48 @@ class Pont(private val a: MainActivity) {
         else enAttenteVoix = propre
     }
     @JavascriptInterface fun arreterVoix() = ui(Unit) { tts?.stop() }
+
+    // ---------- Messages ----------
+    @JavascriptInterface fun whatsappTexte(num: String, texte: String) = ui(Unit) { a.startActivity(Messages.intentWhatsApp(a, num, texte)) }
+    @JavascriptInterface fun smsGroupe(nums: String, texte: String) = ui(Unit) {
+        a.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + nums.split(",").joinToString(";") { Uri.encode(it.trim()) })).putExtra("sms_body", texte))
+    }
+    @JavascriptInterface fun autoriserEnvoiSms() = ui(Unit) { a.demander(Manifest.permission.SEND_SMS) }
+    @JavascriptInterface fun peutEnvoyerSms(): Boolean = ok(Manifest.permission.SEND_SMS)
+    @JavascriptInterface fun autoriserLectureSms() = ui(Unit) { a.demander(Manifest.permission.READ_SMS) }
+    @JavascriptInterface fun peutLireSms(): Boolean = ok(Manifest.permission.READ_SMS)
+    /** SMS échangés avec un numéro (100 derniers). */
+    @JavascriptInterface fun smsAvec(num: String): String {
+        val l = JSONArray()
+        if (!ok(Manifest.permission.READ_SMS)) return l.toString()
+        val cle = num.filter { it.isDigit() }.takeLast(9)
+        if (cle.length < 6) return l.toString()
+        try {
+            a.contentResolver.query(Uri.parse("content://sms"), arrayOf("address", "date", "type", "body"),
+                "address LIKE ?", arrayOf("%" + cle.takeLast(8)), "date DESC")?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < 100) {
+                    val ad = (c.getString(0) ?: "").filter { it.isDigit() }
+                    if (!ad.endsWith(cle) && !cle.endsWith(ad.takeLast(9))) continue
+                    n++
+                    l.put(JSONObject().put("date", c.getLong(1)).put("envoye", c.getInt(2) == 2).put("texte", c.getString(3) ?: ""))
+                }
+            }
+        } catch (_: Exception) { }
+        return l.toString()
+    }
+    // ---------- Rappels et agenda ----------
+    @JavascriptInterface fun programmerRappel(id: Int, num: String, nom: String, quand: Double, note: String): String = try {
+        Messages.programmer(a, id, num, nom, quand.toLong(), note); "ok" } catch (e: Exception) { "Rappel impossible : ${e.message}" }
+    @JavascriptInterface fun annulerRappel(id: Int) { try { Messages.annuler(a, id) } catch (_: Exception) { } }
+    @JavascriptInterface fun agenda(titre: String, description: String, debut: Double, fin: Double, lieu: String) = ui(Unit) {
+        a.startActivity(Intent(Intent.ACTION_INSERT).setData(android.provider.CalendarContract.Events.CONTENT_URI)
+            .putExtra(android.provider.CalendarContract.Events.TITLE, titre)
+            .putExtra(android.provider.CalendarContract.Events.DESCRIPTION, description)
+            .putExtra(android.provider.CalendarContract.Events.EVENT_LOCATION, lieu)
+            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, debut.toLong())
+            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, fin.toLong()))
+    }
 
     @JavascriptInterface fun copier(t: String) = ui(Unit) {
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TASSO caller", t))

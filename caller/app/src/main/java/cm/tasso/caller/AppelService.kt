@@ -95,6 +95,9 @@ object Telephonie {
         if (service?.calls?.none { it != c && it.state != Call.STATE_DISCONNECTED } != false) {
             Enregistreur.arreter()?.let { (temp, d) -> o.put("temp", temp); o.put("recDuree", d); o.put("auto", auto) }
         }
+        val manque = sens(c) == "entrant" && ct <= 0L && c.details?.disconnectCause?.code == android.telecom.DisconnectCause.MISSED
+        o.put("manque", manque)
+        if (manque) Messages.appelManque(ctx, numero(c))
         debuts.remove(c); actifsVus.remove(c)
         emettre(o)
         if (appel == c) appel = service?.calls?.lastOrNull { it != c }

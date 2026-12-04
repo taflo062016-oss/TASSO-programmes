@@ -69,6 +69,14 @@ class MainActivity : Activity() {
 
     private fun lireIntent(i: Intent?) {
         if (i?.action == "cm.tasso.caller.ASSISTANT") assistantDemande = true
+        if (i?.action == "cm.tasso.caller.APPELER") {
+            i!!.data?.schemeSpecificPart?.let { n ->
+                try { if (checkSelfPermission(Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    getSystemService(android.telecom.TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle()) } catch (_: Exception) { }
+            }
+            i!!.data = null
+            return
+        }
         val d = i?.data
         if (d != null && d.scheme == "tel") numeroAComposer = d.schemeSpecificPart
     }
@@ -101,6 +109,8 @@ class MainActivity : Activity() {
         val rm = getSystemService(RoleManager::class.java)
         if (!rm.isRoleHeld(RoleManager.ROLE_DIALER)) startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_DIALER), 30)
     }
+
+    fun demander(vararg p: String) = requestPermissions(p, 2)
 
     fun demanderAutorisations() {
         requestPermissions(arrayOf(

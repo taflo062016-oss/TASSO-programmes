@@ -22,6 +22,9 @@ object Reglages {
             .putBoolean("chiffrer", o.optBoolean("chiffrer", true))
             .putString("methode", o.optString("methode", "Reconnaissance vocale"))
             .putString("arnaques", liste)
+            .putString("manqueMode", o.optString("manqueMode", "notification"))
+            .putString("manqueCible", o.optString("manqueCible", "contacts"))
+            .putString("manqueTexte", o.optString("manqueTexte", ""))
             .apply()
     }
 
