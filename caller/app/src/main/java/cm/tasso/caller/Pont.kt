@@ -142,8 +142,8 @@ class Pont(private val a: MainActivity) {
     /** Bascule vers WhatsApp : raccroche (si demandé), ouvre la discussion et met TASSO' caller en arrière-plan. */
     @JavascriptInterface fun basculerWhatsApp(num: String, raccrocher: Boolean) = ui(Unit) {
         if (raccrocher) Telephonie.raccrocher()
-        ouvrirWhatsApp(num)
-        a.moveTaskToBack(true)
+        a.startActivity(Messages.intentWhatsApp(a, num, ""))
+        if (raccrocher) a.moveTaskToBack(true)
     }
 
     /** Vignette de la photo du contact (si le téléphone en a une), en image intégrée. */
@@ -286,6 +286,7 @@ class Pont(private val a: MainActivity) {
     @JavascriptInterface fun arreterVoix() = ui(Unit) { tts?.stop() }
 
     // ---------- Messages ----------
+    @JavascriptInterface fun whatsappInstalle(): Boolean = Messages.whatsappInstalle(a)
     @JavascriptInterface fun whatsappTexte(num: String, texte: String) = ui(Unit) { a.startActivity(Messages.intentWhatsApp(a, num, texte)) }
     @JavascriptInterface fun smsGroupe(nums: String, texte: String) = ui(Unit) {
         a.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + nums.split(",").joinToString(";") { Uri.encode(it.trim()) })).putExtra("sms_body", texte))

@@ -1230,7 +1230,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.18 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.19 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1378,7 +1378,7 @@ function afficherAppel(){
       bandeauAttente,
       !appel.contact ? ficheAppelant(appel.num,true) : ""),
     h("div",{class:"commandes"}, bMuet, bClav, bHp, bRec, bNote, bAtt, bCont, bFiche, bAjout),
-    surWhatsApp(appel.num) ? h("button",{class:"basculeWA avecIco",onclick:basculerWA}, icoWA(26), "Basculer sur WhatsApp") : "",
+    (!NATIF || A.whatsappInstalle()) ? h("button",{class:"basculeWA avecIco",onclick:basculerWA}, icoWA(26), "Passer à WhatsApp") : "",
     panneau,
     h("button",{class:"raccrocher",title:"Raccrocher",onclick:raccrocher},"✆"),
     h("div",{style:"font-size:12px;opacity:.7;text-align:center"},NATIF?"":"Maquette : aucun appel réel n'est passé. Aucune annonce n'est faite à l'interlocuteur."),
@@ -1390,18 +1390,23 @@ function bip(){ try{ ctxAudio=ctxAudio||new AudioContext(); const o=ctxAudio.cre
   o.frequency.value=941; g.gain.value=.05; o.connect(g); g.connect(ctxAudio.destination); o.start(); o.stop(ctxAudio.currentTime+.08); }catch(e){} }
 /* Passer de l'appel téléphonique à WhatsApp */
 function basculerWA(){
-  const num = appel.num, n = nomPour(appel.contact, num);
+  const num = appel.num, n = nomPour(appel.contact, num), connu = surWhatsApp(num);
   const aller = raccrocher => {
     fermerDlg();
     if(NATIF){ A.basculerWhatsApp(num, raccrocher); return; }
     if(raccrocher) window.raccrocher(); toast(`💬 Ouverture de WhatsApp avec ${n} (simulation)`);
   };
-  dialogue(h("h3",{class:"avecIco"}, icoWA(24), "Basculer sur WhatsApp"), h("p",{},`Ouvrir la discussion WhatsApp avec ${n} ?`),
-    appel.rec ? h("p",{style:"color:var(--texte2);font-size:.9em"},"L'enregistrement en cours s'arrêtera si vous raccrochez ; on vous demandera ensuite de le conserver ou non.") : "",
+  dialogue(h("h3",{class:"avecIco"}, icoWA(24), "Passer à WhatsApp"),
+    h("p",{},`Discussion WhatsApp avec ${n}.`),
+    connu ? "" : h("p",{class:"astuce"},"Ce numéro n'est pas reconnu comme inscrit sur WhatsApp : WhatsApp vous le dira à l'ouverture."),
     h("div",{style:"display:flex;flex-direction:column;gap:8px"},
-      h("button",{class:"btn wa avecIco",style:"padding:12px;justify-content:center",onclick:()=>aller(true)}, "📵 Raccrocher et ouvrir", icoWA(20), "WhatsApp"),
-      h("button",{class:"btn",style:"padding:12px",onclick:()=>aller(false)},"Ouvrir WhatsApp sans raccrocher"),
-      h("button",{class:"btn",onclick:fermerDlg},"Annuler")));
+      h("button",{class:"btn p",style:"padding:12px;text-align:left",onclick:()=>aller(false)},
+        h("b",{},"📞 Garder l'appel et ouvrir WhatsApp"), h("div",{style:"font-size:.85em;opacity:.9"},"Vous continuez à parler et vous envoyez textes, photos, documents ou position par WhatsApp. Revenez à l'appel par la notification « Appel en cours » ou la barre verte en haut de l'écran.")),
+      h("button",{class:"btn wa",style:"padding:12px;text-align:left",onclick:()=>aller(true)},
+        h("b",{},"📵 Couper l'appel et passer sur WhatsApp"), h("div",{style:"font-size:.85em;opacity:.9"},"Pour continuer en appel WhatsApp : touchez ensuite l'icône 📞 dans la discussion."
+          + (appel.rec ? " L'enregistrement en cours s'arrêtera ; on vous demandera de le conserver ou non." : ""))),
+      h("button",{class:"btn",onclick:fermerDlg},"Annuler")),
+    h("p",{class:"astuce"},"On ne peut pas avoir un appel téléphonique et un appel WhatsApp en même temps, mais on peut écrire sur WhatsApp pendant l'appel."));
 }
 function numerosDans(t){ return [...new Set((t||"").match(/(\+?\d[\d .-]{6,}\d)/g)||[])].map(x=>x.trim()).filter(x=>chiffres(x).length>=8); }
 function majChrono(){ if(!appel) return; if(NATIF && !appel.actif) return; const s=Math.floor((Date.now()-appel.debut)/1000); const c=$("#chrono"); if(c) c.textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; }
