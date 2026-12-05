@@ -123,6 +123,11 @@ html,body{height:100%}
 /* Barre des tâches */
 #taches{flex:none;order:7;height:44px;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
 #taches button{overflow:hidden;max-width:46vw;text-overflow:ellipsis;border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
+#taches button.tache{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;flex:none}
+#taches .libT{overflow:hidden;text-overflow:ellipsis}
+#taches .libT.red{opacity:.65;font-style:italic}
+#taches .xT{flex:none;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:13px;color:var(--texte2);background:var(--surface)}
+#taches .xT:active,#taches .xT:hover{background:var(--danger);color:#fff}
 #taches button.active{border-color:var(--accent2);color:var(--accent2);font-weight:600}
 #taches .accueil{background:var(--accent);color:#fff;border:0}
 
@@ -776,9 +781,21 @@ function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sa
 /* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
 const ICONES = {stockage:"🗂️",rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
+/* Ouverture : la nouvelle fenêtre se superpose (les autres passent dans la barre des tâches),
+   sauf une sous-fenêtre ouverte depuis l'intérieur d'une fenêtre : elle s'affiche à côté de sa fenêtre mère. */
+const PILE = [];
+function idDe(f){ return Object.keys(FEN).find(k=>FEN[k]===f); }
+function groupe(id){ const f=FEN[id]; if(!f) return [id]; const racine=(f.dataset.parent && FEN[f.dataset.parent]) ? f.dataset.parent : id;
+  return [racine, ...Object.keys(FEN).filter(k=>FEN[k].dataset.parent===racine)]; }
+function montrerSeul(id){ const g=groupe(id); Object.entries(FEN).forEach(([k,f])=>{ if(g.includes(k)) f.classList.remove("reduite"); else f.classList.add("reduite"); }); }
 function ouvrir(id){
-  if(FEN[id]){ FEN[id].classList.remove("reduite"); devant(FEN[id]); rafraichir(id); taches(); return; }
+  const ev = window.event, src = ev && ev.target && ev.target.closest ? ev.target.closest(".fenetre") : null;
+  const mere = src ? idDe(src) : null;
+  if(FEN[id]){
+    if(mere && mere!==id) FEN[id].dataset.parent = mere; else if(!mere) delete FEN[id].dataset.parent;
+    montrerSeul(id); devant(FEN[id]); rafraichir(id); taches(); return; }
   const f = h("div",{class:"fenetre"});
+  if(mere) f.dataset.parent = mere;
   const ent = h("div",{class:"entete",title:"Glisser sur une autre fenêtre pour échanger leurs places"},
     h("b",{},`${ICONES[id]} ${T(id)}`),
     h("button",{title:"Réduire (reste dans la barre des tâches)",onclick:e=>{ e.stopPropagation(); f.classList.add("reduite"); taches(); }},"▁"),
@@ -790,7 +807,7 @@ function ouvrir(id){
   f.addEventListener("pointerdown",()=>devant(f));
   echangerFenetres(f, ent);
   $("#bureau").append(f);
-  FEN[id]=f; devant(f); rafraichir(id); taches();
+  FEN[id]=f; montrerSeul(id); devant(f); rafraichir(id); taches();
 }
 /* Déplacer une fenêtre = l'échanger de place avec une autre (aucune ne recouvre l'autre) */
 function echangerFenetres(f, ent){
@@ -813,8 +830,13 @@ function echangerFenetres(f, ent){
     addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
   });
 }
-function fermer(id){ FEN[id]?.remove(); delete FEN[id]; if(id==="journal"){ clearTimeout(vJournal.aideT); vJournal.aideInit=false; vJournal.clignote=false; } taches(); }
-function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1"; taches(); }
+function fermer(id){ FEN[id]?.remove(); delete FEN[id];
+  Object.values(FEN).forEach(f=>{ if(f.dataset.parent===id) delete f.dataset.parent; });
+  for(let i=PILE.length-1;i>=0;i--) if(PILE[i]===id || !FEN[PILE[i]]) PILE.splice(i,1);
+  // plus rien d'affiché : on revient à la fenêtre précédente
+  if(!Object.values(FEN).some(f=>!f.classList.contains("reduite")) && PILE.length){ const p=PILE[PILE.length-1]; montrerSeul(p); devant(FEN[p]); } if(id==="journal"){ clearTimeout(vJournal.aideT); vJournal.aideInit=false; vJournal.clignote=false; } taches(); }
+function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1";
+  const id=idDe(f); if(id){ const i=PILE.indexOf(id); if(i>=0) PILE.splice(i,1); PILE.push(id); } taches(); }
 function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
 const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",notes:"Notes",params:"Réglages",config:"Config.",rappels:"Rappels",historique:"Historique",arnaques:"Arnaques",apropos:"À propos",contacts:"Contacts",clavier:"Clavier"};
 function taches(){
@@ -822,9 +844,11 @@ function taches(){
   z.append(h("button",{class:"accueil",onclick:()=>{ Object.entries(FEN).forEach(([id,f])=>{ if(id!=="clavier") f.classList.add("reduite"); }); ouvrir("clavier"); }},"🏠 "+T("accueil")));
   for(const [id,f] of Object.entries(FEN)){
     const red = f.classList.contains("reduite");
-    z.append(h("button",{class:(!red && f.dataset.actif)?"active":"", title: red?"Afficher":"Réduire",
-      onclick:()=>{ if(red){ f.classList.remove("reduite"); devant(f); } else { f.classList.add("reduite"); taches(); } }},
-      `${red?"◻️ ":""}${ICONES[id]} ${innerWidth<700 ? (COURTS[id]||T(id)) : T(id)}`));
+    z.append(h("button",{class:"tache"+((!red && f.dataset.actif)?" active":""), title: red?"Afficher":"Réduire",
+      onclick:()=>{ if(red){ montrerSeul(id); devant(f); } else { f.classList.add("reduite"); taches(); } }},
+      h("span",{class:"libT"+(red?" red":"")},`${ICONES[id]} ${innerWidth<700 ? (COURTS[id]||T(id)) : T(id)}`),
+      h("span",{class:"xT",role:"button",title:"Fermer "+T(id),"aria-label":"Fermer "+T(id),
+        onclick:e=>{ e.stopPropagation(); fermer(id); }},"✕")));
   }
 }
 function rafraichir(id){
@@ -1358,7 +1382,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.29 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.30 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
