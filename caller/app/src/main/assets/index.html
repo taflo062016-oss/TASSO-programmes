@@ -271,6 +271,24 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .commandes button.rec.actif{background:var(--rec);color:#fff}
 .raccrocher{width:72px;height:72px;border-radius:50%;border:0;background:var(--danger);color:#fff;font-size:30px}
 .entrant{display:flex;gap:60px}
+.hautEntrant{width:100%;flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center}
+.basEntrant{width:100%;flex:none;display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:12px}
+.curseurAppel{--g:0;--d:0;position:relative;width:100%;height:76px;border-radius:38px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);touch-action:none;user-select:none;overflow:hidden}
+.curseurAppel::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(229,57,53,calc(var(--g)*.7)),transparent 50%,rgba(67,160,71,calc(var(--d)*.7)))}
+.curseurAppel .bout{position:absolute;top:8px;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:#fff}
+.curseurAppel .bout.gauche{left:8px;background:#e53935}
+.curseurAppel .bout.droite{right:8px;background:#43a047}
+.blocCurseur{width:min(100%,360px);display:flex;flex-direction:column;align-items:center;gap:6px}
+.aideCurseur{font-size:.8em;opacity:.8;text-align:center}
+.curseurAppel .indic{position:absolute;top:50%;transform:translateY(-50%);font-size:1.1em;font-weight:700;letter-spacing:-2px;opacity:.8;white-space:nowrap;animation:indicAppel 1.6s ease-in-out infinite}
+.curseurAppel .indic.gauche{left:74px}.curseurAppel .indic.droite{right:74px}
+@keyframes indicAppel{0%,100%{opacity:.35}50%{opacity:.95}}
+.curseurAppel .pouce{position:absolute;top:4px;left:50%;width:68px;height:68px;border-radius:50%;background:#fff;color:#43a047;display:grid;place-items:center;box-shadow:0 3px 12px rgba(0,0,0,.4);cursor:grab;transform:translateX(-50%);z-index:2;animation:poulsAppel 1.4s ease-in-out infinite}
+.curseurAppel .pouce.tenu{animation:none;cursor:grabbing}
+.curseurAppel .pouce.rouge{color:#e53935}
+.curseurAppel .pouce.secoue{animation:secoueAppel .5s}
+@keyframes poulsAppel{0%,100%{box-shadow:0 3px 12px rgba(0,0,0,.4),0 0 0 0 rgba(255,255,255,.5)}50%{box-shadow:0 3px 12px rgba(0,0,0,.4),0 0 0 10px rgba(255,255,255,0)}}
+@keyframes secoueAppel{0%,100%{margin-left:0}25%{margin-left:-14px}75%{margin-left:14px}}
 .decrocher{width:72px;height:72px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:30px}
 
 /* Boîte de dialogue */
@@ -1488,7 +1506,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.31 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.32 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1518,18 +1536,49 @@ function appelEntrant(num){
     return toast("🚫 Appel bloqué : "+num+" (arnaque signalée)");
   }
   const ec=$("#ecranAppel"); ec.className="on"+(s?" arnaque":""); ec.innerHTML="";
+  const refuser = ()=>{ if(NATIF) return A.refuser(); ec.className=""; etat.journal.push({id:Date.now(),contact:k?k.id:null,num,sens:"manqué",date:Date.now(),duree:0,enreg:null}); sauver(); toutRafraichir(); };
+  const decrocher = ()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); };
   ec.append(
-    h("div",{style:"width:100%;display:flex;flex-direction:column;align-items:center"},
+    h("div",{class:"hautEntrant"},
       h("div",{class:"num"},"Appel entrant…"),
       avatar(num, k?k.nom:"?", true),
       h("div",{class:"nom"}, k?k.nom:(s?"⚠️ Arnaque signalée":"Numéro inconnu")),
       h("div",{class:"num"},num),
       ficheAppelant(num,true)),
-    h("div",{class:"entrant"},
-      h("button",{class:"raccrocher",title:"Refuser",onclick:()=>{ if(NATIF) return A.refuser(); ec.className=""; etat.journal.push({id:Date.now(),contact:k?k.id:null,num,sens:"manqué",date:Date.now(),duree:0,enreg:null}); sauver(); toutRafraichir(); }},"✆"),
-      h("button",{class:"decrocher",title:"Décrocher",onclick:()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); }},"📞")),
-    h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message"),
-    !k && !s ? h("div",{style:"font-size:12px;opacity:.75;text-align:center"}, etat.reglages.autoInconnus?"Numéro inconnu : l'enregistrement démarrera automatiquement si vous décrochez.":"") : "");
+    h("div",{class:"basEntrant"},
+      !k && !s && etat.reglages.autoInconnus ? h("div",{style:"font-size:12px;opacity:.75;text-align:center"},"Numéro inconnu : l'enregistrement démarrera automatiquement si vous décrochez.") : "",
+      curseurAppel(refuser, decrocher),
+      h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message")));
+}
+/* Curseur d'appel entrant : glisser le bouton central à gauche pour refuser, à droite pour décrocher */
+const SVG_DECROCHER = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>`;
+const SVG_RACCROCHER = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1c-.2-.2-.3-.4-.3-.7s.1-.5.3-.7C3.3 8.8 7.4 7 12 7s8.7 1.8 11.7 4.7c.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8-.3-.2-.6-.5-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg>`;
+function curseurAppel(refuser, decrocher){
+  const pouce = h("div",{class:"pouce",role:"slider","aria-label":"Glissez à gauche pour refuser, à droite pour décrocher",tabindex:"0"});
+  pouce.innerHTML = SVG_DECROCHER;
+  const g = h("div",{class:"bout gauche",title:"Refuser"}); g.innerHTML=SVG_RACCROCHER;
+  const d = h("div",{class:"bout droite",title:"Décrocher"}); d.innerHTML=SVG_DECROCHER;
+  const piste = h("div",{class:"curseurAppel"}, g,
+    h("span",{class:"indic gauche"},"‹ ‹ ‹"), h("span",{class:"indic droite"},"› › ›"), d, pouce);
+  const bloc = h("div",{class:"blocCurseur"}, h("div",{class:"aideCurseur"},"Glissez ⬅️ pour refuser · ➡️ pour décrocher"), piste);
+  let x0=null, dx=0, fini=false;
+  const lim = ()=> (piste.clientWidth - pouce.offsetWidth)/2 - 4;
+  const poser = v=>{ dx=Math.max(-lim(),Math.min(lim(),v)); pouce.style.transform=`translateX(calc(-50% + ${dx}px))`;
+    const r=dx/lim(); piste.style.setProperty("--g",Math.max(0,-r)); piste.style.setProperty("--d",Math.max(0,r));
+    pouce.classList.toggle("rouge", r<-.15); pouce.innerHTML = r<-.15 ? SVG_RACCROCHER : SVG_DECROCHER; };
+  pouce.addEventListener("pointerdown",e=>{ if(fini) return; x0=e.clientX-dx; pouce.setPointerCapture(e.pointerId); pouce.classList.add("tenu"); });
+  pouce.addEventListener("pointermove",e=>{ if(x0!==null) poser(e.clientX-x0); });
+  const lacher = ()=>{ if(x0===null) return; x0=null; pouce.classList.remove("tenu");
+    const r=dx/lim();
+    if(r>.8){ fini=true; poser(lim()); navigator.vibrate?.(40); decrocher(); }
+    else if(r<-.8){ fini=true; poser(-lim()); navigator.vibrate?.(40); refuser(); }
+    else { pouce.style.transition="transform .25s"; poser(0); setTimeout(()=>pouce.style.transition="",260); } };
+  pouce.addEventListener("pointerup",lacher); pouce.addEventListener("pointercancel",lacher);
+  pouce.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") decrocher(); if(e.key==="ArrowLeft") refuser(); });
+  // un simple toucher sur le bouton central rappelle le geste
+  pouce.addEventListener("click",()=>{ if(!fini && Math.abs(dx)<5){ pouce.classList.remove("secoue"); void pouce.offsetWidth; pouce.classList.add("secoue"); } });
+  requestAnimationFrame(()=>poser(0));
+  return bloc;
 }
 function afficherAppel(){
   const ec=$("#ecranAppel"); const s = arnaquePour(appel.num);

@@ -222,6 +222,31 @@ object Notifs {
         Intent(ctx, ActionsAppel::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE)
 
     fun sonnerie(ctx: Context, num: String, nom: String?) {
+        // Écran allumé et déverrouillé : on ouvre directement l'écran d'appel de l'application,
+        // avec une notification discrète (aucun bandeau en haut de l'écran).
+        try {
+            val pm = ctx.getSystemService(android.os.PowerManager::class.java)
+            val kg = ctx.getSystemService(android.app.KeyguardManager::class.java)
+            if (pm.isInteractive && !kg.isKeyguardLocked) {
+                ctx.startActivity(Intent(ctx, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra("appel", true))
+                val n = Notification.Builder(ctx, CANAL_DISCRET)
+                    .setSmallIcon(android.R.drawable.sym_call_incoming)
+                    .setContentTitle("Appel entrant")
+                    .setContentText(nom ?: num.ifBlank { "Numéro masqué" })
+                    .setCategory(Notification.CATEGORY_CALL)
+                    .setOngoing(true).setOnlyAlertOnce(true)
+                    .setContentIntent(ecran(ctx))
+                    .addAction(Notification.Action.Builder(null, "Refuser", action(ctx, "refuser", 2)).build())
+                    .addAction(Notification.Action.Builder(null, "Répondre", action(ctx, "repondre", 3)).build())
+                    .build()
+                canalDiscret(ctx).cancel(ID)
+                canalDiscret(ctx).notify(ID, n)
+                return
+            }
+        } catch (_: Exception) { }
+        // Écran éteint ou verrouillé : notification plein écran (l'application s'ouvre par-dessus le verrouillage)
         try {
             val n = Notification.Builder(ctx, CANAL)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
