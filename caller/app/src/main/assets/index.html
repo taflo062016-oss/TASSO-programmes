@@ -165,6 +165,15 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .ligneFiche{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--bord)}
 .ligneFiche .info small{display:block;color:var(--texte2)}
 .ligneFiche.garde{background:rgba(46,125,50,.07)}
+.rangee .btnIco{padding:2px 3px;min-width:32px;min-height:40px;display:inline-grid;place-items:center;flex:1 1 0;max-width:64px;line-height:1;border:2px solid transparent;white-space:nowrap}
+.btnIco svg{width:28px;height:28px;display:block}
+.btnIco .emo{font-size:24px}
+.btnIco.p{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+.btn.btnIco.p:not(.txt){background:var(--surface);color:var(--texte);border-width:3px}
+.rangee.filtresIco,.rangee.filtreConnu{flex-wrap:nowrap;gap:4px}
+@media (max-width:380px){ .rangee.filtresIco .motAide{display:none} }
+.rangee .btnIco.txt{flex:none;max-width:none;padding:2px 8px}
+.rangee.filtresIco .btnAide{flex:none;white-space:nowrap;padding:6px 8px}
 .aideJournal{background:var(--surface2);border:1px solid var(--accent2);border-left:4px solid var(--accent2);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.9em;color:var(--texte2);transition:transform .4s ease-in,opacity .4s ease-in;transform-origin:top right}
 .aideJournal>div{margin:2px 0}
 .aideJournal.replier{transform:scale(.1) translate(40%,-80%);opacity:0}
@@ -867,12 +876,26 @@ function champRecherche(opts){
 /* ===================== Vues ===================== */
 /* Premier critère de recherche : contacts, numéros inconnus, ou les deux */
 const passeConnu = (num, v) => !v || v==="tous" || (v==="contacts" ? !!contactParNum(num) : !contactParNum(num));
+/* Icônes des filtres (téléphone + flèche, croix, interdit) */
+const COMBINE = (attr)=>`<path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" ${attr}/>`;
+const ICF = {
+  sortant:`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g transform="translate(0,4) scale(.8)">${COMBINE('fill="#5cb85c"')}</g><path d="M13 7h8M18 4l3 3-3 3" fill="none" stroke="#5cb85c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  entrant:`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g transform="translate(0,4) scale(.8)">${COMBINE('fill="#3a87d6"')}</g><path d="M22 7h-8M17 4l-3 3 3 3" fill="none" stroke="#3a87d6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  "manqué":`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g transform="translate(0,4) scale(.8)">${COMBINE('fill="#ea4335"')}</g><path d="M15 3l6 6M21 3l-6 6" fill="none" stroke="#ea4335" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  "bloqué":`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#e53935"/><g transform="translate(5.2,5.2) scale(.57)">${COMBINE('fill="#fff"')}</g><path d="M6 18L18 6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  inconnus:`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#3cc0dc"/><g transform="translate(0,5) scale(.78)">${COMBINE('fill="#111"')}</g><circle cx="15.5" cy="8.5" r="6" fill="none" stroke="#111" stroke-width="1.6"/><text x="15.5" y="11.6" font-size="8.5" font-weight="700" text-anchor="middle" fill="#111" font-family="sans-serif">?</text><path d="M11.5 4.5l8 8" stroke="#111" stroke-width="1.6"/></svg>`
+};
+function btnIco(actif, titre, contenu, clic, extra){
+  if(!extra && !/^</.test(contenu)) extra = "txt";
+  const b = h("button",{class:"btn btnIco"+(actif?" p":"")+(extra?" "+extra:""),title:titre,"aria-label":titre,onclick:clic});
+  b.innerHTML = contenu; return b;
+}
 function filtreConnu(vue, id){
   const v = vue.connu || "tous";
   return h("div",{class:"rangee filtreConnu"},
-    h("b",{style:"margin-right:4px"},"Numéros :"),
-    ...[["tous","Les deux"],["contacts","👤 Contacts"],["inconnus","❓ Inconnus"]].map(([k,lib])=>
-      h("button",{class:"btn"+(v===k?" p":""),onclick:()=>{ vue.connu=k; rafraichir(id); }},lib)));
+    h("b",{style:"margin-right:2px"},"Numéros :"),
+    ...[["tous","Tous","Tous les numéros"],["contacts","<span class='emo'>👥</span>","Contacts"],["inconnus",ICF.inconnus,"Inconnus"]].map(([k,ico,t])=>
+      btnIco(v===k, t, ico, ()=>{ vue.connu=k; rafraichir(id); })));
 }
 let saisie = "";
 function vClavier(c){
@@ -954,12 +977,13 @@ function vJournal(c){
   const rech = champRecherche({id:"rechJournal",placeholder:"🔍 Nom ou numéro (journal + archive)…",valeur:vJournal.q||"",
     surSaisie:v=>{ vJournal.q=v; clearTimeout(vJournal.t); vJournal.t=setTimeout(listeJ,200); }});
   c.append(rech);
-  const filtres = h("div",{class:"rangee"});
+  const filtres = h("div",{class:"rangee filtresIco"});
   let f = vJournal.f || "tous";
-  ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
+  ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(
+    btnIco(f===x, x==="tous"?"Tous les appels":x[0].toUpperCase()+x.slice(1)+"s", x==="tous"?"Tous":ICF[x], ()=>{ vJournal.f=x; rafraichir("journal"); })));
   filtres.append(
-    h("button",{class:"btn"+(vJournal.compact?" p":""),title:"Une seule ligne par appelant",onclick:()=>{ vJournal.compact=!vJournal.compact; vJournal.ouvert=null; rafraichir("journal"); }},"🗜️ Compact"),
-    h("button",{class:"btn btnAide"+(vJournal.clignote?" clignote":""),id:"btnAideJournal",title:"Aide",onclick:()=>{ clearTimeout(vJournal.aideT); vJournal.aide="ouvert"; vJournal.clignote=false; listeJ(); }},"❓ Aide"));
+    btnIco(vJournal.compact, "Compact : une seule ligne par appelant", ICONE_REGROUPER, ()=>{ vJournal.compact=!vJournal.compact; vJournal.ouvert=null; rafraichir("journal"); }),
+    h("button",{class:"btn btnAide"+(vJournal.clignote?" clignote":""),id:"btnAideJournal",title:"Aide",onclick:()=>{ clearTimeout(vJournal.aideT); vJournal.aide="ouvert"; vJournal.clignote=false; listeJ(); }},"❓", h("span",{class:"motAide"}," Aide")));
   c.append(filtres);
   // Aide : affichée à l'ouverture, repliée dans le bouton au bout de 10 s (sauf si « ne plus afficher »)
   if(!vJournal.aideInit){
@@ -1313,7 +1337,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.27 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.28 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
