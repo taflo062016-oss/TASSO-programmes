@@ -1232,7 +1232,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.20 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.21 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1641,7 +1641,9 @@ function chargerNatif(){
   try{ WA = JSON.parse(A.whatsapp()); }catch(e){ WA = {}; }
   try{ const cs = JSON.parse(A.contacts());
     etat.contacts = cs.map((c,i)=>{ const cle=chiffres(c.num).slice(-9); const m=etat.meta[cle]||{};
-      return {id:"c"+i+"_"+cle, sysId:c.id, nom:c.nom, num:c.num, type:c.type||"", etiq:m.etiq||"", fav:!!m.fav, photo:c.photo||null}; }); }catch(e){}
+      return {id:"c"+i+"_"+cle, sysId:c.id, nom:c.nom, num:c.num, type:c.type||"", etiq:m.etiq||"", fav:!!m.fav, photo:c.photo||null}; });
+    const vus = new Set();
+    etat.contacts = etat.contacts.filter(k=>{ const d=sansAccent(k.nom)+"|"+cleNum(k.num); if(vus.has(d)) return false; vus.add(d); return true; }); }catch(e){}
   /* Archive : chaque appel lu dans le journal du téléphone est recopié et gardé sans limite */
   etat.archive = etat.archive || {};
   const presents = new Set();
@@ -1961,6 +1963,13 @@ function trouverContacts(t){
   return notes.filter(([sc])=>sc===notes[0][0]).map(([,k])=>k).filter(k=>{ const c=cleNum(k.num); if(vus.has(c)) return false; vus.add(c); return true; });
 }
 /* Choix entre plusieurs numéros : « le premier », « le deuxième », « mobile », « celui qui finit par 45 »… */
+/* Pour un même nom avec plusieurs numéros : le plus utilisé récemment, sinon le mobile, sinon le premier */
+function meilleurNumero(ks){
+  const usage = k => etat.journal.filter(j=>memeNumero(j.num,k.num)).reduce((m,j)=>Math.max(m,j.date),0);
+  const tri = ks.slice().sort((a,b)=>usage(b)-usage(a));
+  if(usage(tri[0])>0) return tri[0];
+  return ks.find(k=>/mobile|portable/i.test(k.type||"")) || ks.find(k=>cleNum(k.num).startsWith("6")) || ks[0];
+}
 let attenteChoix = null;
 const ORDINAUX = [["premier","premiere","1er","1ere","un","une","1"],["deuxieme","second","seconde","deux","2e","2eme","2"],["troisieme","trois","3e","3eme","3"],["quatrieme","quatre","4e","4eme","4"],["cinquieme","cinq","5e","5eme","5"],["sixieme","six","6e","6eme","6"]];
 const finNum = n => chiffres(n).slice(-2).split("").join(" ");
@@ -2019,6 +2028,8 @@ function commandeVocale(brut){
     const ks = trouverContacts(t.replace(/^(appel|appelle|appeler|telephone a|telephone|compose)\s*/,""));
     if(!ks.length) return repondre("Je ne trouve pas ce contact.");
     const appelerK = k=>{ repondre("J'appelle "+k.nom+(k.type?", "+k.type:"")+"."); setTimeout(()=>{ fermerAssistant(); demarrerAppel(k.id,k.num,"sortant"); },1400); };
+    const memeNom = ks.every(k=>sansAccent(k.nom)===sansAccent(ks[0].nom));
+    if(ks.length>1 && memeNom) return appelerK(meilleurNumero(ks));
     if(ks.length>1) return proposerChoix(ks, appelerK);
     repondre("J'appelle "+ks[0].nom+"."); return setTimeout(()=>{ fermerDlg(); assistOuvert=false; demarrerAppel(ks[0].id,ks[0].num,"sortant"); },1200);
   }
