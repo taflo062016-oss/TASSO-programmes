@@ -173,6 +173,7 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .grilleEmoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin:6px 0}
 .grilleEmoji button{height:40px;border:1px solid var(--bord);border-radius:8px;background:var(--surface);font-size:22px;padding:0}
 .grilleEmoji button.choisi{border:2px solid var(--accent2);background:var(--surface2)}
+.choixAvatar summary{cursor:pointer;color:var(--accent2);font-size:.9em;margin:4px 0}
 .teintes{display:flex;gap:6px;flex-wrap:wrap}
 .teintes button{width:28px;height:28px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--bord)}
 .teintes button.choisi{box-shadow:0 0 0 3px var(--texte)}
@@ -421,7 +422,7 @@ function editeurPhoto(tmp, num, nom){
         h("div",{style:"display:flex;flex-direction:column;gap:6px"},
           h("button",{class:"btn p",onclick:()=>choisirPhoto(d=>{ tmp.photo=d; tmp.emoji=null; dessiner(); })},"🖼️ Choisir une photo"),
           (tmp.photo||tmp.emoji) ? h("button",{class:"btn",onclick:()=>{ tmp.photo=null; tmp.emoji=null; dessiner(); }},sys?"↩️ Photo du téléphone":"✕ Retirer") : "")),
-      h("small",{style:"color:var(--texte2)"},"…ou un avatar :"), grille, teintes);
+      h("details",{class:"choixAvatar",...(tmp.emoji?{open:""}:{})}, h("summary",{},"…ou choisir un avatar"), grille, teintes));
   };
   dessiner();
   return h("div",{class:"champ"},h("span",{style:"display:block;color:var(--texte2);margin-bottom:4px"},"Photo ou avatar"), z);
@@ -1240,7 +1241,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.23 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.24 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1575,25 +1576,6 @@ function dlgNote(e){
       h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler"),
       h("button",{class:"btn p",onclick:()=>{ e.note=note.value.trim(); e.etiq=et.value; sauver(); fermerDlg(); toutRafraichir(); }},"Enregistrer")));
 }
-function dlgContact(k, numPropose){
-  modifie = true;
-  const nom=h("input",{value:k?.nom||""}), num=h("input",{value:k?.num||numPropose||"+237 "}), et=selEtiq(k?.etiq);
-  const fav=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); fav.checked=!!k?.fav;
-  const tmp = Object.assign({photo:null,emoji:null,couleur:null}, k ? (etat.meta[cleNum(k.num)]||{}) : {});
-  dialogue(h("h3",{},k?"✏️ Modifier le contact":"➕ Nouveau contact"),
-    editeurPhoto(tmp, k?.num||"", k?.nom||""),
-    h("label",{class:"champ"},h("span",{},"Nom"),nom), h("label",{class:"champ"},h("span",{},"Numéro"),num),
-    h("label",{class:"champ"},h("span",{},"Étiquette"),et), h("label",{class:"champ",style:"display:flex;align-items:center"},fav,"Favori ⭐"),
-    h("div",{class:"rangee",style:"justify-content:space-between"},
-      k?h("button",{class:"btn rouge",onclick:()=>confirmer("Supprimer ce contact ?",k.nom,()=>{ etat.contacts=etat.contacts.filter(x=>x.id!==k.id); sauver(); toutRafraichir(); })},"🗑️"):h("span"),
-      h("span",{}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")," ",
-        h("button",{class:"btn p",onclick:()=>{
-          if(!nom.value.trim()||num.value.replace(/\D/g,"").length<6) return toast("Nom et numéro obligatoires");
-          const d={nom:nom.value.trim(),num:num.value.trim(),etiq:et.value,fav:fav.checked};
-          if(k) Object.assign(k,d); else etat.contacts.push({id:Date.now(),...d});
-          enregistrerPhoto(d.num, tmp);
-          sauver(); fermerDlg(); toutRafraichir(); toast("Contact enregistré"); }},"Enregistrer"))));
-}
 function confirmerAbandon(){ const d=$("#dialogue"); const sauvegarde=[...d.childNodes];
   if(!modifie) return fermerDlg();
   dialogue(h("h3",{},"Abandonner les modifications ?"),h("p",{},"Ce que vous avez saisi ne sera pas enregistré."),
@@ -1737,19 +1719,91 @@ if(NATIF){
     if(n || modifie) confirmer("Quitter TASSO' caller ?", `${n} fenêtre(s) encore ouverte(s)${modifie?" et des modifications non enregistrées":""}.`, ()=>A.quitter());
     else A.quitter();
   };
-  dlgContact = function(k, numPropose){
-    if(!k){ A.nouveauContact(numPropose||""); return; }
-    modifie = true;
-    const cle = chiffres(k.num).slice(-9);
-    const et = selEtiq(k.etiq), fav=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); fav.checked=!!k.fav;
-    const tmp = Object.assign({photo:null,emoji:null,couleur:null}, etat.meta[cle]||{});
-    dialogue(h("h3",{},"👤 "+k.nom), h("p",{},k.num), editeurPhoto(tmp, k.num, k.nom),
-      h("label",{class:"champ"},h("span",{},"Étiquette"),et), h("label",{class:"champ",style:"display:flex;align-items:center"},fav,"Favori ⭐"),
-      h("div",{class:"rangee",style:"justify-content:space-between"},
-        h("button",{class:"btn",onclick:()=>{ fermerDlg(); A.modifierContact(String(k.sysId)); }},"✏️ Nom / numéro"),
-        h("span",{}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")," ",
-          h("button",{class:"btn p",onclick:()=>{ etat.meta[cle]=Object.assign(etat.meta[cle]||{}, {etiq:et.value,fav:fav.checked}); enregistrerPhoto(k.num,tmp); chargerNatif(); sauver(); fermerDlg(); toutRafraichir(); }},"Enregistrer"))));
+
+}
+
+/* ===================== Fiche contact : créer, modifier, déplacer, supprimer (depuis TASSO' caller) ===================== */
+const TYPES_NUM = ["Mobile","Domicile","Travail","Autre"];
+function lieuxPossibles(){
+  if(NATIF){ try{ return JSON.parse(A.comptesContacts()); }catch(e){ return [{source:"telephone",type:"",nom:""}]; } }
+  return [{source:"telephone",type:"",nom:""},{source:"google",type:"com.google",nom:"florent@gmail.com"},{source:"sim",type:"sim",nom:"SIM1"}];
+}
+const libLieu = l => { const [ic,t]=SOURCES[l.source]||SOURCES.autre; return `${ic} ${t}${l.source==="google"&&l.nom?" ("+l.nom+")":""}${l.source==="sim"&&l.nom?" ("+l.nom+")":""}`; };
+function dlgContact(k, numPropose){
+  modifie = true;
+  if(NATIF && !A.peutModifierContacts()){ A.autoriserModifierContacts(); toast("Autorisez la modification des contacts pour les gérer ici"); }
+  // fiches (lieux de stockage) de ce contact
+  const fiches = k ? chargerFiches().filter(f=>f.source!=="whatsapp" && (NATIF ? String(f.contactId)===String(k.sysId) : (sansAccent(f.nom)===sansAccent(k.nom) || f.nums.some(n=>memeNumero(n,k.num))))) : [];
+  let fiche = fiches[0] || null;
+  const lieux = lieuxPossibles();
+  const cle0 = k ? cleNum(k.num) : "";
+  const tmp = Object.assign({photo:null,emoji:null,couleur:null}, k ? (etat.meta[cle0]||{}) : {});
+  const nom = h("input",{value:k?.nom||"",placeholder:"Nom et prénom"});
+  const zNums = h("div");
+  let nums = [];
+  const chargerNums = ()=>{
+    if(k && fiche && NATIF){ try{ const d=JSON.parse(A.detailFiche(String(fiche.id))); if(d.nom) nom.value=d.nom; nums=(d.nums||[]).map(x=>({num:x.num,type:x.type||"Mobile"})); }catch(e){} }
+    else if(k && fiche) nums = fiche.nums.map(n=>({num:n,type:"Mobile"}));
+    else if(k) nums = [{num:k.num,type:k.type||"Mobile"}];
+    if(!nums.length) nums=[{num:numPropose||"+237 ",type:"Mobile"}];
   };
+  const dessinerNums = ()=>{
+    zNums.innerHTML="";
+    nums.forEach((n,i)=>{
+      const inp=h("input",{value:n.num,inputmode:"tel",placeholder:"+237 6…"}); inp.addEventListener("input",()=>{ n.num=inp.value; });
+      const typ=h("select",{style:"width:auto"}, ...TYPES_NUM.map(t=>h("option",{},t))); typ.value=TYPES_NUM.includes(n.type)?n.type:"Mobile"; typ.addEventListener("change",()=>{ n.type=typ.value; });
+      zNums.append(h("div",{class:"rangee",style:"margin:4px 0;flex-wrap:nowrap"}, inp, typ,
+        h("button",{class:"btn",title:"Retirer ce numéro",onclick:()=>{ nums.splice(i,1); if(!nums.length) nums.push({num:"+237 ",type:"Mobile"}); dessinerNums(); }},"✕")));
+    });
+    zNums.append(h("button",{class:"btn",onclick:()=>{ nums.push({num:"+237 ",type:"Mobile"}); dessinerNums(); }},"➕ Ajouter un numéro"));
+  };
+  chargerNums(); dessinerNums();
+  // fiche à modifier quand le contact est enregistré à plusieurs endroits
+  const choixFiche = fiches.length>1 ? h("select",{}, ...fiches.map((f,i)=>h("option",{value:String(i)},libSource(f)+" · "+f.nums.join(", ")))) : null;
+  if(choixFiche) choixFiche.addEventListener("change",()=>{ fiche=fiches[+choixFiche.value]; chargerNums(); dessinerNums(); });
+  // lieu d'enregistrement (nouveau) ou déplacement (existant)
+  const selLieu = h("select",{}, ...(k ? [h("option",{value:""},"— Ne pas déplacer —")] : []), ...lieux.map((l,i)=>h("option",{value:String(i)},(k?"Déplacer vers : ":"")+libLieu(l))));
+  if(!k){ const g=lieux.findIndex(l=>l.source==="google"); selLieu.value = String(g>=0?g:0); }
+  const et = selEtiq(k?.etiq), fav=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); fav.checked=!!k?.fav;
+  const enregistrer = ()=>{
+    const propres = nums.map(n=>({num:n.num.trim(),type:n.type})).filter(n=>chiffres(n.num).length>=6);
+    if(!nom.value.trim() || !propres.length) return toast("Nom et au moins un numéro obligatoires");
+    const donnees = {nom:nom.value.trim(), nums:propres};
+    if(NATIF){
+      if(!A.peutModifierContacts()){ A.autoriserModifierContacts(); return toast("Autorisez la modification des contacts, puis Enregistrer"); }
+      let r;
+      if(!k || !fiche){ const l=lieux[+selLieu.value||0]; r=A.creerContact(JSON.stringify({...donnees, compteType:l.type, compteNom:l.nom})); }
+      else if(selLieu.value!==""){ const l=lieux[+selLieu.value];
+        r=A.creerContact(JSON.stringify({...donnees, compteType:l.type, compteNom:l.nom}));
+        if(r==="ok"){ const s=A.supprimerFiches(String(fiche.id), JSON.stringify([fiche])); if(!s.startsWith("ok")) toast("Copié, mais l'ancienne fiche n'a pas pu être supprimée : "+s); } }
+      else r=A.modifierFiche(JSON.stringify({...donnees, id:fiche.id}));
+      if(r!=="ok") return toast("❌ "+r);
+    } else {
+      if(k) Object.assign(k,{nom:donnees.nom,num:propres[0].num}); else etat.contacts.push({id:Date.now(),nom:donnees.nom,num:propres[0].num});
+      if(fiche){ fiche.nom=donnees.nom; fiche.nums=propres.map(n=>n.num); if(selLieu.value!==""){ const l=lieux[+selLieu.value]; fiche.source=l.source; fiche.compte=l.nom; } }
+      else if(FICHES){ const l=lieux[+selLieu.value||0]; FICHES.push({id:Date.now(),contactId:Date.now(),nom:donnees.nom,source:l.source,compte:l.nom,nums:propres.map(n=>n.num)}); }
+    }
+    const c = cleNum(propres[0].num);
+    etat.meta[c] = Object.assign(etat.meta[c]||{}, {etiq:et.value, fav:fav.checked});
+    enregistrerPhoto(propres[0].num, tmp);
+    if(cle0 && cle0!==c && etat.meta[cle0]){ delete etat.meta[cle0]; }
+    if(!NATIF){ const kk = k || etat.contacts[etat.contacts.length-1]; kk.etiq=et.value; kk.fav=fav.checked; }
+    sauver(); fermerDlg(); FICHES=null; chargerNatif(); toutRafraichir(); toast(k?"✅ Contact modifié":"✅ Contact créé");
+  };
+  dialogue(h("h3",{},k?"✏️ "+k.nom:"➕ Nouveau contact"),
+    fiches.length>1 ? h("div",{class:"fiche",style:"font-size:.9em;margin-bottom:6px"},`Enregistré à ${fiches.length} endroits : `+fiches.map(libSource).join(" · ")) :
+      fiche ? h("div",{class:"astuce"},"Enregistré dans : "+libSource(fiche)) : "",
+    choixFiche ? h("label",{class:"champ"},h("span",{},"Fiche à modifier"),choixFiche) : "",
+    editeurPhoto(tmp, k?.num||"", k?.nom||""),
+    h("label",{class:"champ"},h("span",{},"Nom"),nom),
+    h("div",{class:"champ"},h("span",{style:"display:block;color:var(--texte2);margin-bottom:4px"},"Numéros"),zNums),
+    h("label",{class:"champ"},h("span",{},k?"Lieu d'enregistrement":"Enregistrer dans"),selLieu),
+    h("label",{class:"champ"},h("span",{},"Étiquette"),et), h("label",{class:"champ",style:"display:flex;align-items:center"},fav,"Favori ⭐"),
+    h("div",{class:"rangee",style:"justify-content:space-between"},
+      k ? h("button",{class:"btn rouge",onclick:()=>{
+            if(NATIF && fiches.length) return supprimerFiches(fiches, ()=>fermerDlg());
+            confirmer("Supprimer ce contact ?",k.nom,()=>{ etat.contacts=etat.contacts.filter(x=>x!==k); if(FICHES) FICHES=FICHES.filter(f=>!fiches.includes(f)); sauver(); toutRafraichir(); }); }},"🗑️ Supprimer") : h("span"),
+      h("span",{}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")," ", h("button",{class:"btn p",onclick:enregistrer},"Enregistrer"))));
 }
 
 /* ===================== Contacts du téléphone : lieu de stockage et doublons ===================== */
@@ -1900,6 +1954,7 @@ function vStockage(c){
     zone.append(h("div",{class:"astuce"},`${l.length} fiche(s)`));
     l.slice(0,400).forEach(f=>zone.append(h("div",{class:"ligneFiche"}, avatar(f.nums[0]||"", f.nom),
       h("div",{class:"info"}, h("b",{},f.nom), h("small",{},libSource(f)), h("small",{},f.nums.join(" · "))),
+      f.source!=="whatsapp" ? h("button",{class:"btn",title:"Modifier ou déplacer",onclick:()=>{ const kk=etat.contacts.find(x=>String(x.sysId)===String(f.contactId)) || etat.contacts.find(x=>f.nums.some(n=>memeNumero(n,x.num))) || {nom:f.nom,num:f.nums[0]||"",sysId:f.contactId}; dlgContact(kk); }},"✏️") : "",
       f.source!=="whatsapp" ? h("button",{class:"btn",style:"color:var(--danger)",title:"Supprimer cette fiche",onclick:()=>supprimerFiches([f])},"🗑️") : "")));
   }
   liste();

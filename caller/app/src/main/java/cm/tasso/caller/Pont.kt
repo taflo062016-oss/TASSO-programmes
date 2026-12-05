@@ -347,6 +347,12 @@ class Pont(private val a: MainActivity) {
         if (!ok(Manifest.permission.WRITE_CONTACTS)) "Autorisez d'abord la modification des contacts" else Stockage.supprimer(a, ids, fiches)
     @JavascriptInterface fun restaurerFiche(fiche: String): String =
         if (!ok(Manifest.permission.WRITE_CONTACTS)) "Autorisez d'abord la modification des contacts" else Stockage.restaurer(a, fiche)
+    @JavascriptInterface fun comptesContacts(): String = try { Stockage.comptes(a) } catch (_: Exception) { "[]" }
+    @JavascriptInterface fun detailFiche(id: String): String = try { Stockage.fiche(a, id.toLong()) } catch (_: Exception) { "{}" }
+    @JavascriptInterface fun creerContact(json: String): String =
+        if (!ok(Manifest.permission.WRITE_CONTACTS)) "Autorisez d'abord la modification des contacts" else Stockage.creer(a, json)
+    @JavascriptInterface fun modifierFiche(json: String): String =
+        if (!ok(Manifest.permission.WRITE_CONTACTS)) "Autorisez d'abord la modification des contacts" else Stockage.modifier(a, json)
     @JavascriptInterface fun sauvegardesContacts(): String = try { Stockage.sauvegardes() } catch (_: Exception) { "[]" }
 
     @JavascriptInterface fun copier(t: String) = ui(Unit) {

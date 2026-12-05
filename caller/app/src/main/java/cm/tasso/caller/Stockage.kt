@@ -82,6 +82,86 @@ object Stockage {
         c.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops); "ok"
     } catch (e: Exception) { "Restauration impossible : ${e.message}" }
 
+    private fun typeTel(t: String): Int = when (t.lowercase()) {
+        "domicile" -> CommonDataKinds.Phone.TYPE_HOME
+        "travail", "bureau" -> CommonDataKinds.Phone.TYPE_WORK
+        "autre" -> CommonDataKinds.Phone.TYPE_OTHER
+        else -> CommonDataKinds.Phone.TYPE_MOBILE
+    }
+    private fun libType(t: Int): String = when (t) {
+        CommonDataKinds.Phone.TYPE_HOME -> "Domicile"
+        CommonDataKinds.Phone.TYPE_WORK -> "Travail"
+        CommonDataKinds.Phone.TYPE_OTHER -> "Autre"
+        else -> "Mobile"
+    }
+
+    /** Lieux où l'on peut enregistrer : téléphone + comptes déjà présents (Google, SIM…). */
+    fun comptes(c: Context): String {
+        val l = JSONArray().put(JSONObject().put("source", "telephone").put("type", "").put("nom", ""))
+        val vus = HashSet<String>()
+        c.contentResolver.query(RawContacts.CONTENT_URI, arrayOf(RawContacts.ACCOUNT_TYPE, RawContacts.ACCOUNT_NAME),
+            RawContacts.DELETED + "=0", null, null)?.use { k ->
+            while (k.moveToNext()) {
+                val t = k.getString(0) ?: continue; val n = k.getString(1) ?: ""
+                val s = source(t)
+                if (s == "telephone" || s == "whatsapp" || !vus.add("$t|$n")) continue
+                l.put(JSONObject().put("source", s).put("type", t).put("nom", n))
+            }
+        }
+        return l.toString()
+    }
+
+    /** Détail d'une fiche : nom et numéros avec leur type. */
+    fun fiche(c: Context, id: Long): String {
+        val o = JSONObject().put("id", id).put("nums", JSONArray())
+        c.contentResolver.query(ContactsContract.Data.CONTENT_URI,
+            arrayOf(ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1, ContactsContract.Data.DATA2),
+            ContactsContract.Data.RAW_CONTACT_ID + "=?", arrayOf(id.toString()), null)?.use { d ->
+            while (d.moveToNext()) when (d.getString(0)) {
+                CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE -> o.put("nom", d.getString(1) ?: "")
+                CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> o.getJSONArray("nums").put(JSONObject().put("num", d.getString(1) ?: "").put("type", libType(d.getInt(2))))
+            }
+        }
+        return o.toString()
+    }
+
+    private fun lignes(ops: ArrayList<ContentProviderOperation>, f: JSONObject, rawId: Long?) {
+        fun ins() = if (rawId == null) ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                    else ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId)
+        ops.add(ins().withValue(ContactsContract.Data.MIMETYPE, CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE)
+            .withValue(CommonDataKinds.StructuredName.DISPLAY_NAME, f.optString("nom")).build())
+        val nums = f.optJSONArray("nums") ?: JSONArray()
+        for (i in 0 until nums.length()) {
+            val n = nums.optJSONObject(i) ?: JSONObject().put("num", nums.getString(i)).put("type", "Mobile")
+            if (n.optString("num").isBlank()) continue
+            ops.add(ins().withValue(ContactsContract.Data.MIMETYPE, CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                .withValue(CommonDataKinds.Phone.NUMBER, n.optString("num"))
+                .withValue(CommonDataKinds.Phone.TYPE, typeTel(n.optString("type"))).build())
+        }
+    }
+
+    /** Crée un contact dans le lieu choisi. f = {nom, nums:[{num,type}], compteType, compteNom} */
+    fun creer(c: Context, json: String): String = try {
+        val f = JSONObject(json)
+        val ops = ArrayList<ContentProviderOperation>()
+        val t = f.optString("compteType").ifBlank { null }; val n = f.optString("compteNom").ifBlank { null }
+        ops.add(ContentProviderOperation.newInsert(RawContacts.CONTENT_URI)
+            .withValue(RawContacts.ACCOUNT_TYPE, t).withValue(RawContacts.ACCOUNT_NAME, n).build())
+        lignes(ops, f, null)
+        c.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops); "ok"
+    } catch (e: Exception) { "Enregistrement impossible à cet endroit : ${e.message}" }
+
+    /** Modifie le nom et les numéros d'une fiche existante. */
+    fun modifier(c: Context, json: String): String = try {
+        val f = JSONObject(json); val id = f.getLong("id")
+        val ops = ArrayList<ContentProviderOperation>()
+        ops.add(ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
+            .withSelection(ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " IN (?,?)",
+                arrayOf(id.toString(), CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, CommonDataKinds.Phone.CONTENT_ITEM_TYPE)).build())
+        lignes(ops, f, id)
+        c.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops); "ok"
+    } catch (e: Exception) { "Modification impossible : ${e.message}" }
+
     fun sauvegardes(): String {
         val l = JSONArray()
         Coffre.dossier().listFiles { f -> f.name.startsWith("contacts-supprimes-") }?.sortedByDescending { it.name }?.take(20)?.forEach {
