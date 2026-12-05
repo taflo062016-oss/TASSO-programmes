@@ -19,8 +19,8 @@ body.theme-bleu{ --fond:#dce8f5; --surface:#f7fbff; --surface2:#e6f0fa; --texte:
 body.theme-noel{ --fond:#f4efe6; --surface:#fffdf8; --surface2:#f8ebe3; --texte:#2a1a12; --texte2:#6b4f40;
   --accent:#a4161a; --accent2:#1b7a3e; --ok:#1b7a3e; --bord:#e7d2c2; --or:#d4a017; }
 body.theme-noel #entete{background:linear-gradient(90deg,#8e1015,#b81d24 45%,#1b6b38);position:relative;overflow:hidden}
-body.theme-noel #entete::after{content:"🎄 Joyeuses fêtes";order:1;margin-left:auto;font-weight:400;font-size:.75em;opacity:.95;white-space:nowrap}
-body.theme-noel #entete .heure{order:2;margin-left:8px}
+body.theme-noel #entete::after{content:"🎄";order:1;margin-left:4px;font-weight:400;font-size:.75em;opacity:.95;white-space:nowrap}
+body.theme-noel #entete .heure{order:2;margin-left:4px}
 body.theme-noel .neige{position:absolute;top:-10px;color:#fff;opacity:.85;pointer-events:none;animation:tombe linear infinite;font-size:12px}
 @keyframes tombe{to{transform:translateY(60px) rotate(180deg)}}
 body.theme-noel .toolbar,body.theme-noel .fenetre{border-color:var(--or)}
@@ -42,7 +42,19 @@ input,select,textarea{font:inherit;color:var(--texte);background:var(--surface);
 html,body{height:100%}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 #entete{flex:none;height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--accent);color:#fff;font-weight:700;font-size:1.1em;z-index:960}
-#entete .heure{margin-left:auto;font-weight:400;opacity:.85;font-size:.85em}
+#entete .heure{font-weight:400;opacity:.85;font-size:.85em;white-space:nowrap}
+#entete .nomApp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#entete .fixes{margin-left:auto;display:flex;gap:4px;flex:none}
+#entete .fixes button{width:34px;height:32px;border:0;border-radius:8px;background:rgba(0,0,0,.18);font-size:18px;line-height:1;padding:0;display:grid;place-items:center}
+#entete .fixes button:active{background:rgba(255,255,255,.35)}
+#menubar .toolbar.dansMenus{flex:1 1 0;min-width:250px;margin:2px 0 2px 0;border:0;background:none;padding:2px 0;gap:1px}
+#menubar .toolbar.dansMenus button.outil{height:32px;min-width:22px;font-size:clamp(13px,4vw,18px)}
+#menubar .toolbar.dansMenus .poignee{padding:0 2px}
+#menubar .toolbar.dansMenus .fermer{padding:0 2px}
+.etroit #menubar .poignee{padding:0 2px}
+.etroit #menuListe .fleche{display:none}
+#menubar:has(.toolbar.dansMenus) .lecteur{flex-basis:100%;margin-left:0;order:5}
+.etroit #menuListe>button{padding:0 6px}
 #menubar{flex:none;order:2;display:flex;align-items:center;gap:2px;background:var(--surface);border-bottom:1px solid var(--bord);padding:0 4px;min-height:40px;position:relative;z-index:940;flex-wrap:wrap}
 #app.menusBas #menubar{order:6;border-top:1px solid var(--bord);border-bottom:0}
 #menubar .poignee{cursor:pointer;color:var(--texte2);padding:0 6px;font-size:18px}
@@ -101,7 +113,7 @@ html,body{height:100%}
 .fenetre.reduite{display:none}
 .fenetre[data-actif="1"]{border-color:var(--accent2)}
 .fenetre.cible{outline:3px dashed var(--accent2)}
-.fenetre .entete{display:flex;align-items:center;gap:6px;background:var(--surface2);border-bottom:1px solid var(--bord);padding:4px 6px 4px 12px;cursor:grab;touch-action:none;flex:none}
+.fenetre .entete{display:flex;align-items:center;gap:6px;background:var(--surface2);border-bottom:1px solid var(--bord);padding:1px 6px 1px 12px;cursor:grab;touch-action:none;flex:none}
 .fenetre .entete b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fenetre .entete button{width:34px;height:30px;border:0;border-radius:6px;background:none;font-size:14px}
 .fenetre .entete button:hover{background:var(--bord)}
@@ -165,12 +177,15 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .ligneFiche{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--bord)}
 .ligneFiche .info small{display:block;color:var(--texte2)}
 .ligneFiche.garde{background:rgba(46,125,50,.07)}
-.rangee .btnIco{padding:2px 3px;min-width:32px;min-height:40px;display:inline-grid;place-items:center;flex:1 1 0;max-width:64px;line-height:1;border:2px solid transparent;white-space:nowrap}
+.rangee .btnIco{padding:1px 3px;min-width:32px;min-height:34px;display:inline-grid;place-items:center;flex:1 1 0;max-width:64px;line-height:1;border:2px solid transparent;white-space:nowrap}
 .btnIco svg{width:28px;height:28px;display:block}
 .btnIco .emo{font-size:24px}
 .btnIco.p{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
 .btn.btnIco.p:not(.txt){background:var(--surface);color:var(--texte);border-width:3px}
-.rangee.filtresIco,.rangee.filtreConnu{flex-wrap:nowrap;gap:4px}
+.rangee.filtresIco,.rangee.filtreConnu{flex-wrap:nowrap;gap:4px;margin:3px 0}
+.rangee.filtresIco .btn,.rangee.filtreConnu .btn{min-height:34px;padding-top:1px;padding-bottom:1px}
+.filtreConnu+.rechWrap input,.filtreConnu+.rangee+.rechWrap input{padding-top:5px;padding-bottom:5px;min-height:0}
+.filtreConnu+.rechWrap,.filtreConnu+.rangee+.rechWrap{margin:2px 0}
 @media (max-width:380px){ .rangee.filtresIco .motAide{display:none} }
 .rangee .btnIco.txt{flex:none;max-width:none;padding:2px 8px}
 .rangee.filtresIco .btnAide{flex:none;white-space:nowrap;padding:6px 8px}
@@ -292,10 +307,12 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 <body>
 
 <div id="app">
-  <div id="entete">📞 TASSO' caller <span class="heure" id="heure"></span></div>
+  <div id="entete"><span class="nomApp">📞 TASSO' caller</span>
+    <span class="fixes"><button id="btnAssistantFixe" title="Assistant vocal" aria-label="Assistant vocal">🎤</button><button id="btnParamsFixe" title="Paramètres" aria-label="Paramètres">⚙️</button></span>
+    <span class="heure" id="heure"></span></div>
   <div id="menubar">
     <span class="poignee" title="Placer la barre de menus en haut ou en bas" id="poigneeMenus">⠿</span>
-    <div id="menuListe"><button id="btnMenu">☰ Menu ▾</button><div id="listeMenus"></div></div>
+    <div id="menuListe"><button id="btnMenu">☰ Menu<span class="fleche"> ▾</span></button><div id="listeMenus"></div></div>
     <div id="menus"></div>
   </div>
   <div id="dockHaut" class="dock"></div>
@@ -648,6 +665,8 @@ function construireMenus(){
   });
 }
 function fermerMenus(){ document.querySelectorAll(".menu.ouvert").forEach(m=>m.classList.remove("ouvert")); $("#listeMenus")?.classList.remove("on"); document.querySelectorAll(".choixDock").forEach(x=>x.remove()); }
+$("#btnAssistantFixe").addEventListener("click",()=>ouvrirAssistant(true));
+$("#btnParamsFixe").addEventListener("click",()=>ouvrir("params"));
 $("#btnMenu").addEventListener("click",e=>{ e.stopPropagation(); const o=$("#listeMenus").classList.contains("on"); fermerMenus(); if(!o) $("#listeMenus").classList.add("on"); });
 addEventListener("resize",()=>appliquerAffichage());
 setInterval(()=>{ const hh=$("#heure"); if(hh) hh.textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); },1000);
@@ -688,11 +707,11 @@ $("#poigneeMenus").addEventListener("click",e=>{ e.stopPropagation(); fermerMenu
 /* ===================== Barres d'outils déplaçables ===================== */
 const BARRES = {
   principale:{ titre:"Principale", outils:[
-    ["🎤","Assistant vocal",()=>ouvrirAssistant(true)],["⌨️","Clavier",()=>ouvrir("clavier")],["🕘","Journal d'appels",()=>ouvrir("journal")],
+    ["⌨️","Clavier",()=>ouvrir("clavier")],["🕘","Journal d'appels",()=>ouvrir("journal")],
     ["👥","Contacts",()=>ouvrir("contacts")],["🎙️","Enregistrements",()=>ouvrir("biblio")],
     ["🔍","Rechercher",()=>{ouvrir("biblio");setTimeout(()=>$("#rechBiblio")?.focus(),50);}],
     ["📝","Bloc-notes d'appels",()=>ouvrir("notes")],["🚫","Arnaques signalées",()=>ouvrir("arnaques")],
-    ["💾","Exporter une sauvegarde",()=>exporter()],["⚙️","Paramètres",()=>ouvrir("params")]]},
+    ["💾","Exporter une sauvegarde",()=>exporter()]]},
   appel:{ titre:"Appel", outils:[
     NATIF ? ["⌨️","Clavier",()=>ouvrir("clavier")] : ["📲","Simuler un appel de numéro inconnu",()=>appelEntrant("+237 6 51 23 45 67")],
     ["⭐","Favoris",()=>ouvrir("contacts")],["➕","Nouveau contact",()=>dlgContact()]]}
@@ -710,7 +729,9 @@ function construireBarres(){
     def.outils.forEach(([ic,tip,fn])=> tb.append(h("button",{class:"outil","data-tip":tip,"aria-label":tip,title:tip,onclick:fn},ic)));
     tb.append(h("button",{class:"fermer",title:"Fermer la barre (menu Affichage pour la rouvrir)",onclick:()=>basculerBarre(id)},"✕"));
     deplacerBarre(p, id, def.titre);
-    $(DOCKS[cfg.dock]||DOCKS.haut).append(tb);
+    const memeLigne = (cfg.dock==="haut" && !etat.menusBas) || (cfg.dock==="bas" && etat.menusBas);
+    if(memeLigne){ tb.classList.add("dansMenus"); $("#menubar").append(tb); }
+    else $(DOCKS[cfg.dock]||DOCKS.haut).append(tb);
   }
   if(typeof L!=="undefined" && L.el) lecPlacer();
 }
@@ -1337,7 +1358,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.28 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.29 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
