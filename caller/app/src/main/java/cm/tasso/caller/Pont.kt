@@ -74,7 +74,8 @@ class Pont(private val a: MainActivity) {
         val vus = HashSet<String>()
         a.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(ContactsContract.CommonDataKinds.Phone.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI), null, null,
+                ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
+                ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL), null, null,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { c ->
             while (c.moveToNext()) {
                 val num = c.getString(2) ?: continue
@@ -82,6 +83,10 @@ class Pont(private val a: MainActivity) {
                 if (!vus.add(cle)) continue
                 val o = JSONObject().put("id", c.getLong(0)).put("nom", c.getString(1) ?: num).put("num", num)
                 photo(c.getString(3))?.let { o.put("photo", it) }
+                try {
+                    val t = ContactsContract.CommonDataKinds.Phone.getTypeLabel(a.resources, c.getInt(4), c.getString(5) ?: "").toString()
+                    if (t.isNotBlank()) o.put("type", t)
+                } catch (_: Exception) { }
                 l.put(o)
             }
         }
@@ -276,6 +281,12 @@ class Pont(private val a: MainActivity) {
             tts = android.speech.tts.TextToSpeech(a) { st ->
                 if (st == android.speech.tts.TextToSpeech.SUCCESS) {
                     tts?.language = java.util.Locale.FRANCE; ttsPret = true
+                    // Prévenir l'interface quand la voix a fini (pour réécouter après une question)
+                    tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                        override fun onStart(id: String?) { }
+                        override fun onDone(id: String?) { Telephonie.emettre(JSONObject().put("type", "voixFinie")) }
+                        @Deprecated("ancienne signature") override fun onError(id: String?) { Telephonie.emettre(JSONObject().put("type", "voixFinie")) }
+                    })
                     enAttenteVoix?.let { tts?.speak(it, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "tasso") }
                     enAttenteVoix = null
                 }
