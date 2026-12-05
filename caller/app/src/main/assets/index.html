@@ -108,6 +108,28 @@ html,body{height:100%}
 /* Fenêtres en mosaïque : elles se partagent l'espace, aucune ne cache l'autre */
 #bureau{flex:1;min-width:0;min-height:0;display:flex;gap:6px;padding:6px;overflow:auto}
 #bureau.colonne{flex-direction:column}
+#tableauBord{flex:1;min-width:0;overflow:auto;padding:2px}
+.enteteTB{font-weight:700;font-size:1.1em;margin:2px 4px 8px;display:flex;flex-direction:column}
+.enteteTB small{font-weight:400;font-size:.75em;color:var(--texte2)}
+.grilleTB{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.carteStat{background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);padding:8px 10px;min-width:0}
+.titreStat{font-weight:700;margin-bottom:6px;color:var(--accent2)}
+.grilleChiffres{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center}
+.chiffreStat{background:var(--surface2);border-radius:8px;padding:4px 2px;min-width:0;display:flex;flex-direction:column}
+.chiffreStat b{font-size:1.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chiffreStat small{font-size:.72em;color:var(--texte2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cliquable{cursor:pointer}.cliquable:active{filter:brightness(.9)}
+.ligneStat{font-size:.85em;color:var(--texte2);margin-top:5px}
+.barresStat{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.barreStat{display:grid;grid-template-columns:minmax(0,40%) 1fr auto;gap:6px;align-items:center;font-size:.85em}
+.libB{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pisteB{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}.pisteB i{display:block;height:100%;border-radius:5px}
+.valB{color:var(--texte2);white-space:nowrap}
+.colsStat{display:flex;align-items:flex-end;gap:2px;height:90px}
+.colStat{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;height:100%}
+.barV{flex:1;width:100%;display:flex;align-items:flex-end}.barV i{display:block;width:100%;border-radius:3px 3px 0 0;min-height:2px;opacity:.75}
+.barV.fort i{opacity:1}
+.colStat small{font-size:.65em;color:var(--texte2);height:1.2em;white-space:nowrap}
 .fenetre{flex:1 1 0;min-width:0;min-height:120px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--bord);border-radius:var(--rayon);box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden}
 .fenetre.max{flex-grow:2.5}
 .fenetre.reduite{display:none}
@@ -840,6 +862,7 @@ function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.a
 function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
 const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",notes:"Notes",params:"Réglages",config:"Config.",rappels:"Rappels",historique:"Historique",arnaques:"Arnaques",apropos:"À propos",contacts:"Contacts",clavier:"Clavier"};
 function taches(){
+  majTableau();
   const z=$("#taches"); z.innerHTML="";
   z.append(h("button",{class:"accueil",onclick:()=>{ Object.entries(FEN).forEach(([id,f])=>{ if(id!=="clavier") f.classList.add("reduite"); }); ouvrir("clavier"); }},"🏠 "+T("accueil")));
   for(const [id,f] of Object.entries(FEN)){
@@ -857,7 +880,90 @@ function rafraichir(id){
   if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
   ({stockage:vStockage,rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
-const toutRafraichir = ()=> Object.keys(FEN).forEach(rafraichir);
+const toutRafraichir = ()=>{ Object.keys(FEN).forEach(rafraichir); majTableau(); };
+
+/* ===================== Tableau de bord : s'affiche quand aucune fenêtre n'est visible ===================== */
+function majTableau(){
+  const b=$("#bureau"); if(!b) return;
+  let tb=$("#tableauBord");
+  const vide = !Object.values(FEN).some(f=>!f.classList.contains("reduite"));
+  if(!vide){ tb?.remove(); return; }
+  if(!tb){ tb=h("div",{id:"tableauBord"}); b.append(tb); }
+  const y=tb.scrollTop; tb.innerHTML=""; dessinerTableau(tb); tb.scrollTop=y;
+}
+const volCourt = s=>{ s=Math.round(s||0); const hh=Math.floor(s/3600), m=Math.floor(s%3600/60); return hh ? `${hh} h ${String(m).padStart(2,"0")}` : m ? `${m} min` : `${s} s`; };
+function dessinerTableau(z){
+  const J = etat.journal, jour=86400e3, maint=Date.now();
+  const debJour = new Date(); debJour.setHours(0,0,0,0); const d0=debJour.getTime();
+  const debSem = d0 - ((debJour.getDay()+6)%7)*jour;
+  const debMois = new Date(debJour.getFullYear(), debJour.getMonth(), 1).getTime();
+  const cpt = l => ({ n:l.length, ent:l.filter(j=>j.sens==="entrant").length, sor:l.filter(j=>j.sens==="sortant").length,
+    man:l.filter(j=>j.sens==="manqué").length, blo:l.filter(j=>j.sens==="bloqué").length, vol:l.reduce((t,j)=>t+(j.duree||0),0) });
+  const tout=cpt(J), auj=cpt(J.filter(j=>j.date>=d0)), sem=cpt(J.filter(j=>j.date>=debSem)), mois=cpt(J.filter(j=>j.date>=debMois));
+  const carte = (titre, ...contenu)=> h("div",{class:"carteStat"}, h("div",{class:"titreStat"},titre), ...contenu);
+  const chiffre = (v, lib, coul, clic)=> h("div",{class:"chiffreStat"+(clic?" cliquable":""),onclick:clic||null}, h("b",{style:coul?`color:${coul}`:""},String(v)), h("small",{},lib));
+  const ouvreJ = f=>()=>{ vJournal.f=f; ouvrir("journal"); };
+  const periode = (titre,c)=> carte(titre,
+    h("div",{class:"grilleChiffres"},
+      chiffre(c.n,"appels"), chiffre(c.ent,"entrants","#3a87d6",ouvreJ("entrant")), chiffre(c.sor,"sortants","#43a047",ouvreJ("sortant")), chiffre(c.man,"manqués","#e53935",ouvreJ("manqué"))),
+    h("div",{class:"ligneStat"},`⏱️ Durée totale : ${fmtVolume(c.vol)}${c.n?` · moyenne ${fmtVolume(c.vol/Math.max(1,c.ent+c.sor))}`:""}`));
+  // barres horizontales
+  const barres = (lignes, coul)=>{ const mx=Math.max(1,...lignes.map(l=>l[1]));
+    return h("div",{class:"barresStat"}, ...lignes.map(([lib,v,txt,clic])=> h("div",{class:"barreStat"+(clic?" cliquable":""),onclick:clic||null},
+      h("span",{class:"libB",title:lib},lib), h("span",{class:"pisteB"}, h("i",{style:`width:${Math.round(v/mx*100)}%;background:${coul}`})), h("span",{class:"valB"},txt??String(v))))); };
+  // colonnes verticales
+  const colonnes = (vals, libs, coul, marque)=>{ const mx=Math.max(1,...vals);
+    return h("div",{class:"colsStat"}, ...vals.map((v,i)=> h("div",{class:"colStat",title:`${libs[i]} : ${v}`},
+      h("span",{class:"barV"+(i===marque?" fort":"")}, h("i",{style:`height:${Math.round(v/mx*100)}%;background:${coul}`})), h("small",{},libs[i])))); };
+
+  z.append(h("div",{class:"enteteTB"},"📊 Tableau de bord", h("small",{},"Touchez un chiffre ou un nom pour ouvrir le détail")));
+  const g=h("div",{class:"grilleTB"}); z.append(g);
+  g.append(periode("Aujourd'hui",auj), periode("Cette semaine",sem), periode("Ce mois-ci",mois));
+
+  // tout le journal
+  const connus = J.filter(j=>contactParNum(j.num)).length;
+  g.append(carte("Tout le journal",
+    h("div",{class:"grilleChiffres"}, chiffre(tout.n,"appels"), chiffre(tout.blo,"bloqués","#e53935",ouvreJ("bloqué")), chiffre(J.filter(j=>j.archive).length,"archivés"), chiffre(volCourt(tout.vol),"au total")),
+    barres([["👤 Contacts",connus,null,()=>{ vJournal.connu="contacts"; vJournal.f="tous"; ouvrir("journal"); }],["❓ Inconnus",J.length-connus,null,()=>{ vJournal.connu="inconnus"; vJournal.f="tous"; ouvrir("journal"); }]],"var(--accent2)"),
+    J.length ? h("div",{class:"ligneStat"},`📅 Du ${new Date(Math.min(...J.map(j=>j.date))).toLocaleDateString("fr-FR")} au ${new Date(Math.max(...J.map(j=>j.date))).toLocaleDateString("fr-FR")}`) : ""));
+
+  // classements par appelant
+  const parNum = new Map();
+  J.forEach(j=>{ const k=cleNum(j.num)||"masque"; const o=parNum.get(k)||{num:j.num,contact:j.contact,n:0,vol:0,man:0}; o.n++; o.vol+=j.duree||0; if(j.sens==="manqué") o.man++; parNum.set(k,o); });
+  const pers=[...parNum.values()];
+  const hist = o=>()=>{ vHistorique.num=o.num; vHistorique.sens="tous"; ouvrir("historique"); };
+  const nomC = o=> nomPour(o.contact,o.num)||"Numéro masqué";
+  if(pers.length){
+    g.append(carte("🏆 Les plus appelés", barres(pers.sort((a,b)=>b.n-a.n).slice(0,6).map(o=>[nomC(o),o.n,null,hist(o)]),"#3a87d6")));
+    g.append(carte("⏱️ Plus longues conversations", barres(pers.slice().sort((a,b)=>b.vol-a.vol).slice(0,6).filter(o=>o.vol).map(o=>[nomC(o),o.vol,fmtVolume(o.vol),hist(o)]),"#43a047")));
+    const manq=pers.filter(o=>o.man).sort((a,b)=>b.man-a.man).slice(0,5);
+    if(manq.length) g.append(carte("❌ Appels manqués de…", barres(manq.map(o=>[nomC(o),o.man,null,hist(o)]),"#e53935")));
+    const long=J.reduce((m,j)=>(j.duree||0)>(m?.duree||0)?j:m,null);
+    if(long && long.duree) g.append(carte("📞 Record", h("div",{class:"ligneStat"},`Plus long appel : ${fmtVolume(long.duree)}`), h("div",{class:"ligneStat cliquable",onclick:hist(long)},`avec ${nomPour(long.contact,long.num)} le ${fmtDate(long.date)}`),
+      h("div",{class:"ligneStat"},`${pers.length} correspondant(s) différent(s)`)));
+  }
+  // 14 derniers jours
+  const j14=[...Array(14)].map((_,i)=>{ const d=d0-(13-i)*jour; return J.filter(j=>j.date>=d && j.date<d+jour).length; });
+  const l14=[...Array(14)].map((_,i)=>{ const d=new Date(d0-(13-i)*jour); return i%2?"":String(d.getDate()); });
+  g.append(carte("📈 14 derniers jours", colonnes(j14,l14,"var(--accent2)",13)));
+  // heures et jours
+  const hrs=Array(24).fill(0), jrs=Array(7).fill(0);
+  J.forEach(j=>{ const d=new Date(j.date); hrs[d.getHours()]++; jrs[(d.getDay()+6)%7]++; });
+  const hMax=hrs.indexOf(Math.max(...hrs)), jMax=jrs.indexOf(Math.max(...jrs));
+  const NJ=["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"];
+  g.append(carte("🕐 Heures d'appel", colonnes(hrs, hrs.map((_,i)=>i%3?"":String(i)), "#8e6bd6", J.length?hMax:-1),
+    J.length ? h("div",{class:"ligneStat"},`Heure la plus chargée : ${hMax} h – ${hMax+1} h`) : ""));
+  g.append(carte("📆 Jours de la semaine", colonnes(jrs, NJ, "#f39c12", J.length?jMax:-1),
+    J.length ? h("div",{class:"ligneStat"},`Jour le plus chargé : ${["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"][jMax]}`) : ""));
+  // enregistrements, contacts, divers
+  const E=etat.enreg||[];
+  g.append(carte("🎙️ Enregistrements",
+    h("div",{class:"grilleChiffres"}, chiffre(E.length,"fichiers",null,()=>ouvrir("biblio")), chiffre(volCourt(E.reduce((t,e)=>t+(e.duree||0),0)),"d'écoute"),
+      chiffre(E.filter(e=>e.date>=debMois).length,"ce mois"), chiffre(J.length?Math.round(J.filter(j=>j.enreg).length/J.length*100)+" %":"0 %","des appels"))));
+  g.append(carte("👥 Contacts et divers",
+    h("div",{class:"grilleChiffres"}, chiffre(etat.contacts.length,"contacts",null,()=>ouvrir("contacts")), chiffre(etat.contacts.filter(k=>k.fav).length,"favoris",null,()=>ouvrir("contacts")),
+      chiffre((etat.notes||[]).length,"notes",null,()=>ouvrir("notes")), chiffre((etat.arnaques||[]).length,"arnaques",(etat.arnaques||[]).length?"#e53935":null,()=>ouvrir("arnaques")))));
+}
 
 /* ===================== Recherche sans accents, avec propositions ===================== */
 var sansAccent = t => (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’']/g," ").replace(/\s+/g," ").trim();
@@ -1382,7 +1488,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.30 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.31 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
