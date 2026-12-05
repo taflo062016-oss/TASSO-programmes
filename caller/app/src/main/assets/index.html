@@ -165,6 +165,12 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .ligneFiche{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--bord)}
 .ligneFiche .info small{display:block;color:var(--texte2)}
 .ligneFiche.garde{background:rgba(46,125,50,.07)}
+.aideJournal{background:var(--surface2);border:1px solid var(--accent2);border-left:4px solid var(--accent2);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.9em;color:var(--texte2);transition:transform .4s ease-in,opacity .4s ease-in;transform-origin:top right}
+.aideJournal>div{margin:2px 0}
+.aideJournal.replier{transform:scale(.1) translate(40%,-80%);opacity:0}
+.btnAide.clignote{animation:clignoteJaune .7s ease-in-out 5}
+@keyframes clignoteJaune{0%,100%{background:var(--surface2);transform:translateY(0)}40%{background:#ffd54f;color:#222;transform:translateY(-5px)}60%{background:#ffd54f;color:#222;transform:translateY(0)}80%{transform:translateY(-2px)}}
+.compteur{min-width:28px;height:28px;border-radius:14px;background:var(--accent2);color:#fff;display:grid;place-items:center;font-size:.8em;font-weight:700;padding:0 6px;flex:none}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
 .statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
 .statsAppels th{color:var(--texte2);font-weight:600}
@@ -777,7 +783,7 @@ function echangerFenetres(f, ent){
     addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
   });
 }
-function fermer(id){ FEN[id]?.remove(); delete FEN[id]; taches(); }
+function fermer(id){ FEN[id]?.remove(); delete FEN[id]; if(id==="journal"){ clearTimeout(vJournal.aideT); vJournal.aideInit=false; vJournal.clignote=false; } taches(); }
 function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1"; taches(); }
 function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
 const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",notes:"Notes",params:"Réglages",config:"Config.",rappels:"Rappels",historique:"Historique",arnaques:"Arnaques",apropos:"À propos",contacts:"Contacts",clavier:"Clavier"};
@@ -951,7 +957,24 @@ function vJournal(c){
   const filtres = h("div",{class:"rangee"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
-  c.append(filtres, h("div",{class:"astuce"},"Touchez la photo pour les actions · touchez la ligne pour appeler · glissez vers la droite pour supprimer"));
+  filtres.append(
+    h("button",{class:"btn"+(vJournal.compact?" p":""),title:"Une seule ligne par appelant",onclick:()=>{ vJournal.compact=!vJournal.compact; vJournal.ouvert=null; rafraichir("journal"); }},"🗜️ Compact"),
+    h("button",{class:"btn btnAide"+(vJournal.clignote?" clignote":""),id:"btnAideJournal",title:"Aide",onclick:()=>{ clearTimeout(vJournal.aideT); vJournal.aide="ouvert"; vJournal.clignote=false; listeJ(); }},"❓ Aide"));
+  c.append(filtres);
+  // Aide : affichée à l'ouverture, repliée dans le bouton au bout de 10 s (sauf si « ne plus afficher »)
+  if(!vJournal.aideInit){
+    vJournal.aideInit = true;
+    vJournal.aide = etat.reglages.masquerAideJournal ? "replie" : "auto";
+    if(vJournal.aide==="auto") vJournal.aideT = setTimeout(replierAide, 10000);
+  }
+  function replierAide(){
+    if(vJournal.aide!=="auto") return;
+    const p = $("#aideJournal");
+    vJournal.aide = "replie"; vJournal.clignote = true;
+    const fin = ()=>{ if(!FEN.journal) return; rafraichir("journal");
+      setTimeout(()=>{ vJournal.clignote=false; $("#btnAideJournal")?.classList.remove("clignote"); }, 3600); };   // 5 clignotements de 0,7 s
+    if(p){ p.classList.add("replier"); setTimeout(fin, 450); } else fin();
+  }
   const zoneJ = h("div"); c.append(zoneJ);
   listeJ();
   function listeJ(){
@@ -960,9 +983,23 @@ function vJournal(c){
   const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f) && trouve(q, nomPour(j.contact,j.num), j.num))
       .sort((a,b)=>b.date-a.date);
   const nbArch = etat.journal.filter(j=>j.archive).length;
-  c.append(h("div",{class:"astuce"},`${l.length} appel(s) affiché(s)${nbArch?` · ${nbArch} conservé(s) dans l'archive TASSO' caller`:""}`));
+  // groupes par appelant (mode compact)
+  let groupes = null;
+  if(vJournal.compact){ const m=new Map(); l.forEach(j=>{ const k=cleNum(j.num)||"masque"; if(!m.has(k)) m.set(k,[]); m.get(k).push(j); }); groupes=[...m.values()]; }
+  const total = groupes ? groupes.length : l.length;
+  if(vJournal.aide==="auto" || vJournal.aide==="ouvert"){
+    c.append(h("div",{class:"aideJournal",id:"aideJournal"},
+      h("div",{},vJournal.compact ? "Mode compact : une ligne par appelant. Touchez la photo pour voir tout l'historique de ce numéro · touchez la ligne pour appeler · glissez vers la droite pour supprimer tous ses appels."
+        : "Touchez la photo pour les actions · touchez la ligne pour appeler · glissez vers la droite pour supprimer."),
+      h("div",{},`${l.length} appel(s)${groupes?` de ${groupes.length} appelant(s)`:" affiché(s)"}${nbArch?` · ${nbArch} conservé(s) dans l'archive TASSO' caller`:""}`),
+      total>300 && !q ? h("div",{},"Seuls les 300 plus récents sont affichés : utilisez la recherche ou « Regrouper » pour les plus anciens.") : "",
+      h("div",{class:"rangee",style:"justify-content:flex-end;margin:6px 0 0"},
+        h("button",{class:"btn",onclick:()=>{ etat.reglages.masquerAideJournal=true; sauver(); clearTimeout(vJournal.aideT); vJournal.aide="replie"; listeJ(); toast("L'aide ne s'ouvrira plus seule : touchez ❓ Aide pour la revoir"); }},"Ne plus afficher ce message"),
+        h("button",{class:"btn p",onclick:()=>{ clearTimeout(vJournal.aideT); vJournal.aide="replie"; listeJ(); }},"Fermer"))));
+  }
   if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel."));
-  if(l.length>300 && !q){ c.append(h("div",{class:"astuce"},"Seuls les 300 plus récents sont affichés : utilisez la recherche ou « Regrouper » pour les plus anciens.")); l.length=300; }
+  if(groupes){ dessinerCompact(c, groupes, q); return; }
+  if(l.length>300 && !q) l.length=300;
   l.forEach(j=>{
     const [ico] = SENS[j.sens]||["•"];
     const nom = (arnaquePour(j.num)?"⚠️ ":"")+nomPour(j.contact,j.num);
@@ -998,6 +1035,28 @@ function vJournal(c){
     c.append(bloc);
   });
   }
+}
+
+/* Journal compact : une ligne par appelant */
+function dessinerCompact(c, groupes, q){
+  if(groupes.length>300 && !q) groupes.length=300;
+  groupes.forEach(g=>{
+    const j = g[0];   // appel le plus récent
+    const nom = (arnaquePour(j.num)?"⚠️ ":"")+nomPour(j.contact,j.num||"Numéro masqué");
+    const ent = g.filter(x=>x.sens!=="sortant").length, sor = g.length-ent;
+    const vol = g.reduce((t,x)=>t+(x.duree||0),0);
+    const av = avatar(j.num, nom); av.title = "Historique de ce numéro";
+    const ligne = h("div",{class:"ligne glissable"},
+      av,
+      h("div",{class:"info"}, h("div",{},`${nom}`),
+        h("small",{},`${(SENS[j.sens]||["•"])[0]} ${fmtDate(j.date)} · ${g.length} appel${g.length>1?"s":""} (↙️ ${ent} · ↗️ ${sor})${vol?" · "+fmtVolume(vol):""}${g.some(x=>x.enreg)?" · 🎙️":""}`)),
+      h("span",{class:"compteur"}, String(g.length)));
+    rendreGlissable(ligne, ()=>supprimerAppels(g), ev=>{
+      if(ev && ev.target.closest(".avatar")){ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }
+      else if(j.num) demarrerAppel(j.contact, j.num, "sortant");
+    });
+    c.append(h("div",{class:"blocAppel"}, h("div",{class:"fondSuppr"},`🗑️ Supprimer ses ${g.length} appel(s)`), ligne));
+  });
 }
 
 /* Historique d'un numéro (ouvert par « Regrouper ») */
@@ -1254,7 +1313,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.26 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.27 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
