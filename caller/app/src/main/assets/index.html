@@ -1232,7 +1232,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.21 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.22 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1976,16 +1976,20 @@ const finNum = n => chiffres(n).slice(-2).split("").join(" ");
 function libChoix(k){ return `${k.nom}${k.type?" – "+k.type:""} · se termine par ${chiffres(k.num).slice(-2)}`; }
 function proposerChoix(ks, action){
   attenteChoix = { ks, action };
-  const dire = ks.length===ks.filter(k=>k.nom===ks[0].nom).length
-    ? `${ks[0].nom} a ${ks.length} numéros. ` + ks.map((k,i)=>`${ORDINAUX[i]?ORDINAUX[i][0].replace("deuxieme","deuxième").replace("troisieme","troisième").replace("quatrieme","quatrième").replace("cinquieme","cinquième").replace("sixieme","sixième"):"numéro "+(i+1)}${k.type?", "+k.type:""}, se terminant par ${finNum(k.num)}`).join(" ; ") + ". Lequel ?"
-    : `J'ai trouvé ${ks.length} contacts : ${ks.map(k=>k.nom).join(", ")}. Lequel ?`;
+  const memeNom = ks.every(k=>sansAccent(k.nom)===sansAccent(ks[0].nom));
+  const choixDits = ks.length===2 ? "le 1 ou le 2" : ks.slice(0,-1).map((_,i)=>"le "+(i+1)).join(", ")+" ou le "+ks.length;
+  const dire = memeNom
+    ? `${ks[0].nom} a ${ks.length} numéros. ` + ks.map((k,i)=>`${i+1} : ${k.type?k.type+", ":""}se terminant par ${finNum(k.num)}`).join(" ; ") + `. Dites ${choixDits}.`
+    : `J'ai trouvé ${ks.length} contacts. ` + ks.map((k,i)=>`${i+1} : ${k.nom}`).join(" ; ") + `. Dites ${choixDits}.`;
   repondre(dire, h("div",{style:"display:flex;flex-direction:column;gap:6px;margin-top:6px"},
+    memeNom ? h("div",{class:"avecIco",style:"font-weight:700"}, avatar(ks[0].num, ks[0].nom), ks[0].nom) : "",
     ...ks.slice(0,6).map((k,i)=>h("button",{class:"btn choixNum",onclick:()=>{ attenteChoix=null; action(k); }},
-      h("b",{},`${i+1}. 📞 ${k.nom}`), h("small",{},`${k.type?k.type+" · ":""}${k.num}`))),
-    h("small",{class:"astuce"},"Dites « le premier », « le deuxième »…, « mobile », « celui qui finit par 45 », ou « annule ».")), true);
+      h("b",{},`${i+1}) 📞 ${memeNom ? (k.type||"Numéro "+(i+1)) : k.nom}`), h("small",{},`${!memeNom && k.type?k.type+" · ":""}${k.num}`))),
+    h("small",{class:"astuce"},"Dites « le 1 », « le 2 »… (ou « le premier », « mobile », « celui qui finit par 45 »), ou « annule ».")), true);
 }
 function reponseChoix(t){
   const {ks, action} = attenteChoix;
+  t = t.replace(/[()]/g," ").replace(/\bnumero\b/g," ").replace(/\s+/g," ").trim();
   if(/annul|aucun|ferme|stop|laisse/.test(t)){ attenteChoix=null; return repondre("D'accord, j'annule."), true; }
   let k = null;
   if(/dernier/.test(t)) k = ks[ks.length-1];
@@ -2028,8 +2032,8 @@ function commandeVocale(brut){
     const ks = trouverContacts(t.replace(/^(appel|appelle|appeler|telephone a|telephone|compose)\s*/,""));
     if(!ks.length) return repondre("Je ne trouve pas ce contact.");
     const appelerK = k=>{ repondre("J'appelle "+k.nom+(k.type?", "+k.type:"")+"."); setTimeout(()=>{ fermerAssistant(); demarrerAppel(k.id,k.num,"sortant"); },1400); };
-    const memeNom = ks.every(k=>sansAccent(k.nom)===sansAccent(ks[0].nom));
-    if(ks.length>1 && memeNom) return appelerK(meilleurNumero(ks));
+    // ks ne contient qu'une entrée par numéro : même nom + même numéro => appel direct ;
+    // même nom + numéros différents => liste numérotée « le 1, le 2… »
     if(ks.length>1) return proposerChoix(ks, appelerK);
     repondre("J'appelle "+ks[0].nom+"."); return setTimeout(()=>{ fermerDlg(); assistOuvert=false; demarrerAppel(ks[0].id,ks[0].num,"sortant"); },1200);
   }
