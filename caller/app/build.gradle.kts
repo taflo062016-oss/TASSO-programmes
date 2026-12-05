@@ -11,8 +11,8 @@ android {
         applicationId = "cm.tasso.caller"
         minSdk = 31
         targetSdk = 34
-        versionCode = 25
-        versionName = "1.24-fr"
+        versionCode = 26
+        versionName = "1.25-fr"
     }
 
     signingConfigs {

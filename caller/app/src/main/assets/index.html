@@ -141,6 +141,10 @@ html,body{height:100%}
 .assistListe{margin:6px 0 0;padding-left:18px;font-size:.9em}
 .exemples{margin:8px 0;font-size:.9em} .exemples summary{cursor:pointer;color:var(--accent2);font-weight:600}
 .microAppel{position:absolute;top:10px;right:12px;width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px}
+.avisCasque{position:absolute;top:8px;left:10px;right:10px;z-index:5;background:#fff3c4;color:#4a3b00;border:2px solid #f9a825;border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:.92em;animation:descend .3s ease-out;transition:opacity .4s,transform .4s}
+.avisCasque.fin{opacity:0;transform:translateY(-20px)}
+.avisCasque .btn{background:#fff;color:#4a3b00;border:1px solid #e0c060}
+@keyframes descend{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
 .btnRefusMsg{border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;border-radius:22px;padding:10px 18px;font-weight:600}
 .bulleSms{max-width:85%;margin:4px 0;padding:6px 10px;border-radius:12px;background:var(--surface2);border:1px solid var(--bord)}
 .bulleSms.envoye{margin-left:auto;background:#e3f2e7;border-color:#b7dcc2}
@@ -933,7 +937,7 @@ function rendreGlissable(ligne, surGlisse, surToucher){
     if(!suivi) return; suivi=false;
     ligne.style.transition="transform .2s";
     if(bouge && dx>ligne.offsetWidth*.35){ ligne.style.transform="translateX(110%)"; setTimeout(surGlisse,180); }
-    else { ligne.style.transform=""; ligne.classList.remove("vaSupprimer"); if(!bouge && e.type==="pointerup" && !e.target.closest("button")) surToucher(); }
+    else { ligne.style.transform=""; ligne.classList.remove("vaSupprimer"); if(!bouge && e.type==="pointerup" && !e.target.closest("button")) surToucher(e); }
   };
   ligne.addEventListener("pointerup", fin); ligne.addEventListener("pointercancel", fin);
 }
@@ -946,7 +950,7 @@ function vJournal(c){
   const filtres = h("div",{class:"rangee"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(h("button",{class:"btn"+(f===x?" p":""),onclick:()=>{ vJournal.f=x; rafraichir("journal"); }}, x==="tous"?"Tous":x[0].toUpperCase()+x.slice(1)+"s")));
-  c.append(filtres, h("div",{class:"astuce"},"Touchez un appel pour ses actions · glissez-le vers la droite pour le supprimer"));
+  c.append(filtres, h("div",{class:"astuce"},"Touchez la photo pour les actions · touchez la ligne pour appeler · glissez vers la droite pour supprimer"));
   const zoneJ = h("div"); c.append(zoneJ);
   listeJ();
   function listeJ(){
@@ -968,7 +972,11 @@ function vJournal(c){
       avatar(j.num, nom),
       h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`,
         j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "")));
-    rendreGlissable(ligne, ()=>supprimerAppel(j), ()=>{ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); });
+    // photo / avatar : actions ; reste de la ligne : appel immédiat
+    rendreGlissable(ligne, ()=>supprimerAppel(j), ev=>{
+      if(ev && ev.target.closest(".avatar")){ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); }
+      else demarrerAppel(j.contact, j.num, "sortant");
+    });
     bloc.append(h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne);
     if(ouvert){
       const reg = h("button",{class:"action",title:"Regrouper : historique de ce numéro",onclick:()=>{ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }});
@@ -1196,6 +1204,10 @@ function vParams(c){
     h("h4",{},"🎤 Assistant vocal"),
     chk("voix","Lire les réponses de l'assistant à voix haute"),
     blocMessages(),
+    h("h4",{},"🎧 Casque et Bluetooth"),
+    (()=>{ const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!etat.reglages.masquerAvisCasque;
+      i.addEventListener("change",()=>{ etat.reglages.masquerAvisCasque=!i.checked; sauver(); });
+      return h("label",{class:"champ",style:"display:flex;align-items:center"},i,"Avertir quand un casque ou le Bluetooth risque d'empêcher l'enregistrement"); })(),
     h("h4",{},"📲 Appels entrants"),
     chk("autoInconnus","Enregistrer automatiquement les appels entrants des numéros inconnus"),
     chk("bloquerArnaques","Bloquer automatiquement les numéros signalés comme arnaque (sinon : alerte rouge)"),
@@ -1241,7 +1253,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.24 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.25 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1399,6 +1411,19 @@ function afficherAppel(){
 let ctxAudio=null;
 function bip(){ try{ ctxAudio=ctxAudio||new AudioContext(); const o=ctxAudio.createOscillator(), g=ctxAudio.createGain();
   o.frequency.value=941; g.gain.value=.05; o.connect(g); g.connect(ctxAudio.destination); o.start(); o.stop(ctxAudio.currentTime+.08); }catch(e){} }
+/* Avis : avec un casque filaire ou Bluetooth, la voix de l'interlocuteur risque de ne pas être enregistrée */
+function avisCasque(route){
+  if(!appel || appel.avisCasque || etat.reglages.masquerAvisCasque) return;
+  if(route!=="bluetooth" && route!=="casque") return;
+  appel.avisCasque = true;
+  const z = h("div",{class:"avisCasque"},
+    h("div",{}, `⚠️ ${route==="bluetooth"?"Bluetooth":"Casque branché"} : la voix de votre interlocuteur risque de ne pas être enregistrée. Pour un enregistrement complet, utilisez l'écouteur du téléphone ou le haut-parleur.`),
+    h("div",{class:"rangee",style:"justify-content:flex-end;margin:6px 0 0"},
+      h("button",{class:"btn",onclick:()=>{ etat.reglages.masquerAvisCasque=true; sauver(); z.remove(); toast("Ce message ne s'affichera plus (réactivable dans Paramètres)"); }},"Ne plus afficher ce message"),
+      h("button",{class:"btn",onclick:()=>z.remove()},"OK")));
+  $("#ecranAppel").append(z);
+  setTimeout(()=>{ z.classList.add("fin"); setTimeout(()=>z.remove(),400); }, 10000);
+}
 /* Passer de l'appel téléphonique à WhatsApp */
 function basculerWA(){
   const num = appel.num, n = nomPour(appel.contact, num), connu = surWhatsApp(num);
@@ -1694,6 +1719,7 @@ window.tasso = {
       if(e.etat==="actif" && !appel.actif){ appel.actif=true; appel.debut=e.debut||Date.now(); }
       appel.rec=!!e.rec; appel.attente = e.etat==="attente"; appel.maj && appel.maj(); majChrono();
     }
+    if(e.route) avisCasque(e.route);
   },
   retour(){
     if($("#voile").classList.contains("on")){ confirmerAbandon(); return "ok"; }

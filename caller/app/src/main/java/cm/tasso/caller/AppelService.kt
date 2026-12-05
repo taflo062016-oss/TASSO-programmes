@@ -45,6 +45,12 @@ object Telephonie {
         put("rec", Enregistreur.actif); put("auto", Enregistreur.auto)
         val a = service?.callAudioState
         put("muet", a?.isMuted == true); put("hp", a?.route == CallAudioState.ROUTE_SPEAKER)
+        put("route", when (a?.route) {
+            CallAudioState.ROUTE_BLUETOOTH -> "bluetooth"
+            CallAudioState.ROUTE_WIRED_HEADSET -> "casque"
+            CallAudioState.ROUTE_SPEAKER -> "hautparleur"
+            else -> "ecouteur"
+        })
     }
 
     fun etatCourant(): JSONObject? {
@@ -185,6 +191,7 @@ class ActionsAppel : BroadcastReceiver() {
 
 object Notifs {
     private const val CANAL = "appels"
+    private const val CANAL_DISCRET = "appel_en_cours"
     private const val ID = 7
 
     private fun canal(ctx: Context): NotificationManager {
@@ -192,6 +199,16 @@ object Notifs {
         if (nm.getNotificationChannel(CANAL) == null) {
             nm.createNotificationChannel(NotificationChannel(CANAL, "Appels", NotificationManager.IMPORTANCE_HIGH).apply {
                 setSound(null, null); description = "Appels entrants et en cours"
+            })
+        }
+        return nm
+    }
+
+    private fun canalDiscret(ctx: Context): NotificationManager {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(CANAL_DISCRET) == null) {
+            nm.createNotificationChannel(NotificationChannel(CANAL_DISCRET, "Appel en cours", NotificationManager.IMPORTANCE_LOW).apply {
+                setSound(null, null); enableVibration(false); description = "Rappel discret de l'appel en cours (sans bandeau)"
             })
         }
         return nm
@@ -223,7 +240,7 @@ object Notifs {
 
     fun enCours(ctx: Context, num: String) {
         try {
-            val n = Notification.Builder(ctx, CANAL)
+            val n = Notification.Builder(ctx, CANAL_DISCRET)
                 .setSmallIcon(android.R.drawable.sym_action_call)
                 .setContentTitle("Appel en cours")
                 .setContentText(Telephonie.nomContact(ctx, num) ?: num)
@@ -233,9 +250,10 @@ object Notifs {
                 .setContentIntent(ecran(ctx))
                 .addAction(Notification.Action.Builder(null, "Raccrocher", action(ctx, "raccrocher", 4)).build())
                 .build()
-            canal(ctx).notify(ID, n)
+            canal(ctx).cancel(ID)          // retire la notification de sonnerie (haute importance)
+            canalDiscret(ctx).notify(ID + 1, n)
         } catch (_: Exception) { }
     }
 
-    fun effacer(ctx: Context) { try { canal(ctx).cancel(ID) } catch (_: Exception) { } }
+    fun effacer(ctx: Context) { try { canal(ctx).cancel(ID); canalDiscret(ctx).cancel(ID + 1) } catch (_: Exception) { } }
 }
