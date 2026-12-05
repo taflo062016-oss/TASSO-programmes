@@ -169,7 +169,7 @@ class Pont(private val a: MainActivity) {
         val l = JSONArray()
         if (!ok(Manifest.permission.READ_CALL_LOG)) return l.toString()
         a.contentResolver.query(CallLog.Calls.CONTENT_URI,
-            arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION),
+            arrayOf(CallLog.Calls._ID, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE, CallLog.Calls.DURATION, CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME),
             null, null, CallLog.Calls.DATE + " DESC")?.use { c ->
             var n = 0
             while (c.moveToNext() && n++ < 1000) {
@@ -180,7 +180,7 @@ class Pont(private val a: MainActivity) {
                     else -> "entrant"
                 }
                 l.put(JSONObject().put("id", c.getLong(0)).put("num", c.getString(1) ?: "").put("sens", sens)
-                    .put("date", c.getLong(3)).put("duree", c.getInt(4)))
+                    .put("date", c.getLong(3)).put("duree", c.getInt(4)).put("compte", c.getString(5) ?: ""))
             }
         }
         return l.toString()

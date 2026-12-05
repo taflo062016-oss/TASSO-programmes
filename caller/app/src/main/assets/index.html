@@ -122,6 +122,9 @@ html,body{height:100%}
 .ligneStat{font-size:.85em;color:var(--texte2);margin-top:5px}
 .barresStat{display:flex;flex-direction:column;gap:4px;margin-top:4px}
 .barreStat{display:grid;grid-template-columns:minmax(0,40%) 1fr auto;gap:6px;align-items:center;font-size:.85em}
+.barreStat.avecMasque{grid-template-columns:minmax(0,38%) 1fr auto auto}
+.masqueB{border:0;background:var(--surface2);border-radius:6px;width:28px;height:24px;padding:0;font-size:14px;line-height:1}
+.ligneMasque{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:.9em}
 .libB{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pisteB{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}.pisteB i{display:block;height:100%;border-radius:5px}
 .valB{color:var(--texte2);white-space:nowrap}
@@ -870,7 +873,7 @@ function echangerFenetres(f, ent){
     addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
   });
 }
-function fermer(id){ FEN[id]?.remove(); delete FEN[id];
+function fermer(id){ FEN[id]?.remove(); delete FEN[id]; if(id==="journal") vJournal.depuis=null;
   Object.values(FEN).forEach(f=>{ if(f.dataset.parent===id) delete f.dataset.parent; });
   for(let i=PILE.length-1;i>=0;i--) if(PILE[i]===id || !FEN[PILE[i]]) PILE.splice(i,1);
   // plus rien d'affiché : on revient à la fenêtre précédente
@@ -910,8 +913,29 @@ function majTableau(){
   const y=tb.scrollTop; tb.innerHTML=""; dessinerTableau(tb); tb.scrollTop=y;
 }
 const volCourt = s=>{ s=Math.round(s||0); const hh=Math.floor(s/3600), m=Math.floor(s%3600/60); return hh ? `${hh} h ${String(m).padStart(2,"0")}` : m ? `${m} min` : `${s} s`; };
+function choisirMasques(){
+  const m = new Set(etat.reglages.masquesTB||[]);
+  const vus=new Set(), liste=etat.contacts.filter(k=>{ const c=cleNum(k.num); if(!c||vus.has(c)) return false; vus.add(c); return true; }).sort((a,b)=>a.nom.localeCompare(b.nom,"fr"));
+  const zone=h("div",{style:"max-height:55vh;overflow:auto"});
+  const rech=h("input",{placeholder:"🔍 Rechercher…"});
+  const dess=()=>{ zone.innerHTML=""; liste.filter(k=>trouve(rech.value.trim(),k.nom,k.num)).forEach(k=>{ const c=cleNum(k.num);
+    const cb=h("input",{type:"checkbox",style:"width:auto"}); cb.checked=m.has(c); cb.onchange=()=>{ cb.checked?m.add(c):m.delete(c); };
+    zone.append(h("label",{class:"ligne",style:"gap:10px"}, cb, avatar(k.num,k.nom), h("div",{class:"info"},h("div",{},k.nom),h("small",{},k.num)))); }); };
+  rech.oninput=dess; dess();
+  dialogue(h("h3",{},"🙈 Contacts masqués du tableau de bord"), rech, zone,
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"),
+      h("button",{class:"btn p",onclick:()=>{ etat.reglages.masquesTB=[...m]; const nm=etat.reglages.nomsMasquesTB=etat.reglages.nomsMasquesTB||{};
+        liste.forEach(k=>{ const c=cleNum(k.num); if(m.has(c)) nm[c]=k.nom; }); sauver(); fermerDlg(); majTableau(); }},"Valider")));
+}
 function dessinerTableau(z){
-  const J = etat.journal, jour=86400e3, maint=Date.now();
+  const masques = new Set(etat.reglages.masquesTB||[]);
+  // un même appel ne compte qu'une fois (même numéro, même sens, à moins de 3 s d'écart)
+  const vus = new Map(), J = [];
+  etat.journal.slice().sort((a,b)=>a.date-b.date).forEach(j=>{ const k=cleNum(j.num)||"masque"; if(masques.has(k)) return;
+    const c=k+"|"+j.sens, d=vus.get(c); if(d!==undefined && Math.abs(j.date-d)<3000) return; vus.set(c,j.date); J.push(j); });
+  const jour=86400e3, maint=Date.now();
+  const masquer = num=>{ const k=cleNum(num)||"masque"; etat.reglages.masquesTB=[...new Set([...(etat.reglages.masquesTB||[]),k])];
+    etat.reglages.nomsMasquesTB = Object.assign(etat.reglages.nomsMasquesTB||{},{[k]:nomPour(null,num)||"Numéro masqué"}); sauver(); majTableau(); toast("Masqué du tableau de bord"); };
   const debJour = new Date(); debJour.setHours(0,0,0,0); const d0=debJour.getTime();
   const debSem = d0 - ((debJour.getDay()+6)%7)*jour;
   const debMois = new Date(debJour.getFullYear(), debJour.getMonth(), 1).getTime();
@@ -921,28 +945,32 @@ function dessinerTableau(z){
   const carte = (titre, ...contenu)=> h("div",{class:"carteStat"}, h("div",{class:"titreStat"},titre), ...contenu);
   const chiffre = (v, lib, coul, clic)=> h("div",{class:"chiffreStat"+(clic?" cliquable":""),onclick:clic||null}, h("b",{style:coul?`color:${coul}`:""},String(v)), h("small",{},lib));
   const ouvreJ = f=>()=>{ vJournal.f=f; ouvrir("journal"); };
-  const periode = (titre,c)=> carte(titre,
+  const ouvreDepuis = (t,f)=>()=>{ vJournal.f=f||"tous"; vJournal.depuis=t; vJournal.compact=false; ouvrir("journal"); };
+  const periode = (titre,c,depuis)=> carte(titre,
     h("div",{class:"grilleChiffres"},
-      chiffre(c.n,"appels"), chiffre(c.ent,"entrants","#3a87d6",ouvreJ("entrant")), chiffre(c.sor,"sortants","#43a047",ouvreJ("sortant")), chiffre(c.man,"manqués","#e53935",ouvreJ("manqué"))),
+      chiffre(c.n,"appels",null,ouvreDepuis(depuis)), chiffre(c.ent,"entrants","#3a87d6",ouvreDepuis(depuis,"entrant")), chiffre(c.sor,"sortants","#43a047",ouvreDepuis(depuis,"sortant")), chiffre(c.man,"manqués","#e53935",ouvreDepuis(depuis,"manqué"))),
     h("div",{class:"ligneStat"},`⏱️ Durée totale : ${fmtVolume(c.vol)}${c.n?` · moyenne ${fmtVolume(c.vol/Math.max(1,c.ent+c.sor))}`:""}`));
   // barres horizontales
   const barres = (lignes, coul)=>{ const mx=Math.max(1,...lignes.map(l=>l[1]));
-    return h("div",{class:"barresStat"}, ...lignes.map(([lib,v,txt,clic])=> h("div",{class:"barreStat"+(clic?" cliquable":""),onclick:clic||null},
-      h("span",{class:"libB",title:lib},lib), h("span",{class:"pisteB"}, h("i",{style:`width:${Math.round(v/mx*100)}%;background:${coul}`})), h("span",{class:"valB"},txt??String(v))))); };
+    return h("div",{class:"barresStat"}, ...lignes.map(([lib,v,txt,clic,cacher])=> h("div",{class:"barreStat"+(clic?" cliquable":"")+(cacher?" avecMasque":""),onclick:clic||null},
+      h("span",{class:"libB",title:lib},lib), h("span",{class:"pisteB"}, h("i",{style:`width:${Math.round(v/mx*100)}%;background:${coul}`})), h("span",{class:"valB"},txt??String(v)),
+      cacher ? h("button",{class:"masqueB",title:"Masquer "+lib+" du tableau de bord","aria-label":"Masquer "+lib,onclick:e=>{ e.stopPropagation(); cacher(); }},"🙈") : ""))); };
   // colonnes verticales
   const colonnes = (vals, libs, coul, marque)=>{ const mx=Math.max(1,...vals);
     return h("div",{class:"colsStat"}, ...vals.map((v,i)=> h("div",{class:"colStat",title:`${libs[i]} : ${v}`},
       h("span",{class:"barV"+(i===marque?" fort":"")}, h("i",{style:`height:${Math.round(v/mx*100)}%;background:${coul}`})), h("small",{},libs[i])))); };
 
-  z.append(h("div",{class:"enteteTB"},"📊 Tableau de bord", h("small",{},"Touchez un chiffre ou un nom pour ouvrir le détail")));
+  z.append(h("div",{class:"enteteTB"},"📊 Tableau de bord", h("small",{},"Touchez un chiffre ou un nom pour ouvrir le détail"+(masques.size?` · ${masques.size} correspondant(s) masqué(s), non comptés`:""))));
   const g=h("div",{class:"grilleTB"}); z.append(g);
-  g.append(periode("Aujourd'hui",auj), periode("Cette semaine",sem), periode("Ce mois-ci",mois));
+  const jj = t=>new Date(t).toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit"});
+  g.append(periode("Aujourd'hui",auj,d0), periode(`Cette semaine (depuis ${jj(debSem)})`,sem,debSem), periode(`Ce mois-ci (depuis le ${jj(debMois)})`,mois,debMois));
 
   // tout le journal
   const connus = J.filter(j=>contactParNum(j.num)).length;
   g.append(carte("Tout le journal",
     h("div",{class:"grilleChiffres"}, chiffre(tout.n,"appels"), chiffre(tout.blo,"bloqués","#e53935",ouvreJ("bloqué")), chiffre(J.filter(j=>j.archive).length,"archivés"), chiffre(volCourt(tout.vol),"au total")),
     barres([["👤 Contacts",connus,null,()=>{ vJournal.connu="contacts"; vJournal.f="tous"; ouvrir("journal"); }],["❓ Inconnus",J.length-connus,null,()=>{ vJournal.connu="inconnus"; vJournal.f="tous"; ouvrir("journal"); }]],"var(--accent2)"),
+    J.some(j=>j.appli) ? h("div",{class:"ligneStat"},`📲 dont ${J.filter(j=>j.appli==="WhatsApp").length} appel(s) WhatsApp et ${J.filter(j=>j.appli&&j.appli!=="WhatsApp").length} d'autres applis, que le téléphone note aussi dans son journal`) : "",
     J.length ? h("div",{class:"ligneStat"},`📅 Du ${new Date(Math.min(...J.map(j=>j.date))).toLocaleDateString("fr-FR")} au ${new Date(Math.max(...J.map(j=>j.date))).toLocaleDateString("fr-FR")}`) : ""));
 
   // classements par appelant
@@ -952,10 +980,10 @@ function dessinerTableau(z){
   const hist = o=>()=>{ vHistorique.num=o.num; vHistorique.sens="tous"; ouvrir("historique"); };
   const nomC = o=> nomPour(o.contact,o.num)||"Numéro masqué";
   if(pers.length){
-    g.append(carte("🏆 Les plus appelés", barres(pers.sort((a,b)=>b.n-a.n).slice(0,6).map(o=>[nomC(o),o.n,null,hist(o)]),"#3a87d6")));
-    g.append(carte("⏱️ Plus longues conversations", barres(pers.slice().sort((a,b)=>b.vol-a.vol).slice(0,6).filter(o=>o.vol).map(o=>[nomC(o),o.vol,fmtVolume(o.vol),hist(o)]),"#43a047")));
+    g.append(carte("🏆 Les plus appelés", barres(pers.sort((a,b)=>b.n-a.n).slice(0,6).map(o=>[nomC(o),o.n,null,hist(o),()=>masquer(o.num)]),"#3a87d6")));
+    g.append(carte("⏱️ Plus longues conversations", barres(pers.slice().sort((a,b)=>b.vol-a.vol).slice(0,6).filter(o=>o.vol).map(o=>[nomC(o),o.vol,volCourt(o.vol),hist(o),()=>masquer(o.num)]),"#43a047")));
     const manq=pers.filter(o=>o.man).sort((a,b)=>b.man-a.man).slice(0,5);
-    if(manq.length) g.append(carte("❌ Appels manqués de…", barres(manq.map(o=>[nomC(o),o.man,null,hist(o)]),"#e53935")));
+    if(manq.length) g.append(carte("❌ Appels manqués de…", barres(manq.map(o=>[nomC(o),o.man,null,hist(o),()=>masquer(o.num)]),"#e53935")));
     const long=J.reduce((m,j)=>(j.duree||0)>(m?.duree||0)?j:m,null);
     if(long && long.duree) g.append(carte("📞 Record", h("div",{class:"ligneStat"},`Plus long appel : ${fmtVolume(long.duree)}`), h("div",{class:"ligneStat cliquable",onclick:hist(long)},`avec ${nomPour(long.contact,long.num)} le ${fmtDate(long.date)}`),
       h("div",{class:"ligneStat"},`${pers.length} correspondant(s) différent(s)`)));
@@ -978,6 +1006,13 @@ function dessinerTableau(z){
   g.append(carte("🎙️ Enregistrements",
     h("div",{class:"grilleChiffres"}, chiffre(E.length,"fichiers",null,()=>ouvrir("biblio")), chiffre(volCourt(E.reduce((t,e)=>t+(e.duree||0),0)),"d'écoute"),
       chiffre(E.filter(e=>e.date>=debMois).length,"ce mois"), chiffre(J.length?Math.round(J.filter(j=>j.enreg).length/J.length*100)+" %":"0 %","des appels"))));
+  const lm = etat.reglages.masquesTB||[];
+  g.append(carte(`🙈 Masqués du tableau de bord (${lm.length})`,
+    lm.length ? h("div",{class:"barresStat"}, ...lm.map(k=>h("div",{class:"ligneMasque"}, h("span",{class:"libB"},(etat.reglages.nomsMasquesTB||{})[k]||k),
+      h("button",{class:"btn",onclick:()=>{ etat.reglages.masquesTB=lm.filter(x=>x!==k); sauver(); majTableau(); }},"👁️ Afficher"))))
+      : h("div",{class:"ligneStat"},"Aucun. Touchez 🙈 à côté d'un nom pour le retirer de ces statistiques (son journal n'est pas touché)."),
+    h("div",{class:"rangee",style:"margin:6px 0 0"}, h("button",{class:"btn",onclick:()=>choisirMasques()},"➕ Choisir des contacts à masquer"),
+      lm.length ? h("button",{class:"btn",onclick:()=>{ etat.reglages.masquesTB=[]; sauver(); majTableau(); }},"Tout réafficher") : "")));
   g.append(carte("👥 Contacts et divers",
     h("div",{class:"grilleChiffres"}, chiffre(etat.contacts.length,"contacts",null,()=>ouvrir("contacts")), chiffre(etat.contacts.filter(k=>k.fav).length,"favoris",null,()=>ouvrir("contacts")),
       chiffre((etat.notes||[]).length,"notes",null,()=>ouvrir("notes")), chiffre((etat.arnaques||[]).length,"arnaques",(etat.arnaques||[]).length?"#e53935":null,()=>ouvrir("arnaques")))));
@@ -1168,12 +1203,14 @@ function vJournal(c){
       setTimeout(()=>{ vJournal.clignote=false; $("#btnAideJournal")?.classList.remove("clignote"); }, 3600); };   // 5 clignotements de 0,7 s
     if(p){ p.classList.add("replier"); setTimeout(fin, 450); } else fin();
   }
+  if(vJournal.depuis) c.append(h("div",{class:"rangee",style:"margin:2px 0"}, h("button",{class:"btn p",title:"Retirer ce filtre",onclick:()=>{ vJournal.depuis=null; rafraichir("journal"); }},
+    `📅 Depuis le ${new Date(vJournal.depuis).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}  ✕`)));
   const zoneJ = h("div"); c.append(zoneJ);
   listeJ();
   function listeJ(){
   zoneJ.innerHTML=""; const c = zoneJ;
   const q = (vJournal.q||"").trim();
-  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f) && trouve(q, nomPour(j.contact,j.num), j.num))
+  const l = etat.journal.filter(j=>passeConnu(j.num,vJournal.connu) && (f==="tous"||j.sens===f) && (!vJournal.depuis || j.date>=vJournal.depuis) && trouve(q, nomPour(j.contact,j.num), j.num))
       .sort((a,b)=>b.date-a.date);
   const nbArch = etat.journal.filter(j=>j.archive).length;
   // groupes par appelant (mode compact)
@@ -1202,7 +1239,8 @@ function vJournal(c){
     const ligne = h("div",{class:"ligne glissable"+(ouvert?" choisie":"")},
       avatar(j.num, nom),
       h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`,
-        j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "")));
+        j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "",
+        j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")));
     // photo / avatar : actions ; reste de la ligne : appel immédiat
     rendreGlissable(ligne, ()=>supprimerAppel(j), ev=>{
       if(ev && ev.target.closest(".avatar")){ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); }
@@ -1506,7 +1544,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.32 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.33 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1949,11 +1987,12 @@ function chargerNatif(){
   try{ JSON.parse(A.journal()).forEach(j=>{
       const cle = cleNum(j.num)+"_"+Math.round(j.date/1000);
       presents.add(cle);
-      etat.archive[cle] = {num:j.num, sens:j.sens, date:j.date, duree:j.duree, sysId:j.id};
+      const ap = /whatsapp/i.test(j.compte||"") ? "WhatsApp" : (j.compte && !/com\.android\.(phone|server\.telecom)|telephony/i.test(j.compte)) ? (j.compte.split("/")[0]||"autre appli") : "";
+      etat.archive[cle] = {num:j.num, sens:j.sens, date:j.date, duree:j.duree, sysId:j.id, appli:ap};
     }); }catch(e){}
   etat.journal = Object.entries(etat.archive).map(([cle,a])=>({
     id: presents.has(cle) ? "j"+a.sysId : "a"+cle, cle, archive: !presents.has(cle),
-    contact:(contactParNum(a.num)||{}).id||null, num:a.num, sens:a.sens, date:a.date, duree:a.duree,
+    contact:(contactParNum(a.num)||{}).id||null, num:a.num, sens:a.sens, date:a.date, duree:a.duree, appli:a.appli||"",
     enreg:(etat.enreg.find(e=>memeNumero(e.num,a.num)&&Math.abs(e.date-a.date)<180e3)||{}).id||null }));
   try{ localStorage.setItem(CLE, JSON.stringify(etat, sansListesVives)); }catch(e){}
 }
