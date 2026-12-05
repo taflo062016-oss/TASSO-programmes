@@ -154,6 +154,13 @@ body.theme-sombre .bulleSms.envoye{background:#1f3a2a}
 .suggest .avatar{width:30px;height:30px;font-size:12px}
 .suggest .sNom{flex:1} .suggest small{color:var(--texte2)}
 mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
+.resumeStock{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.lieuDoublon{border:2px solid #f9a825;border-radius:10px;padding:8px;margin:6px 0;background:var(--surface)}
+.groupeDoublon{border:1px solid var(--bord);border-radius:10px;padding:8px;margin:8px 0;background:var(--surface)}
+.groupeDoublon.exact{border-color:#f9a825}
+.ligneFiche{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid var(--bord)}
+.ligneFiche .info small{display:block;color:var(--texte2)}
+.ligneFiche.garde{background:rgba(46,125,50,.07)}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
 .statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
 .statsAppels th{color:var(--texte2);font-weight:600}
@@ -292,7 +299,7 @@ const NATIF = !!A;
 const TXT = {
   fr: {
     clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements",
-    params:"Paramètres", apropos:"À propos", config:"Configuration", rappels:"Rappels programmés", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
+    params:"Paramètres", apropos:"À propos", config:"Configuration", stockage:"Contacts du téléphone", rappels:"Rappels programmés", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
   }
 };
 const T = k => (TXT[etat.langue]||TXT.fr)[k] || k;
@@ -545,6 +552,7 @@ function construireMenus(){
       ["Ouvrir le clavier", ()=>ouvrir("clavier")],
       ["Journal d'appels", ()=>ouvrir("journal")],
       ["Contacts", ()=>ouvrir("contacts")],
+      ["🗂️ Contacts du téléphone (stockage, doublons)", ()=>{ FICHES=null; ouvrir("stockage"); }],
       "-",
       ["Bloc-notes d'appels", ()=>ouvrir("notes")],
       ["Rappels programmés", ()=>ouvrir("rappels")],
@@ -726,7 +734,7 @@ function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sa
 
 /* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
-const ICONES = {rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
+const ICONES = {stockage:"🗂️",rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
 function ouvrir(id){
   if(FEN[id]){ FEN[id].classList.remove("reduite"); devant(FEN[id]); rafraichir(id); taches(); return; }
   const f = h("div",{class:"fenetre"});
@@ -781,7 +789,7 @@ function rafraichir(id){
   const f = FEN[id]; if(!f) return;
   const c = f.querySelector(".corps"); c.innerHTML="";
   if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
-  ({rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
+  ({stockage:vStockage,rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
 const toutRafraichir = ()=> Object.keys(FEN).forEach(rafraichir);
 
@@ -1035,7 +1043,7 @@ function vHistorique(c){
 function vContacts(c){
   const r = champRecherche({placeholder:"🔍 Rechercher un contact…",valeur:vContacts.q||"",surSaisie:v=>{ vContacts.q=v; liste(); }});
   const zone = h("div");
-  c.append(h("div",{class:"rangee"}, r, h("button",{class:"btn p",onclick:()=>dlgContact()},"➕ Nouveau"), h("button",{class:"btn",onclick:dlgGroupe},"📣 Message groupé")), zone);
+  c.append(h("div",{class:"rangee"}, r, h("button",{class:"btn p",onclick:()=>dlgContact()},"➕ Nouveau"), h("button",{class:"btn",onclick:dlgGroupe},"📣 Message groupé"), h("button",{class:"btn",title:"Lieu de stockage et doublons",onclick:()=>{ FICHES=null; ouvrir("stockage"); }},"🗂️ Doublons")), zone);
   function liste(){
     zone.innerHTML="";
     const q=(vContacts.q||"").trim();
@@ -1232,7 +1240,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.22 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.23 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1742,6 +1750,159 @@ if(NATIF){
         h("span",{}, h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")," ",
           h("button",{class:"btn p",onclick:()=>{ etat.meta[cle]=Object.assign(etat.meta[cle]||{}, {etiq:et.value,fav:fav.checked}); enregistrerPhoto(k.num,tmp); chargerNatif(); sauver(); fermerDlg(); toutRafraichir(); }},"Enregistrer"))));
   };
+}
+
+/* ===================== Contacts du téléphone : lieu de stockage et doublons ===================== */
+const SOURCES = { telephone:["📱","Téléphone"], sim:["💳","Carte SIM"], google:["☁️","Google"], whatsapp:["💬","WhatsApp (lien)"], autre:["🗂️","Autre compte"] };
+const PRIORITE = { google:4, telephone:3, autre:2, sim:1, whatsapp:0 };
+let FICHES = null;
+function chargerFiches(){
+  if(NATIF){ try{ FICHES = JSON.parse(A.fichesContacts()); }catch(e){ FICHES=[]; } }
+  else if(!FICHES) FICHES = [   // exemple pour le fichier de test
+    {id:1,contactId:1,nom:"Mon essentiel",source:"sim",compte:"",nums:["+237699112245"]},
+    {id:2,contactId:1,nom:"Mon essentiel",source:"google",compte:"florent@gmail.com",nums:["699 11 22 45"]},
+    {id:3,contactId:2,nom:"Mon essentiel",source:"telephone",compte:"",nums:["+237 6 99 11 22 45"]},
+    {id:4,contactId:3,nom:"Garage Bismark",source:"google",compte:"florent@gmail.com",nums:["+237699456789"]},
+    {id:5,contactId:4,nom:"Garage Bismark",source:"sim",compte:"",nums:["699456789","222334455"]},
+    {id:6,contactId:5,nom:"Comptable",source:"telephone",compte:"",nums:["+237670334455"]},
+    {id:7,contactId:6,nom:"Maman",source:"sim",compte:"",nums:["+237655001122"]},
+    {id:8,contactId:7,nom:"Maman Bertoua",source:"google",compte:"florent@gmail.com",nums:["655001122"]},
+    {id:9,contactId:1,nom:"Mon essentiel",source:"whatsapp",compte:"WhatsApp",nums:["+237699112245"]}];
+  return FICHES;
+}
+const libSource = f => { const [ic,l]=SOURCES[f.source]||SOURCES.autre; return `${ic} ${l}${f.source==="google"&&f.compte?" ("+f.compte+")":""}${f.source==="autre"&&f.typeCompte?" ("+f.typeCompte+")":""}`; };
+const cleFiche = f => sansAccent(f.nom)+"|"+[...new Set(f.nums.map(cleNum))].sort().join(",");
+
+/* Groupes de doublons : même nom, ou un numéro en commun (les liens WhatsApp ne sont pas des doublons) */
+function groupesDoublons(){
+  const fs = chargerFiches().filter(f=>f.source!=="whatsapp");
+  const parent = fs.map((_,i)=>i), racine = i=>parent[i]===i?i:(parent[i]=racine(parent[i]));
+  const lier=(a,b)=>{ parent[racine(a)]=racine(b); };
+  const parNom={}, parNum={};
+  fs.forEach((f,i)=>{ const n=sansAccent(f.nom); if(n){ if(parNom[n]!==undefined) lier(i,parNom[n]); else parNom[n]=i; }
+    f.nums.forEach(x=>{ const c=cleNum(x); if(c.length>=6){ if(parNum[c]!==undefined) lier(i,parNum[c]); else parNum[c]=i; } }); });
+  const g={}; fs.forEach((f,i)=>{ (g[racine(i)] ||= []).push(f); });
+  return Object.values(g).filter(l=>l.length>1).map(l=>{
+    l.sort((a,b)=>(PRIORITE[b.source]-PRIORITE[a.source]) || (b.nums.length-a.nums.length));
+    const exact = l.every(f=>cleFiche(f)===cleFiche(l[0]));
+    return { fiches:l, exact, garder:l[0] };
+  }).sort((a,b)=>(b.exact-a.exact) || a.fiches[0].nom.localeCompare(b.fiches[0].nom,"fr"));
+}
+/* Doublons à l'intérieur d'un même lieu de stockage (ex. la carte SIM) :
+   même numéro (ou même nom sans numéro). On garde la fiche la plus complète, le reste est « en trop ». */
+function doublonsDansLieu(cleLieu){
+  const fs = chargerFiches().filter(f=>f.source!=="whatsapp" && (f.source==="google"?"google:"+f.compte:f.source)===cleLieu);
+  const groupes = {};
+  fs.forEach(f=>{
+    const cles = f.nums.map(cleNum).filter(c=>c.length>=6);
+    const cle = cles.length ? cles.sort()[0] : "nom:"+sansAccent(f.nom);
+    (groupes[cle] ||= []).push(f);
+  });
+  return Object.values(groupes).filter(g=>g.length>1).map(g=>{
+    g.sort((a,b)=>(b.nums.length-a.nums.length) || (b.nom.length-a.nom.length));
+    return { garder:g[0], enTrop:g.slice(1), fiches:g };
+  }).sort((a,b)=>a.garder.nom.localeCompare(b.garder.nom,"fr"));
+}
+function blocDoublonsLieux(){
+  const lieux = [...new Set(chargerFiches().filter(f=>f.source!=="whatsapp").map(f=>f.source==="google"?"google:"+f.compte:f.source))];
+  const z = h("div",{class:"lieuxDoublons"}, h("h4",{style:"margin:6px 0"},"📍 Doublons dans un même lieu"));
+  let rien = true;
+  lieux.forEach(cl=>{
+    const gs = doublonsDansLieu(cl); if(!gs.length) return; rien=false;
+    const [src,cpt] = cl.split(":"); const [ic,l] = SOURCES[src]||SOURCES.autre;
+    const trop = gs.flatMap(g=>g.enTrop);
+    const ouvert = vStockage.lieu===cl;
+    z.append(h("div",{class:"lieuDoublon"},
+      h("div",{class:"rangee",style:"justify-content:space-between;margin:0"},
+        h("b",{},`${ic} ${l}${cpt?" ("+cpt+")":""}`),
+        h("span",{}, `${gs.length} contact(s) en double · ${trop.length} fiche(s) en trop`)),
+      h("div",{class:"rangee",style:"margin:4px 0 0"},
+        h("button",{class:"btn rouge",onclick:()=>supprimerFiches(trop)},`🧹 Supprimer les ${trop.length} en trop`),
+        h("button",{class:"btn",onclick:()=>{ vStockage.lieu = ouvert?null:cl; rafraichir("stockage"); }}, ouvert?"Masquer le détail":"Voir le détail")),
+      ouvert ? h("div",{}, ...gs.map(g=>h("div",{class:"groupeDoublon"},
+        h("div",{style:"font-weight:700"}, `${g.garder.nom} · ${g.fiches.length} fiches`),
+        ...g.fiches.map(f=>h("div",{class:"ligneFiche"+(f===g.garder?" garde":"")},
+          h("div",{class:"info"}, h("b",{},f.nom), h("small",{},f.nums.join(" · ")||"(sans numéro)")),
+          f===g.garder ? h("span",{class:"etiq",style:"background:#e3f2e7"},"✓ à garder")
+            : h("button",{class:"btn",style:"color:var(--danger)",onclick:()=>supprimerFiches([f])},"🗑️")))))) : ""));
+  });
+  if(rien) z.append(h("div",{class:"astuce"},"✅ Aucun doublon à l'intérieur d'un même lieu (SIM, téléphone, Google)."));
+  return z;
+}
+function supprimerFiches(liste, apres){
+  if(!liste.length) return;
+  const detail = h("ul",{style:"max-height:30vh;overflow:auto;font-size:.9em"}, ...liste.map(f=>h("li",{},`${f.nom} · ${libSource(f)} · ${f.nums.join(", ")}`)));
+  confirmer(`Supprimer ${liste.length} fiche(s) ?`, "", ()=>{
+    if(NATIF){
+      if(!A.peutModifierContacts()){ A.autoriserModifierContacts(); return toast("Autorisez la modification des contacts, puis recommencez"); }
+      const r = A.supprimerFiches(liste.map(f=>f.id).join(","), JSON.stringify(liste));
+      if(!r.startsWith("ok")) return toast("❌ "+r);
+      const [,n,fichier] = r.split("|");
+      toast(`🗑️ ${n} fiche(s) supprimée(s). Sauvegarde : Documents › TASSO caller › ${fichier}`);
+      chargerNatif();
+    } else { FICHES = FICHES.filter(f=>!liste.includes(f)); toast(`🗑️ ${liste.length} fiche(s) supprimée(s) (simulation)`); }
+    chargerFiches(); toutRafraichir(); apres && apres();
+  });
+  const p=$("#dialogue p"); if(p){ p.textContent="Une sauvegarde est faite avant (Documents › TASSO caller) pour pouvoir restaurer. Attention : une fiche Google est aussi supprimée de votre compte Google, et une fiche SIM de la carte SIM."; p.after(detail); }
+}
+function vStockage(c){
+  if(NATIF && !A.peutModifierContacts()) c.append(h("div",{class:"fiche",style:"margin-bottom:6px"},"Pour supprimer des doublons, TASSO' caller doit pouvoir modifier les contacts. ",
+    h("button",{class:"btn p",onclick:()=>A.autoriserModifierContacts()},"Autoriser")));
+  const fs = chargerFiches();
+  const onglet = vStockage.onglet || "doublons";
+  // Résumé par lieu de stockage
+  const compte = {}; fs.forEach(f=>{ const k=f.source==="google"?"google:"+f.compte:f.source; compte[k]=(compte[k]||0)+1; });
+  c.append(h("div",{class:"resumeStock"}, ...Object.entries(compte).map(([k,n])=>{ const [src,cpt]=k.split(":"); const [ic,l]=SOURCES[src]||SOURCES.autre;
+    return h("button",{class:"btn"+(vStockage.filtre===k?" p":""),title:"Afficher seulement ce lieu",onclick:()=>{ vStockage.filtre = vStockage.filtre===k?null:k; vStockage.onglet="liste"; rafraichir("stockage"); }},
+      `${ic} ${l}${cpt?" ("+cpt+")":""} : ${n}`); })));
+  c.append(h("div",{class:"rangee"},
+    h("button",{class:"btn"+(onglet==="doublons"?" p":""),onclick:()=>{ vStockage.onglet="doublons"; rafraichir("stockage"); }},"👯 Doublons"),
+    h("button",{class:"btn"+(onglet==="liste"?" p":""),onclick:()=>{ vStockage.onglet="liste"; rafraichir("stockage"); }},"📋 Toutes les fiches"),
+    h("button",{class:"btn"+(onglet==="restaurer"?" p":""),onclick:()=>{ vStockage.onglet="restaurer"; rafraichir("stockage"); }},"↩️ Restaurer"),
+    h("button",{class:"btn",title:"Relire les contacts du téléphone",onclick:()=>{ FICHES=null; chargerFiches(); rafraichir("stockage"); }},"🔄")));
+  if(onglet==="doublons"){
+    c.append(blocDoublonsLieux());
+    const gs = groupesDoublons();
+    c.append(h("h4",{style:"margin:12px 0 4px"},"🔀 Doublons entre lieux différents (SIM, téléphone, Google…)"));
+    if(!gs.length) return c.append(h("div",{class:"vide"},"✅ Aucun doublon trouvé."));
+    const exacts = gs.filter(g=>g.exact);
+    c.append(h("div",{class:"astuce"},`${gs.length} groupe(s) de doublons, dont ${exacts.length} identique(s) (même nom et mêmes numéros). La fiche proposée « à garder » est la plus sûre : Google (sauvegardée en ligne), puis Téléphone, puis SIM.`));
+    if(exacts.length) c.append(h("button",{class:"btn rouge",style:"margin:4px 0 8px",onclick:()=>supprimerFiches(exacts.flatMap(g=>g.fiches.filter(f=>f!==g.garder)))},
+      `🧹 Nettoyer les ${exacts.length} doublon(s) identique(s) – garder 1 fiche chacun`));
+    gs.forEach(g=>{
+      const bloc = h("div",{class:"groupeDoublon"+(g.exact?" exact":"")},
+        h("div",{class:"avecIco",style:"font-weight:700"}, avatar(g.fiches[0].nums[0]||"", g.fiches[0].nom), g.fiches[0].nom, h("span",{class:"etiq"}, g.exact?"identiques":"à vérifier")));
+      g.fiches.forEach(f=>bloc.append(h("div",{class:"ligneFiche"+(f===g.garder?" garde":"")},
+        h("div",{class:"info"}, h("b",{},f.nom), h("small",{},libSource(f)), h("small",{},f.nums.join(" · ")||"(sans numéro)")),
+        f===g.garder ? h("span",{class:"etiq",style:"background:#e3f2e7"},"✓ à garder")
+          : h("button",{class:"btn",style:"color:var(--danger)",title:"Supprimer cette fiche",onclick:()=>supprimerFiches([f])},"🗑️"),
+        f!==g.garder ? h("button",{class:"btn",title:"Garder plutôt celle-ci",onclick:()=>{ g.garder=f; supprimerFiches(g.fiches.filter(x=>x!==f)); }},"Garder") : "")));
+      if(g.fiches.length>1) bloc.append(h("button",{class:"btn",style:"margin-top:4px",onclick:()=>supprimerFiches(g.fiches.filter(f=>f!==g.garder))},"🧹 Ne garder que la fiche ✓"));
+      c.append(bloc);
+    });
+    return;
+  }
+  if(onglet==="restaurer"){
+    const sv = NATIF ? JSON.parse(A.sauvegardesContacts()||"[]") : [];
+    if(!sv.length) return c.append(h("div",{class:"vide"},"Aucune sauvegarde de fiches supprimées."));
+    sv.forEach(s=>{ c.append(h("h4",{style:"margin:8px 0 4px"},"📦 "+s.nom.replace("contacts-supprimes-","Supprimées le ").replace(".json","").replace("_"," à ")));
+      s.contenu.forEach(f=>c.append(h("div",{class:"ligneFiche"}, h("div",{class:"info"},h("b",{},f.nom),h("small",{},libSource(f)+" · "+f.nums.join(" · "))),
+        h("button",{class:"btn",onclick:()=>{ const r=A.restaurerFiche(JSON.stringify(f)); toast(r==="ok"?"↩️ "+f.nom+" restauré dans le téléphone":"❌ "+r); if(r==="ok"){ FICHES=null; chargerNatif(); toutRafraichir(); } }},"↩️ Restaurer")))); });
+    return;
+  }
+  // Toutes les fiches
+  const r = champRecherche({placeholder:"🔍 Rechercher une fiche…",valeur:vStockage.q||"",surSaisie:v=>{ vStockage.q=v; liste(); }});
+  const zone = h("div"); c.append(r, zone);
+  function liste(){
+    zone.innerHTML="";
+    const l = fs.filter(f=>(!vStockage.filtre || (f.source==="google"?"google:"+f.compte:f.source)===vStockage.filtre) && trouve(vStockage.q, f.nom, ...f.nums))
+      .sort((a,b)=>a.nom.localeCompare(b.nom,"fr"));
+    zone.append(h("div",{class:"astuce"},`${l.length} fiche(s)`));
+    l.slice(0,400).forEach(f=>zone.append(h("div",{class:"ligneFiche"}, avatar(f.nums[0]||"", f.nom),
+      h("div",{class:"info"}, h("b",{},f.nom), h("small",{},libSource(f)), h("small",{},f.nums.join(" · "))),
+      f.source!=="whatsapp" ? h("button",{class:"btn",style:"color:var(--danger)",title:"Supprimer cette fiche",onclick:()=>supprimerFiches([f])},"🗑️") : "")));
+  }
+  liste();
 }
 
 /* ===================== Messages, rappels, agenda, carte de visite ===================== */

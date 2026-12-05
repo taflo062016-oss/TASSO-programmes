@@ -339,6 +339,16 @@ class Pont(private val a: MainActivity) {
             .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, fin.toLong()))
     }
 
+    // ---------- Contacts du téléphone : stockage et doublons ----------
+    @JavascriptInterface fun fichesContacts(): String = if (!ok(Manifest.permission.READ_CONTACTS)) "[]" else try { Stockage.lister(a) } catch (e: Exception) { "[]" }
+    @JavascriptInterface fun peutModifierContacts(): Boolean = ok(Manifest.permission.WRITE_CONTACTS)
+    @JavascriptInterface fun autoriserModifierContacts() = ui(Unit) { a.demander(Manifest.permission.WRITE_CONTACTS) }
+    @JavascriptInterface fun supprimerFiches(ids: String, fiches: String): String =
+        if (!ok(Manifest.permission.WRITE_CONTACTS)) "Autorisez d'abord la modification des contacts" else Stockage.supprimer(a, ids, fiches)
+    @JavascriptInterface fun restaurerFiche(fiche: String): String =
+        if (!ok(Manifest.permission.WRITE_CONTACTS)) "Autorisez d'abord la modification des contacts" else Stockage.restaurer(a, fiche)
+    @JavascriptInterface fun sauvegardesContacts(): String = try { Stockage.sauvegardes() } catch (_: Exception) { "[]" }
+
     @JavascriptInterface fun copier(t: String) = ui(Unit) {
         a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TASSO caller", t))
     }
