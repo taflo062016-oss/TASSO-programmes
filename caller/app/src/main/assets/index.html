@@ -82,7 +82,7 @@ html,body{height:100%}
 .toolbar{display:flex;flex-wrap:nowrap;gap:3px;align-items:center;background:var(--surface);border:1px solid var(--bord);border-radius:8px;padding:3px;margin:2px;min-width:0;max-width:calc(100% - 4px)}
 .toolbar.vertical{flex-direction:column;flex-wrap:nowrap;overflow-y:auto}
 .toolbar .poignee{cursor:grab;color:var(--texte2);padding:0 4px;font-size:16px;touch-action:none}
-.toolbar button.outil{flex:1 1 0;min-width:26px;max-width:var(--btn);width:var(--btn);height:calc(var(--btn) - 6px);border:0;border-radius:8px;background:var(--surface2);font-size:clamp(14px,4.2vw,20px);position:relative;padding:0}
+.toolbar button.outil{overflow:hidden;line-height:1;display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:26px;max-width:var(--btn);width:var(--btn);height:calc(var(--btn) - 6px);border:0;border-radius:8px;background:var(--surface2);font-size:clamp(14px,4.2vw,20px);position:relative;padding:0}
 .toolbar.vertical button.outil{flex:none;width:var(--btn);height:var(--btn)}
 .toolbar .poignee,.toolbar .fermer{flex:none}
 .toolbar button.outil:hover{background:var(--bord)}
@@ -110,7 +110,7 @@ html,body{height:100%}
 
 /* Barre des tâches */
 #taches{flex:none;order:7;height:44px;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
-#taches button{border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
+#taches button{overflow:hidden;max-width:46vw;text-overflow:ellipsis;border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
 #taches button.active{border-color:var(--accent2);color:var(--accent2);font-weight:600}
 #taches .accueil{background:var(--accent);color:#fff;border:0}
 
@@ -128,7 +128,7 @@ html,body{height:100%}
 .editPhoto .avatar.grand{margin:0 8px 0 0}
 .lienWA{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn.wa{background:#25d366;color:#fff;padding:4px 10px;min-height:0}
-.basculeWA{border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:10px 22px;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.basculeWA{max-width:100%;border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:10px 22px;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 #ecranAppel.panneau .basculeWA{display:none}
 .periode{background:var(--surface2);border-left:3px solid var(--accent2);padding:4px 8px;margin:4px 0;border-radius:4px;font-size:.92em}
 #ecranAppel .periode{background:rgba(255,255,255,.12)}
@@ -207,9 +207,9 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .recbadge{display:none;margin:14px auto 0;background:var(--rec);padding:4px 14px;border-radius:20px;font-weight:700;animation:clign 1.2s infinite;width:max-content}
 .recbadge.on{display:block}
 @keyframes clign{50%{opacity:.45}}
-.commandes{display:grid;grid-template-columns:repeat(3,84px);gap:14px}
-.commandes button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:16px;height:70px;font-size:22px}
-.commandes button small{display:block;font-size:11px;margin-top:2px}
+.commandes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,340px)}
+.commandes button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:16px;min-height:72px;height:auto;padding:8px 4px;font-size:22px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;min-width:0}
+.commandes button small{display:block;font-size:11px;line-height:1.15;max-width:100%;overflow-wrap:anywhere;hyphens:auto;text-align:center}
 .commandes button.actif{background:#fff;color:#1f4e79}
 .commandes button.rec.actif{background:var(--rec);color:#fff}
 .raccrocher{width:72px;height:72px;border-radius:50%;border:0;background:var(--danger);color:#fff;font-size:30px}
@@ -245,7 +245,7 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .lecPiste{position:relative;flex:1;min-width:60px;height:24px;display:flex;align-items:center}
 .lecPiste input[type=range]{width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:var(--accent2);height:24px;position:relative;z-index:2}
 .lecSection{position:absolute;top:6px;height:12px;background:rgba(249,168,37,.45);border:1px solid #f9a825;border-radius:4px;z-index:1;display:none}
-.lb{flex:none;min-width:26px;height:24px;border:0;border-radius:5px;background:var(--surface);font-size:12px;font-weight:700;padding:0 3px}
+.lb{overflow:hidden;line-height:1;flex:none;min-width:26px;height:24px;border:0;border-radius:5px;background:var(--surface);font-size:12px;font-weight:700;padding:0 3px}
 .lb:hover{background:var(--bord)} .lb.on{background:#f9a825;color:#222}
 .lecAB{font-size:.7em;color:var(--texte2);text-align:center}
 .lecAB:empty{display:none}
@@ -256,8 +256,8 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .fondSuppr{position:absolute;inset:0;background:var(--danger);color:#fff;display:flex;align-items:center;padding-left:18px;font-weight:700}
 .ligne.vaSupprimer{box-shadow:-6px 0 12px rgba(198,40,40,.5)}
 .cadreActions{display:flex;flex-wrap:wrap;gap:6px;padding:8px 8px 10px 56px;background:var(--surface2);position:relative;z-index:1}
-.action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;height:58px;border:1px solid var(--bord);border-radius:10px;background:var(--surface);font-size:20px;color:var(--texte)}
-.action small{font-size:11px}
+.action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;max-width:90px;min-height:58px;height:auto;padding:4px;overflow:hidden;line-height:1.1;border:1px solid var(--bord);border-radius:10px;background:var(--surface);font-size:20px;color:var(--texte)}
+.action small{font-size:11px;max-width:100%;overflow-wrap:anywhere;text-align:center}
 .action.rouge{color:var(--danger);font-weight:700} .action.vert{color:var(--ok)}
 .noteAppel{width:100%;font-style:italic;margin-top:4px}
 .astuce{font-size:.8em;color:var(--texte2);margin:2px 0 6px}
@@ -780,6 +780,7 @@ function echangerFenetres(f, ent){
 function fermer(id){ FEN[id]?.remove(); delete FEN[id]; taches(); }
 function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1"; taches(); }
 function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
+const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",notes:"Notes",params:"Réglages",config:"Config.",rappels:"Rappels",historique:"Historique",arnaques:"Arnaques",apropos:"À propos",contacts:"Contacts",clavier:"Clavier"};
 function taches(){
   const z=$("#taches"); z.innerHTML="";
   z.append(h("button",{class:"accueil",onclick:()=>{ Object.entries(FEN).forEach(([id,f])=>{ if(id!=="clavier") f.classList.add("reduite"); }); ouvrir("clavier"); }},"🏠 "+T("accueil")));
@@ -787,7 +788,7 @@ function taches(){
     const red = f.classList.contains("reduite");
     z.append(h("button",{class:(!red && f.dataset.actif)?"active":"", title: red?"Afficher":"Réduire",
       onclick:()=>{ if(red){ f.classList.remove("reduite"); devant(f); } else { f.classList.add("reduite"); taches(); } }},
-      `${red?"◻️ ":""}${ICONES[id]} ${T(id)}`));
+      `${red?"◻️ ":""}${ICONES[id]} ${innerWidth<700 ? (COURTS[id]||T(id)) : T(id)}`));
   }
 }
 function rafraichir(id){
@@ -1253,7 +1254,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.25 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.26 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
