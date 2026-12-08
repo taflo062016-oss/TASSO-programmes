@@ -274,6 +274,25 @@ object Notifs {
     }
 
     fun enCours(ctx: Context, num: String) {
+        // Style « appel en cours » d'Android : affiche la pastille d'appel (combiné + chrono) dans la barre d'état ;
+        // la toucher ramène à l'écran d'appel de TASSO' caller.
+        try {
+            val nom = Telephonie.nomContact(ctx, num) ?: num.ifBlank { "Numéro masqué" }
+            val personne = android.app.Person.Builder().setName(nom).setImportant(true).build()
+            val debut = Telephonie.appel?.details?.connectTimeMillis?.takeIf { it > 0 } ?: System.currentTimeMillis()
+            val n = Notification.Builder(ctx, CANAL_DISCRET)
+                .setSmallIcon(android.R.drawable.sym_action_call)
+                .setStyle(Notification.CallStyle.forOngoingCall(personne, action(ctx, "raccrocher", 4)))
+                .setCategory(Notification.CATEGORY_CALL)
+                .setOngoing(true).setOnlyAlertOnce(true)
+                .setUsesChronometer(true).setWhen(debut)
+                .setContentIntent(ecran(ctx))
+                .setFullScreenIntent(ecran(ctx), false)   // exigé par Android pour ce style ; canal discret = pas d'ouverture forcée
+                .build()
+            canal(ctx).cancel(ID)
+            canalDiscret(ctx).notify(ID + 1, n)
+            return
+        } catch (_: Exception) { }
         try {
             val n = Notification.Builder(ctx, CANAL_DISCRET)
                 .setSmallIcon(android.R.drawable.sym_action_call)
