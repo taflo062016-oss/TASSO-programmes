@@ -268,6 +268,17 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 /* Écran d'appel */
 #ecranAppel{position:fixed;inset:40px 0 0 0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(160deg,#0b2a4a,#1f4e79);color:#fff;padding:14px 14px 10px}
 .defileAppel{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:6px}
+#ecranAppel:has(#bandeauSecond) .microAppel{display:none}
+#bandeauSecond{width:100%;flex:none;border-radius:14px;padding:8px 10px;margin-bottom:8px;z-index:3}
+#bandeauSecond.sonne{background:#fff;color:#1b2a3a;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:sonneSecond 1.2s ease-in-out infinite}
+#bandeauSecond.petit{background:rgba(255,255,255,.16);display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:.9em}
+#bandeauSecond.petit span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.titreSecond{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.titreSecond small{opacity:.75}
+.choixSecond{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.choixSecond .btn{white-space:normal;min-height:40px;font-size:.85em;line-height:1.15}
+.choixSecond .btn:last-child{grid-column:1/-1}
+@keyframes sonneSecond{0%,100%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 0 rgba(67,160,71,.7)}50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 8px rgba(67,160,71,0)}}
 .piedAppel{flex:none;width:100%;display:flex;justify-content:center;padding-top:8px;border-top:1px solid rgba(255,255,255,.15)}
 .piedAppel .raccrocher{width:64px;height:64px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .piedAppel .raccrocher svg{width:32px;height:32px}
@@ -775,6 +786,7 @@ const BARRES = {
     ["💾","Exporter une sauvegarde",()=>exporter()]]},
   appel:{ titre:"Appel", outils:[
     NATIF ? ["⌨️","Clavier",()=>ouvrir("clavier")] : ["📲","Simuler un appel de numéro inconnu",()=>appelEntrant("+237 6 51 23 45 67")],
+    ...(NATIF ? [] : [["📲","Simuler un 2e appel pendant l'appel",()=>simulerSecond()]]),
     ["⭐","Favoris",()=>ouvrir("contacts")],["➕","Nouveau contact",()=>dlgContact()]]}
 };
 const DOCKS = {haut:"#dockHaut", bas:"#dockBas", gauche:"#dockGauche", droite:"#dockDroite"};
@@ -1592,7 +1604,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.37 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.38 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1777,7 +1789,7 @@ function afficherAppel(){
     h("div",{style:"font-size:12px;opacity:.7;text-align:center"},NATIF?"":"Maquette : aucun appel réel n'est passé. Aucune annonce n'est faite à l'interlocuteur.")),
     h("div",{class:"piedAppel"}, h("button",{class:"raccrocher",title:"Raccrocher","aria-label":"Raccrocher",onclick:raccrocher}, ...[SVG_RACCROCHER].map(x=>{ const t=h("span"); t.innerHTML=x; return t; }))),
     h("button",{class:"microAppel",title:"Assistant vocal",onclick:()=>ouvrirAssistant(true)},"🎤"));
-  majBoutons();
+  majBoutons(); majSecond();
 }
 let ctxAudio=null;
 function bip(){ try{ ctxAudio=ctxAudio||new AudioContext(); const o=ctxAudio.createOscillator(), g=ctxAudio.createGain();
@@ -1816,6 +1828,75 @@ function basculerWA(){
     h("p",{class:"astuce"},"On ne peut pas avoir un appel téléphonique et un appel WhatsApp en même temps, mais on peut écrire sur WhatsApp pendant l'appel."));
 }
 function numerosDans(t){ return [...new Set((t||"").match(/(\+?\d[\d .-]{6,}\d)/g)||[])].map(x=>x.trim()).filter(x=>chiffres(x).length>=8); }
+/* ===================== Double appel (appel entrant pendant un appel) ===================== */
+const APPELS = {};          // appels vivants, par clé (le même objet garde ses notes quand on bascule)
+let appelSecond = null;     // appel en sonnerie ou en attente pendant l'appel à l'écran
+function objAppel(e){
+  return APPELS[e.cle] || (APPELS[e.cle] = {cle:e.cle,contact:(contactParNum(e.num)||{}).id||null,num:e.num,sens:e.sens,debut:e.debut||Date.now(),
+    actif:e.etat!=="composition",rec:!!e.rec,recTemps:0,recDebut:null,muet:!!e.muet,hp:!!e.hp,note:"",dtmf:"",attente:e.etat==="attente",auto:!!e.auto});
+}
+function pauseActivites(){
+  try{ if(L.joue) lecPause(); }catch(x){}
+  try{ if(NATIF) A.arreterVoix(); else speechSynthesis.cancel(); }catch(x){}
+}
+function recuSecond(e){
+  const o = objAppel(e);
+  o.etatSecond = e.etat; if(e.nom) o.nomSecond = e.nom;
+  if(o===appel) return;
+  const nouveau = appelSecond!==o;
+  appelSecond = o; o.ignore = nouveau ? false : o.ignore;
+  if(e.etat==="sonnerie" && nouveau){ pauseActivites(); try{ navigator.vibrate?.([300,200,300]); }catch(x){} }
+  majSecond();
+}
+function majSecond(){
+  const ec=$("#ecranAppel"); if(!ec) return;
+  ec.querySelector("#bandeauSecond")?.remove();
+  const o=appelSecond; if(!o || !appel || !ec.classList.contains("on")) return;
+  const nom = nomPour(o.contact,o.num) || o.nomSecond || o.num || "Numéro masqué";
+  const B = (lib,cls,fn,titre)=>h("button",{class:"btn "+cls,title:titre||lib,onclick:fn},lib);
+  let z;
+  if(o.etatSecond==="sonnerie"){
+    if(o.ignore){
+      z = h("div",{id:"bandeauSecond",class:"second petit"}, h("span",{},`🔕 ${nom} appelle toujours`), B("Afficher","",()=>{ o.ignore=false; majSecond(); }));
+    } else {
+      z = h("div",{id:"bandeauSecond",class:"second sonne"},
+        h("div",{class:"titreSecond"}, avatar(o.num,nom), h("div",{}, h("b",{},"📞 Nouvel appel entrant"), h("div",{},nom), nom!==o.num && o.num ? h("small",{},o.num) : "")),
+        h("div",{class:"choixSecond"},
+          B("⏸ Mettre en attente et répondre","vert",()=>secondAction("attente"),"L'appel en cours est mis en pause ; vous pourrez y revenir"),
+          B("📴 Tout arrêter et répondre","rouge",()=>secondAction("terminer"),"Raccroche l'appel en cours et prend le nouvel appel"),
+          B("🔕 Ignorer","",()=>secondAction("ignorer"),"Coupe la sonnerie, l'appel en cours continue"),
+          B("✖ Refuser","",()=>secondAction("refuser"),"Rejette le nouvel appel"),
+          B("💬 Refuser avec un message","",()=>{ const n=o.num; secondAction("refuser"); refuserAvecMessage(n); })));
+    }
+  } else {
+    z = h("div",{id:"bandeauSecond",class:"second petit"}, h("span",{},`⏸ En attente : ${nom}`),
+      B("🔁 Basculer","vert",()=>secondAction("basculer"),"Reprend cet appel et met l'appel en cours en attente"),
+      B("📴","rouge",()=>secondAction("refuser"),"Raccrocher cet appel en attente"));
+  }
+  ec.prepend(z);
+}
+function secondAction(a){
+  const o=appelSecond; if(!o) return;
+  if(NATIF){
+    if(a==="attente"||a==="terminer") A.repondreSecond(a);
+    else if(a==="refuser") A.refuserSecond();
+    else if(a==="basculer") A.basculer();
+    else if(a==="ignorer"){ A.ignorerSecond(); o.ignore=true; majSecond(); }
+    return;
+  }
+  // --- simulation dans le navigateur ---
+  const cur=appel;
+  if(a==="ignorer"){ o.ignore=true; return majSecond(); }
+  if(a==="refuser"){ if(o.etatSecond==="sonnerie") etat.journal.push({id:Date.now(),contact:o.contact,num:o.num,sens:"manqué",date:Date.now(),duree:0,enreg:null}); delete APPELS[o.cle]; appelSecond=null; sauver(); majSecond(); return toast("✖ Appel refusé"); }
+  if(a==="terminer"){ appelSecond=null; raccrocher(); o.debut=Date.now(); o.etatSecond=null; APPELS[o.cle]=o; recuEtatSim(o); return; }
+  if(a==="attente"||a==="basculer"){ cur.etatSecond="attente"; cur.attente=true; clearInterval(cur.t); if(a==="attente") o.debut=Date.now(); appelSecond=cur; o.etatSecond=null; o.attente=false; recuEtatSim(o); toast(a==="attente"?"⏸ Premier appel mis en attente":"🔁 Appel repris"); }
+}
+function recuEtatSim(o){ appel=o; o.actif=true; afficherAppel(); o.t=setInterval(majChrono,1000); majChrono(); }
+function simulerSecond(){
+  if(!appel) return toast("Lancez d'abord un appel (clavier) pour simuler un double appel");
+  const o={cle:"sim"+Date.now(),contact:null,num:"+237 6 70 11 22 33",sens:"entrant",debut:Date.now(),actif:true,rec:false,recTemps:0,recDebut:null,muet:false,hp:false,note:"",dtmf:"",attente:false};
+  APPELS[o.cle]=o; recuSecond({cle:o.cle,num:o.num,etat:"sonnerie"});
+}
 function majChrono(){ if(!appel) return; if(NATIF && !appel.actif) return; const s=Math.floor((Date.now()-appel.debut)/1000); const c=$("#chrono"); if(c) c.textContent=`${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; }
 function raccrocher(){
   if(NATIF){ A.raccrocher(); return; }
@@ -1823,11 +1904,14 @@ function raccrocher(){
   if(appel.rec) appel.recTemps += (Date.now()-appel.recDebut)/1000;
   finAppel(duree, Math.round(appel.recTemps), null);
 }
-function finAppel(duree, recDuree, temp){
-  if(!appel) return;
-  clearInterval(appel.t);
-  const a = appel; appel = null;
-  $("#ecranAppel").className="";
+function finAppel(duree, recDuree, temp, obj){
+  const second = obj && obj!==appel;          // fin de l'appel en attente : l'écran de l'appel en cours reste
+  if(!second && !appel) return;
+  const a = second ? obj : appel;
+  clearInterval(a.t);
+  if(a.cle!=null) delete APPELS[a.cle];
+  if(second){ if(appelSecond===a) appelSecond=null; majSecond(); toast(`📴 Fin de l'appel avec ${nomPour(a.contact,a.num)}`); }
+  else { appel = null; $("#ecranAppel").className=""; }
   const j = {id:Date.now(),contact:a.contact,num:a.num,sens:a.sens,date:a.debut,duree,enreg:null};
   if(!NATIF) etat.journal.push(j);
   if((a.dtmf||"").trim()) a.note = (a.note.trim()? a.note.trimEnd()+"\n" : "") + "🔢 " + a.dtmf.trim();
@@ -2074,17 +2158,28 @@ window.tasso = {
     if(e.type==="rappelEchu"){ rafraichir("rappels"); return; }
     if(e.type==="assistant"){ ouvrirAssistant(true); return; }
     if(e.type==="composer"){ saisie=e.num||""; ouvrir("clavier"); rafraichir("clavier"); return; }
+    if(e.type==="second"){ recuSecond(e); return; }
     if(e.type!=="etat") return;
-    if(e.etat==="sonnerie"){ if(!appel) appelEntrant(e.num); return; }
+    if(e.etat==="sonnerie"){ if(!appel){ appelSecond=null; appelEntrant(e.num); } return; }
     if(e.etat==="termine"){
+      const o = APPELS[e.cle];
+      if(o && appel && o!==appel){ finAppel(e.duree||0, e.recDuree||0, e.temp||null, o); return; }   // fin de l'appel en attente
+      if(o) appel = o;
       if(!appel){ // écran pas encore ouvert pendant l'appel : on reconstitue
         appel={contact:(contactParNum(e.num)||{}).id||null,num:e.num,sens:e.sens,debut:e.debut||Date.now(),note:"",dtmf:"",auto:e.auto}; }
       finAppel(e.duree||0, e.recDuree||0, e.temp||null); return;
     }
     // composition / actif / attente
     if(!appel || appel.cle!==e.cle){
-      appel={cle:e.cle,contact:(contactParNum(e.num)||{}).id||null,num:e.num,sens:e.sens,debut:e.debut||Date.now(),actif:e.etat!=="composition",
-        rec:!!e.rec,recTemps:0,recDebut:null,muet:!!e.muet,hp:!!e.hp,note:"",dtmf:"",attente:e.etat==="attente",auto:!!e.auto};
+      const o = objAppel(e), ancien = appel;
+      if(ancien) clearInterval(ancien.t);
+      // l'appel qui était à l'écran reste vivant : il devient l'appel en attente
+      if(appelSecond===o) appelSecond = (ancien && APPELS[ancien.cle]) ? ancien : null;
+      else if(ancien && APPELS[ancien.cle]) appelSecond = ancien;
+      if(appelSecond && !appelSecond.etatSecond) appelSecond.etatSecond="attente";
+      appel = o; o.etatSecond=null;
+      Object.assign(o,{actif:e.etat!=="composition", rec:!!e.rec, muet:!!e.muet, hp:!!e.hp, attente:e.etat==="attente"});
+      if(e.etat==="actif" && e.debut) o.debut=e.debut;
       afficherAppel(); appel.t=setInterval(majChrono,1000); majChrono();
       if(e.auto) toast("⏺ Numéro inconnu : enregistrement automatique en cours");
     } else {

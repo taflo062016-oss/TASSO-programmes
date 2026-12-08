@@ -62,6 +62,7 @@ class Pont(private val a: MainActivity) {
         val l = JSONArray()
         synchronized(Telephonie.enAttente) { Telephonie.enAttente.forEach { l.put(JSONObject(it)) }; Telephonie.enAttente.clear() }
         Telephonie.etatCourant()?.let { l.put(it) }
+        Telephonie.secondCourant(a)?.let { l.put(it) }
         if (a.assistantDemande) { a.assistantDemande = false; l.put(JSONObject().put("type", "assistant")) }
         a.numeroAComposer?.let { l.put(JSONObject().put("type", "composer").put("num", it)); a.numeroAComposer = null }
         return l.toString()
@@ -209,6 +210,10 @@ class Pont(private val a: MainActivity) {
     }
     @JavascriptInterface fun repondre() = ui(Unit) { Telephonie.repondre() }
     @JavascriptInterface fun refuser() = ui(Unit) { Telephonie.refuser() }
+    @JavascriptInterface fun repondreSecond(mode: String) = ui(Unit) { Telephonie.repondreSecond(mode) }
+    @JavascriptInterface fun refuserSecond() = ui(Unit) { Telephonie.refuserSecond() }
+    @JavascriptInterface fun ignorerSecond() = ui(Unit) { Telephonie.ignorerSecond() }
+    @JavascriptInterface fun basculer() = ui(Unit) { Telephonie.basculer() }
     @JavascriptInterface fun raccrocher() = ui(Unit) { Telephonie.raccrocher() }
     @JavascriptInterface fun muet(oui: Boolean) = ui(Unit) { Telephonie.muet(oui) }
     @JavascriptInterface fun hautParleur(oui: Boolean) = ui(Unit) { Telephonie.hautParleur(oui) }

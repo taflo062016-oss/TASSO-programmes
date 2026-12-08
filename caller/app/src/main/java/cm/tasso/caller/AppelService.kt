@@ -21,6 +21,7 @@ import org.json.JSONObject
 object Telephonie {
     var service: AppelService? = null
     var appel: Call? = null
+    var second: Call? = null                      // 2e appel : en sonnerie pendant un appel, ou mis en attente
     var ecouteur: ((String) -> Unit)? = null      // l'écran (WebView), s'il est ouvert
     val enAttente = mutableListOf<String>()       // événements à rejouer à l'ouverture de l'écran
     private val actifsVus = HashSet<Call>()
@@ -65,8 +66,34 @@ object Telephonie {
         return etatJson(c, e)
     }
 
+    private fun jsonSecond(ctx: Context, c: Call, etat: String) =
+        etatJson(c, etat).put("type", "second").put("nom", nomContact(ctx, numero(c)) ?: "")
+
+    fun secondCourant(ctx: Context): JSONObject? {
+        val c = second ?: return null
+        return when (c.state) {
+            Call.STATE_RINGING -> jsonSecond(ctx, c, "sonnerie")
+            Call.STATE_HOLDING -> jsonSecond(ctx, c, "attente")
+            Call.STATE_DISCONNECTED -> null
+            else -> jsonSecond(ctx, c, "actif")
+        }
+    }
+
     fun changement(ctx: Context, c: Call) {
         debuts.getOrPut(c) { System.currentTimeMillis() }
+        if (c == second && c != appel) {
+            when (c.state) {
+                Call.STATE_RINGING -> {
+                    if (Reglages.bloquerArnaques(ctx) && Reglages.estArnaque(ctx, numero(c))) { c.reject(false, null); return }
+                    emettre(jsonSecond(ctx, c, "sonnerie"))
+                }
+                Call.STATE_HOLDING -> emettre(jsonSecond(ctx, c, "attente"))
+                Call.STATE_ACTIVE -> emettre(jsonSecond(ctx, c, "actif"))
+                Call.STATE_DISCONNECTED -> terminer(ctx, c)
+                else -> {}
+            }
+            return
+        }
         when (c.state) {
             Call.STATE_RINGING -> {
                 val num = numero(c)
@@ -105,8 +132,15 @@ object Telephonie {
         o.put("manque", manque)
         if (manque) Messages.appelManque(ctx, numero(c))
         debuts.remove(c); actifsVus.remove(c)
+        if (c == second) { second = null; o.put("second", true) }
         emettre(o)
-        if (appel == c) appel = service?.calls?.lastOrNull { it != c }
+        if (appel == c) {
+            appel = second ?: service?.calls?.lastOrNull { it != c && it.state != Call.STATE_DISCONNECTED }
+            second = null
+            // l'appel restant (en attente ou en sonnerie) devient l'appel principal à l'écran
+            etatCourant()?.let { emettre(it) }
+            appel?.let { if (it.state == Call.STATE_RINGING) Notifs.sonnerie(ctx, numero(it), nomContact(ctx, numero(it))) }
+        }
         if (appel == null) Notifs.effacer(ctx)
     }
 
@@ -124,6 +158,25 @@ object Telephonie {
     fun repondre() { appel?.answer(VideoProfile.STATE_AUDIO_ONLY) }
     fun refuser() { appel?.let { if (it.state == Call.STATE_RINGING) it.reject(false, null) else it.disconnect() } }
     fun raccrocher() { appel?.disconnect() }
+
+    // --- double appel ---
+    /** mode "attente" : l'appel en cours est mis en attente ; mode "terminer" : il est raccroché. */
+    fun repondreSecond(mode: String) {
+        val s = second ?: return
+        val a = appel
+        if (mode == "terminer") { appel = s; second = null; s.answer(VideoProfile.STATE_AUDIO_ONLY); a?.disconnect() }
+        else { a?.hold(); appel = s; second = a; s.answer(VideoProfile.STATE_AUDIO_ONLY) }
+    }
+    fun refuserSecond() { second?.let { if (it.state == Call.STATE_RINGING) it.reject(false, null) else it.disconnect() } }
+    fun ignorerSecond() {
+        try { service?.getSystemService(android.telecom.TelecomManager::class.java)?.silenceRinger() } catch (_: Exception) { }
+    }
+    /** Passe à l'appel en attente ; l'appel en cours est mis en attente à son tour. */
+    fun basculer() {
+        val s = second ?: return
+        val a = appel
+        a?.hold(); appel = s; second = a; s.unhold()
+    }
     fun attente(oui: Boolean) { appel?.let { if (oui) it.hold() else it.unhold() } }
     fun dtmf(ch: Char) { appel?.let { c -> c.playDtmfTone(ch); main.postDelayed({ c.stopDtmfTone() }, 180) } }
     @Suppress("DEPRECATION")
@@ -150,7 +203,9 @@ class AppelService : InCallService() {
     override fun onCallAdded(call: Call) {
         super.onCallAdded(call)
         Telephonie.service = this
-        Telephonie.appel = call
+        val cur = Telephonie.appel
+        if (cur != null && cur != call && cur.state != Call.STATE_DISCONNECTED) Telephonie.second = call   // appel pendant un autre appel
+        else Telephonie.appel = call
         call.registerCallback(rappel)
         Telephonie.changement(this, call)
         try {
