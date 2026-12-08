@@ -233,6 +233,9 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .aideJournal.replier{transform:scale(.1) translate(40%,-80%);opacity:0}
 .btnAide.clignote{animation:clignoteJaune .7s ease-in-out 5}
 @keyframes clignoteJaune{0%,100%{background:var(--surface2);transform:translateY(0)}40%{background:#ffd54f;color:#222;transform:translateY(-5px)}60%{background:#ffd54f;color:#222;transform:translateY(0)}80%{transform:translateY(-2px)}}
+.choixNums{display:flex;flex-direction:column;gap:5px;margin:4px 0 6px}
+.choixNums .btn{text-align:left;white-space:normal}
+.numOp{color:var(--accent2)}
 .ajoutClavier{margin:2px auto}
 .ajoutC{flex:none;border:1px solid var(--accent2);background:var(--surface2);color:var(--texte);border-radius:16px;height:32px;padding:0 8px;font-size:14px;white-space:nowrap}
 .compteur{min-width:28px;height:28px;border-radius:14px;background:var(--accent2);color:#fff;display:grid;place-items:center;font-size:.8em;font-weight:700;padding:0 6px;flex:none}
@@ -576,6 +579,13 @@ function analyserNumero(num){
     if(n.length!==9) r.operateur += " · ⚠️ longueur inhabituelle";
   } else if(code) r.operateur = "Appel international : prudence s'il vous demande de rappeler";
   return r;
+}
+/* Opérateur en un mot (MTN, Orange…) et liste des numéros d'un même contact */
+function opCourt(num){ const o=analyserNumero(num||"").operateur||""; const m=o.match(/MTN|Orange|Nexttel|Camtel/); return m?m[0]:(/fixe/i.test(o)?"Fixe":""); }
+function numerosDuContact(num){
+  const kc = contactParNum(num); if(!kc) return [];
+  const vus=new Set(); return etat.contacts.filter(x=> kc.sysId!=null ? String(x.sysId)===String(kc.sysId) : x.nom===kc.nom)
+    .filter(x=>{ const c=cleNum(x.num); if(!c||vus.has(c)) return false; vus.add(c); return true; });
 }
 /* Icône WhatsApp : celle de l'application installée sur le téléphone (rien n'est dessiné ici) */
 let _icoWA = null;
@@ -1292,6 +1302,7 @@ function vJournal(c){
     const ligne = h("div",{class:"ligne glissable"+(ouvert?" choisie":"")},
       avatar(j.num, nom),
       h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`,
+        plusieursNums(j.num) ? h("span",{class:"etiq numOp"}," "+j.num+(opCourt(j.num)?" · "+opCourt(j.num):"")) : "",
         j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "",
         j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")),
       boutonAjoutContact(j.num));
@@ -1323,6 +1334,14 @@ function vJournal(c){
   }
 }
 
+/* Le contact de ce numéro en a-t-il plusieurs ? (mémorisé le temps d'un affichage) */
+let cacheNums = {t:0, m:new Map()};
+function plusieursNums(num){
+  if(Date.now()-cacheNums.t>2000){ cacheNums={t:Date.now(), m:new Map()}; }
+  const c=cleNum(num); if(!c) return false;
+  if(!cacheNums.m.has(c)) cacheNums.m.set(c, numerosDuContact(num).length>1);
+  return cacheNums.m.get(c);
+}
 /* Bouton « ajouter aux contacts » pour un numéro inconnu */
 function boutonAjoutContact(num){
   if(!num || contactParNum(num)) return "";
@@ -1340,6 +1359,7 @@ function dessinerCompact(c, groupes, q){
     const ligne = h("div",{class:"ligne glissable"},
       av,
       h("div",{class:"info"}, h("div",{},`${nom}`),
+        plusieursNums(j.num) ? h("small",{class:"numOp"},`📱 ${j.num}${opCourt(j.num)?" · "+opCourt(j.num):""}`) : "",
         h("small",{},`${(SENS[j.sens]||["•"])[0]} ${fmtDate(j.date)} · ${g.length} appel${g.length>1?"s":""} (↙️ ${ent} · ↗️ ${sor})${vol?" · "+fmtVolume(vol):""}${g.some(x=>x.enreg)?" · 🎙️":""}`)),
       boutonAjoutContact(j.num),
       h("span",{class:"compteur"}, String(g.length)));
@@ -1359,9 +1379,14 @@ function vHistorique(c){
   const s = vHistorique.sens || "tous";
   // tous les numéros du même contact (un contact peut avoir plusieurs numéros)
   const kc = contactParNum(num);
-  const fiches = kc ? etat.contacts.filter(x=> kc.sysId!=null ? String(x.sysId)===String(kc.sysId) : x.nom===kc.nom) : [];
+  const fiches = numerosDuContact(num);
   const cles = new Set([cleNum(num), ...fiches.map(x=>cleNum(x.num))].filter(Boolean));
-  const tous = etat.journal.filter(j=> cles.has(cleNum(j.num)) || (!cleNum(num) && memeNumero(j.num,num))).sort((a,b)=>b.date-a.date);
+  // par défaut : seulement le numéro touché ; on peut choisir un autre numéro du contact, ou tous
+  if(vHistorique.pour!==num){ vHistorique.pour=num; vHistorique.choixNum=cleNum(num)||"tous"; }
+  const choix = cles.size>1 ? vHistorique.choixNum : (cleNum(num)||"tous");
+  const tousNums = etat.journal.filter(j=> cles.has(cleNum(j.num)) || (!cleNum(num) && memeNumero(j.num,num)));
+  const tous = tousNums.filter(j=> choix==="tous" || cleNum(j.num)===choix).sort((a,b)=>b.date-a.date);
+  const numChoisi = choix==="tous" ? num : ((fiches.find(x=>cleNum(x.num)===choix)||{}).num || num);
   const estEntrant = j => j.sens!=="sortant";
   const l = tous.filter(j=> s==="tous" || (s==="entrant" ? estEntrant(j) : !estEntrant(j)));
   const nb = x=>tous.filter(x).length;
@@ -1369,11 +1394,15 @@ function vHistorique(c){
   const nom = nomPour((contactParNum(num)||{}).id, num);
   c.append(
     h("div",{class:"ligne",style:"border:0"}, avatar(num, nom),
-      h("div",{class:"info"}, h("b",{},nom), h("small",{}, cles.size>1 ? fiches.map(x=>x.num).join(" · ") : num)),
+      h("div",{class:"info"}, h("b",{},nom), h("small",{}, choix==="tous" ? `${cles.size} numéros` : `${numChoisi}${opCourt(numChoisi)?" · "+opCourt(numChoisi):""}`)),
       kc ? h("button",{class:"btn",title:"Modifier le contact",onclick:()=>dlgContact(kc)},"✏️ Modifier")
          : h("button",{class:"btn",title:"Ajouter aux contacts",onclick:()=>dlgContact(null,num)},"👤➕ Ajouter"),
-      h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(null,num,"sortant")},"📞")),
-    cles.size>1 ? h("div",{class:"astuce"},`Ce contact a ${cles.size} numéros : les appels de tous ses numéros sont regroupés ici.`) : "",
+      h("button",{class:"btn vert",title:"Appeler "+numChoisi,onclick:()=>demarrerAppel(null,numChoisi,"sortant")},"📞")),
+    cles.size>1 ? h("div",{class:"choixNums"},
+      ...fiches.map(x=>{ const c=cleNum(x.num), n=tousNums.filter(j=>cleNum(j.num)===c).length, op=opCourt(x.num);
+        return h("button",{class:"btn"+(choix===c?" p":""),onclick:()=>{ vHistorique.choixNum=c; rafraichir("historique"); }},
+          `📱 ${x.num}${op?" · "+op:""}${x.type?" · "+x.type:""} (${n})`); }),
+      h("button",{class:"btn"+(choix==="tous"?" p":""),onclick:()=>{ vHistorique.choixNum="tous"; rafraichir("historique"); }},`🔗 Tous ses numéros (${tousNums.length})`)) : "",
     h("div",{class:"rangee"},
       ...[["tous",`Les deux (${tous.length})`],["entrant",`↙️ Entrants (${nb(estEntrant)})`],["sortant",`↗️ Sortants (${nb(j=>!estEntrant(j))})`]].map(([k,lib])=>
         h("button",{class:"btn"+(s===k?" p":""),onclick:()=>{ vHistorique.sens=k; rafraichir("historique"); }},lib))),
@@ -1401,7 +1430,7 @@ function vHistorique(c){
     const [ico,lib] = SENS[j.sens]||["•",j.sens]; const n=noteDe(j);
     const ligne = h("div",{class:"ligne glissable",style:"align-items:flex-start"},
       h("div",{style:"font-size:20px"},ico),
-      h("div",{class:"info"}, h("div",{},`${lib} · ${fmtDate(j.date)}`), h("small",{},(j.duree?fmtDuree(j.duree):"pas de conversation")+(cles.size>1?" · "+j.num:"")),
+      h("div",{class:"info"}, h("div",{},`${lib} · ${fmtDate(j.date)}`), h("small",{},(j.duree?fmtDuree(j.duree):"pas de conversation")+(cles.size>1 && choix==="tous"?" · "+j.num+(opCourt(j.num)?" ("+opCourt(j.num)+")":""):"")),
         n ? h("div",{style:"font-style:italic;margin-top:3px"},"📝 "+n.texte) : ""),
       j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧") : "",
       h("button",{class:"btn",title:"Supprimer cet appel du journal",style:"color:var(--danger);font-weight:700",onclick:()=>supprimerAppel(j)},"✕"));
@@ -1613,7 +1642,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.39 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.40 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
