@@ -196,6 +196,10 @@ html,body{height:100%}
 body.theme-sombre .bulleSms.envoye{background:#1f3a2a}
 .bulleSms small{color:var(--texte2);display:block}
 .rechWrap{position:relative;flex:1;min-width:180px}
+.rechWrap input{padding-right:40px}
+.effaceRech{display:none;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:var(--surface2);color:var(--texte2);font-size:15px;line-height:1;padding:0;place-items:center;z-index:2}
+.effaceRech.on{display:grid}
+.effaceRech:active{background:var(--danger);color:#fff}
 .suggest{display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:var(--surface);border:1px solid var(--accent2);border-radius:0 0 10px 10px;box-shadow:var(--ombre);max-height:300px;overflow:auto}
 .suggest.on{display:block}
 .suggest button{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--bord);background:none;padding:6px 10px;text-align:left}
@@ -1085,7 +1089,12 @@ function champRecherche(opts){
   const input = h("input",{placeholder:opts.placeholder||"🔍 Rechercher…",value:opts.valeur||"",autocomplete:"off"});
   if(opts.id) input.id = opts.id;
   const liste = h("div",{class:"suggest"});
-  const z = h("div",{class:"rechWrap"}, input, liste);
+  const effacer = h("button",{class:"effaceRech",type:"button",title:"Effacer la recherche","aria-label":"Effacer la recherche",
+    onmousedown:e=>e.preventDefault(),
+    onclick:()=>{ input.value=""; effacer.classList.remove("on"); liste.classList.remove("on"); opts.surSaisie(""); input.focus(); }},"✕");
+  if(input.value) effacer.classList.add("on");
+  input.addEventListener("input",()=>effacer.classList.toggle("on",!!input.value));
+  const z = h("div",{class:"rechWrap"}, input, effacer, liste);
   const maj = ()=>{
     liste.innerHTML="";
     const q = input.value.trim();
@@ -1604,7 +1613,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.38 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.39 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2868,6 +2877,9 @@ neige();
 verifierNoel();
 setInterval(verifierNoel, 3600e3);
 construireBarres();
+/* Après chaque appel lancé, toutes les recherches se vident */
+function viderToutesRecherches(){ let vu=false; Object.keys(VUES_RECH).forEach(id=>{ const o=VUES_RECH[id](); if(o && o.q){ o.q=""; vu=true; } }); if(vu) toutRafraichir(); }
+{ const lancer = demarrerAppel; demarrerAppel = function(...a){ viderToutesRecherches(); return lancer.apply(this, a); }; }
 ouvrir("journal");
 sauver();
 if(NATIF){
