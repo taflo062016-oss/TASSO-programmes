@@ -146,9 +146,11 @@ html,body{height:100%}
 .fenetre .corps{flex:1;overflow:auto;padding:var(--pad);user-select:text}
 
 /* Barre des tâches */
-#taches{flex:none;order:7;height:44px;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
+#taches{flex:none;order:7;height:auto;min-height:44px;display:flex;gap:6px;align-items:center;padding:3px 6px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
 #taches button{overflow:hidden;max-width:46vw;text-overflow:ellipsis;border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
-#taches button.fixeT{flex:none;padding:4px 10px}
+#taches button.fixeT{flex:1 1 0;min-width:0;padding:2px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;gap:1px}
+#taches .icoT{font-size:20px}
+#taches .motT{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #taches button.tache{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;flex:none}
 #taches .libT{overflow:hidden;text-overflow:ellipsis}
 #taches .libT.red{opacity:.65;font-style:italic}
@@ -227,6 +229,7 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .aideJournal.replier{transform:scale(.1) translate(40%,-80%);opacity:0}
 .btnAide.clignote{animation:clignoteJaune .7s ease-in-out 5}
 @keyframes clignoteJaune{0%,100%{background:var(--surface2);transform:translateY(0)}40%{background:#ffd54f;color:#222;transform:translateY(-5px)}60%{background:#ffd54f;color:#222;transform:translateY(0)}80%{transform:translateY(-2px)}}
+.ajoutClavier{margin:2px auto}
 .ajoutC{flex:none;border:1px solid var(--accent2);background:var(--surface2);color:var(--texte);border-radius:16px;height:32px;padding:0 8px;font-size:14px;white-space:nowrap}
 .compteur{min-width:28px;height:28px;border-radius:14px;background:var(--accent2);color:#fff;display:grid;place-items:center;font-size:.8em;font-weight:700;padding:0 6px;flex:none}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
@@ -897,12 +900,11 @@ const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",
 function taches(){
   majTableau();
   const z=$("#taches"); z.innerHTML="";
-  const FIXES = ["journal","clavier"];
-  z.append(h("button",{class:"accueil fixeT",title:"Accueil : tableau de bord (ferme les fenêtres)",onclick:()=>{ Object.keys(FEN).forEach(k=>fermer(k,true)); taches(); }},"🏠"),
+  const FIXES = ["journal","clavier","contacts"];
+  z.append(h("button",{class:"accueil fixeT",title:"Accueil : tableau de bord (ferme les fenêtres)",onclick:()=>{ Object.keys(FEN).forEach(k=>fermer(k,true)); taches(); }}, h("span",{class:"icoT"},"🏠"), h("span",{class:"motT"},"Accueil")),
     ...FIXES.map(id=>{ const f=FEN[id], vis=f && !f.classList.contains("reduite");
-      return h("button",{class:"fixeT"+(vis?" active":""),title:T(id),onclick:()=>ouvrir(id)}, `${ICONES[id]} ${COURTS[id]||T(id)}`); }));
-  for(const [id,f] of Object.entries(FEN)){
-    if(FIXES.includes(id)) continue;
+      return h("button",{class:"fixeT"+(vis?" active":""),title:T(id),onclick:()=>ouvrir(id)}, h("span",{class:"icoT"},ICONES[id]), h("span",{class:"motT"},COURTS[id]||T(id))); }));
+  for(const [id,f] of []){   // les fenêtres ouvertes ne s'affichent plus dans la barre du bas
     const red = f.classList.contains("reduite");
     z.append(h("button",{class:"tache"+((!red && f.dataset.actif)?" active":""), title: red?"Afficher":"Réduire",
       onclick:()=>{ if(red){ montrerSeul(id); devant(f); } else { f.classList.add("reduite"); taches(); } }},
@@ -1123,7 +1125,9 @@ function vClavier(c){
   const sugg = h("div",{style:"text-align:center;color:var(--texte2);min-height:1.4em"});
   const maj = ()=>{ ecran.textContent = saisie||" ";
     const t = etat.contacts.find(k=>saisie.length>2 && k.num.replace(/\D/g,"").includes(saisie.replace(/\D/g,"")));
-    sugg.textContent = t ? "→ "+t.nom : ""; };
+    sugg.innerHTML = "";
+    if(t) sugg.textContent = "→ "+t.nom;
+    else if(chiffres(saisie).length>=8) sugg.append(h("button",{class:"btn ajoutClavier",onclick:()=>dlgContact(null,saisie.trim())},"👤➕ Ajouter ce numéro aux contacts")); };
   const pave = h("div",{class:"pave"});
   [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]]
     .forEach(([n,l])=> pave.append(h("button",{onclick:()=>{ saisie+=n; maj(); }}, n, h("small",{},l||" "))));
@@ -1320,7 +1324,11 @@ function vHistorique(c){
   const num = vHistorique.num;
   if(!num) return c.append(h("div",{class:"vide"},"Touchez un appel du journal, puis « Regrouper »."));
   const s = vHistorique.sens || "tous";
-  const tous = etat.journal.filter(j=>memeNumero(j.num,num)).sort((a,b)=>b.date-a.date);
+  // tous les numéros du même contact (un contact peut avoir plusieurs numéros)
+  const kc = contactParNum(num);
+  const fiches = kc ? etat.contacts.filter(x=> kc.sysId!=null ? String(x.sysId)===String(kc.sysId) : x.nom===kc.nom) : [];
+  const cles = new Set([cleNum(num), ...fiches.map(x=>cleNum(x.num))].filter(Boolean));
+  const tous = etat.journal.filter(j=> cles.has(cleNum(j.num)) || (!cleNum(num) && memeNumero(j.num,num))).sort((a,b)=>b.date-a.date);
   const estEntrant = j => j.sens!=="sortant";
   const l = tous.filter(j=> s==="tous" || (s==="entrant" ? estEntrant(j) : !estEntrant(j)));
   const nb = x=>tous.filter(x).length;
@@ -1328,8 +1336,11 @@ function vHistorique(c){
   const nom = nomPour((contactParNum(num)||{}).id, num);
   c.append(
     h("div",{class:"ligne",style:"border:0"}, avatar(num, nom),
-      h("div",{class:"info"}, h("b",{},nom), h("small",{},num)),
+      h("div",{class:"info"}, h("b",{},nom), h("small",{}, cles.size>1 ? fiches.map(x=>x.num).join(" · ") : num)),
+      kc ? h("button",{class:"btn",title:"Modifier le contact",onclick:()=>dlgContact(kc)},"✏️ Modifier")
+         : h("button",{class:"btn",title:"Ajouter aux contacts",onclick:()=>dlgContact(null,num)},"👤➕ Ajouter"),
       h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(null,num,"sortant")},"📞")),
+    cles.size>1 ? h("div",{class:"astuce"},`Ce contact a ${cles.size} numéros : les appels de tous ses numéros sont regroupés ici.`) : "",
     h("div",{class:"rangee"},
       ...[["tous",`Les deux (${tous.length})`],["entrant",`↙️ Entrants (${nb(estEntrant)})`],["sortant",`↗️ Sortants (${nb(j=>!estEntrant(j))})`]].map(([k,lib])=>
         h("button",{class:"btn"+(s===k?" p":""),onclick:()=>{ vHistorique.sens=k; rafraichir("historique"); }},lib))),
@@ -1357,7 +1368,7 @@ function vHistorique(c){
     const [ico,lib] = SENS[j.sens]||["•",j.sens]; const n=noteDe(j);
     const ligne = h("div",{class:"ligne glissable",style:"align-items:flex-start"},
       h("div",{style:"font-size:20px"},ico),
-      h("div",{class:"info"}, h("div",{},`${lib} · ${fmtDate(j.date)}`), h("small",{},j.duree?fmtDuree(j.duree):"pas de conversation"),
+      h("div",{class:"info"}, h("div",{},`${lib} · ${fmtDate(j.date)}`), h("small",{},(j.duree?fmtDuree(j.duree):"pas de conversation")+(cles.size>1?" · "+j.num:"")),
         n ? h("div",{style:"font-style:italic;margin-top:3px"},"📝 "+n.texte) : ""),
       j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧") : "",
       h("button",{class:"btn",title:"Supprimer cet appel du journal",style:"color:var(--danger);font-weight:700",onclick:()=>supprimerAppel(j)},"✕"));
@@ -1569,7 +1580,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.34 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.35 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
