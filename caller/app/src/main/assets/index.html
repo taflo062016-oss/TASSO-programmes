@@ -148,6 +148,7 @@ html,body{height:100%}
 /* Barre des tâches */
 #taches{flex:none;order:7;height:44px;display:flex;gap:6px;align-items:center;padding:0 8px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
 #taches button{overflow:hidden;max-width:46vw;text-overflow:ellipsis;border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
+#taches button.fixeT{flex:none;padding:4px 10px}
 #taches button.tache{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;flex:none}
 #taches .libT{overflow:hidden;text-overflow:ellipsis}
 #taches .libT.red{opacity:.65;font-style:italic}
@@ -170,7 +171,7 @@ html,body{height:100%}
 .editPhoto .avatar.grand{margin:0 8px 0 0}
 .lienWA{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .btn.wa{background:#25d366;color:#fff;padding:4px 10px;min-height:0}
-.basculeWA{max-width:100%;border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:10px 22px;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.basculeWA{max-width:100%;border:0;border-radius:24px;background:#25d366;color:#fff;font-weight:700;padding:7px 18px;flex:none;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 #ecranAppel.panneau .basculeWA{display:none}
 .periode{background:var(--surface2);border-left:3px solid var(--accent2);padding:4px 8px;margin:4px 0;border-radius:4px;font-size:.92em}
 #ecranAppel .periode{background:rgba(255,255,255,.12)}
@@ -219,11 +220,14 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 @media (max-width:380px){ .rangee.filtresIco .motAide{display:none} }
 .rangee .btnIco.txt{flex:none;max-width:none;padding:2px 8px}
 .rangee.filtresIco .btnAide{flex:none;white-space:nowrap;padding:6px 8px}
+.rechWrap input{background:color-mix(in srgb,var(--accent2) 14%,var(--surface));border:1.5px solid var(--accent2)}
+.rechWrap input:focus{outline:2px solid var(--accent2)}
 .aideJournal{background:var(--surface2);border:1px solid var(--accent2);border-left:4px solid var(--accent2);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.9em;color:var(--texte2);transition:transform .4s ease-in,opacity .4s ease-in;transform-origin:top right}
 .aideJournal>div{margin:2px 0}
 .aideJournal.replier{transform:scale(.1) translate(40%,-80%);opacity:0}
 .btnAide.clignote{animation:clignoteJaune .7s ease-in-out 5}
 @keyframes clignoteJaune{0%,100%{background:var(--surface2);transform:translateY(0)}40%{background:#ffd54f;color:#222;transform:translateY(-5px)}60%{background:#ffd54f;color:#222;transform:translateY(0)}80%{transform:translateY(-2px)}}
+.ajoutC{flex:none;border:1px solid var(--accent2);background:var(--surface2);color:var(--texte);border-radius:16px;height:32px;padding:0 8px;font-size:14px;white-space:nowrap}
 .compteur{min-width:28px;height:28px;border-radius:14px;background:var(--accent2);color:#fff;display:grid;place-items:center;font-size:.8em;font-weight:700;padding:0 6px;flex:none}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
 .statsAppels th,.statsAppels td{border-bottom:1px solid var(--bord);padding:4px 6px;text-align:left}
@@ -259,7 +263,13 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .appeler{display:block;margin:14px auto 4px;width:64px;height:64px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:28px}
 
 /* Écran d'appel */
-#ecranAppel{position:fixed;inset:40px 0 0 0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(160deg,#0b2a4a,#1f4e79);color:#fff;padding:40px 20px 30px}
+#ecranAppel{position:fixed;inset:40px 0 0 0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(160deg,#0b2a4a,#1f4e79);color:#fff;padding:14px 14px 10px}
+.defileAppel{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding-bottom:6px}
+.piedAppel{flex:none;width:100%;display:flex;justify-content:center;padding-top:8px;border-top:1px solid rgba(255,255,255,.15)}
+.piedAppel .raccrocher{width:64px;height:64px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.piedAppel .raccrocher svg{width:32px;height:32px}
+#ecranAppel .defileAppel .avatar.grand{width:84px;height:84px;font-size:1.8em}
+#ecranAppel .defileAppel .nom{font-size:1.4em}
 #ecranAppel.on{display:flex}
 #ecranAppel .nom{font-size:1.8em;font-weight:700;text-align:center}
 #ecranAppel .num{opacity:.8;text-align:center}
@@ -267,8 +277,8 @@ label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 .recbadge{display:none;margin:14px auto 0;background:var(--rec);padding:4px 14px;border-radius:20px;font-weight:700;animation:clign 1.2s infinite;width:max-content}
 .recbadge.on{display:block}
 @keyframes clign{50%{opacity:.45}}
-.commandes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,340px)}
-.commandes button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:16px;min-height:72px;height:auto;padding:8px 4px;font-size:22px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;min-width:0}
+.commandes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:min(100%,340px);flex:none}
+.commandes button{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:14px;min-height:54px;height:auto;padding:5px 3px;font-size:19px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;min-width:0}
 .commandes button small{display:block;font-size:11px;line-height:1.15;max-width:100%;overflow-wrap:anywhere;hyphens:auto;text-align:center}
 .commandes button.actif{background:#fff;color:#1f4e79}
 .commandes button.rec.actif{background:var(--rec);color:#fff}
@@ -830,7 +840,9 @@ const PILE = [];
 function idDe(f){ return Object.keys(FEN).find(k=>FEN[k]===f); }
 function groupe(id){ const f=FEN[id]; if(!f) return [id]; const racine=(f.dataset.parent && FEN[f.dataset.parent]) ? f.dataset.parent : id;
   return [racine, ...Object.keys(FEN).filter(k=>FEN[k].dataset.parent===racine)]; }
-function montrerSeul(id){ const g=groupe(id); Object.entries(FEN).forEach(([k,f])=>{ if(g.includes(k)) f.classList.remove("reduite"); else f.classList.add("reduite"); }); }
+const VUES_RECH = {journal:()=>vJournal, contacts:()=>vContacts, biblio:()=>vBiblio, notes:()=>vNotes, stockage:()=>vStockage};
+function viderRecherche(id){ const v=VUES_RECH[id]; if(v){ const o=v(); if(o && o.q){ o.q=""; } } }
+function montrerSeul(id){ const g=groupe(id); Object.entries(FEN).forEach(([k,f])=>{ if(g.includes(k)) f.classList.remove("reduite"); else fermer(k, true); }); }
 function ouvrir(id){
   const ev = window.event, src = ev && ev.target && ev.target.closest ? ev.target.closest(".fenetre") : null;
   const mere = src ? idDe(src) : null;
@@ -841,7 +853,7 @@ function ouvrir(id){
   if(mere) f.dataset.parent = mere;
   const ent = h("div",{class:"entete",title:"Glisser sur une autre fenêtre pour échanger leurs places"},
     h("b",{},`${ICONES[id]} ${T(id)}`),
-    h("button",{title:"Réduire (reste dans la barre des tâches)",onclick:e=>{ e.stopPropagation(); f.classList.add("reduite"); taches(); }},"▁"),
+    h("button",{title:"Réduire (reste dans la barre des tâches)",onclick:e=>{ e.stopPropagation(); f.classList.add("reduite"); const k=idDe(f); viderRecherche(k); rafraichir(k); taches(); }},"▁"),
     h("button",{title:"Agrandir / Restaurer (les autres fenêtres restent visibles)",onclick:e=>{ e.stopPropagation(); f.classList.toggle("max"); }},"▢"),
     h("button",{class:"x",title:"Fermer",onclick:e=>{ e.stopPropagation(); fermer(id); }},"✕"));
   ent.addEventListener("dblclick",()=>f.classList.toggle("max"));
@@ -873,11 +885,11 @@ function echangerFenetres(f, ent){
     addEventListener("pointermove",bouge); addEventListener("pointerup",stop);
   });
 }
-function fermer(id){ FEN[id]?.remove(); delete FEN[id]; if(id==="journal") vJournal.depuis=null;
+function fermer(id, sansRetour){ viderRecherche(id); FEN[id]?.remove(); delete FEN[id]; if(id==="journal") vJournal.depuis=null;
   Object.values(FEN).forEach(f=>{ if(f.dataset.parent===id) delete f.dataset.parent; });
   for(let i=PILE.length-1;i>=0;i--) if(PILE[i]===id || !FEN[PILE[i]]) PILE.splice(i,1);
   // plus rien d'affiché : on revient à la fenêtre précédente
-  if(!Object.values(FEN).some(f=>!f.classList.contains("reduite")) && PILE.length){ const p=PILE[PILE.length-1]; montrerSeul(p); devant(FEN[p]); } if(id==="journal"){ clearTimeout(vJournal.aideT); vJournal.aideInit=false; vJournal.clignote=false; } taches(); }
+  if(!sansRetour && !Object.values(FEN).some(f=>!f.classList.contains("reduite")) && PILE.length){ const p=PILE[PILE.length-1]; montrerSeul(p); devant(FEN[p]); } if(id==="journal"){ clearTimeout(vJournal.aideT); vJournal.aideInit=false; vJournal.clignote=false; } taches(); }
 function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1";
   const id=idDe(f); if(id){ const i=PILE.indexOf(id); if(i>=0) PILE.splice(i,1); PILE.push(id); } taches(); }
 function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
@@ -885,8 +897,12 @@ const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",
 function taches(){
   majTableau();
   const z=$("#taches"); z.innerHTML="";
-  z.append(h("button",{class:"accueil",onclick:()=>{ Object.entries(FEN).forEach(([id,f])=>{ if(id!=="clavier") f.classList.add("reduite"); }); ouvrir("clavier"); }},"🏠 "+T("accueil")));
+  const FIXES = ["journal","clavier"];
+  z.append(h("button",{class:"accueil fixeT",title:"Accueil : tableau de bord (ferme les fenêtres)",onclick:()=>{ Object.keys(FEN).forEach(k=>fermer(k,true)); taches(); }},"🏠"),
+    ...FIXES.map(id=>{ const f=FEN[id], vis=f && !f.classList.contains("reduite");
+      return h("button",{class:"fixeT"+(vis?" active":""),title:T(id),onclick:()=>ouvrir(id)}, `${ICONES[id]} ${COURTS[id]||T(id)}`); }));
   for(const [id,f] of Object.entries(FEN)){
+    if(FIXES.includes(id)) continue;
     const red = f.classList.contains("reduite");
     z.append(h("button",{class:"tache"+((!red && f.dataset.actif)?" active":""), title: red?"Afficher":"Réduire",
       onclick:()=>{ if(red){ montrerSeul(id); devant(f); } else { f.classList.add("reduite"); taches(); } }},
@@ -1240,9 +1256,11 @@ function vJournal(c){
       avatar(j.num, nom),
       h("div",{class:"info"}, h("div",{},`${ico} ${nom}`), h("small",{},`${fmtDate(j.date)}${j.duree?" · "+fmtDuree(j.duree):""}${j.enreg?" · 🎙️":""}${n?" · 📝":""}`,
         j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "",
-        j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")));
+        j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")),
+      boutonAjoutContact(j.num));
     // photo / avatar : actions ; reste de la ligne : appel immédiat
     rendreGlissable(ligne, ()=>supprimerAppel(j), ev=>{
+      if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); }
       else demarrerAppel(j.contact, j.num, "sortant");
     });
@@ -1268,6 +1286,11 @@ function vJournal(c){
   }
 }
 
+/* Bouton « ajouter aux contacts » pour un numéro inconnu */
+function boutonAjoutContact(num){
+  if(!num || contactParNum(num)) return "";
+  return h("button",{class:"ajoutC",title:"Ajouter "+num+" aux contacts","aria-label":"Ajouter aux contacts",onclick:e=>{ e.stopPropagation(); dlgContact(null,num); }},"👤➕");
+}
 /* Journal compact : une ligne par appelant */
 function dessinerCompact(c, groupes, q){
   if(groupes.length>300 && !q) groupes.length=300;
@@ -1281,8 +1304,10 @@ function dessinerCompact(c, groupes, q){
       av,
       h("div",{class:"info"}, h("div",{},`${nom}`),
         h("small",{},`${(SENS[j.sens]||["•"])[0]} ${fmtDate(j.date)} · ${g.length} appel${g.length>1?"s":""} (↙️ ${ent} · ↗️ ${sor})${vol?" · "+fmtVolume(vol):""}${g.some(x=>x.enreg)?" · 🎙️":""}`)),
+      boutonAjoutContact(j.num),
       h("span",{class:"compteur"}, String(g.length)));
     rendreGlissable(ligne, ()=>supprimerAppels(g), ev=>{
+      if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }
       else if(j.num) demarrerAppel(j.contact, j.num, "sortant");
     });
@@ -1544,7 +1569,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.33 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.34 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1714,6 +1739,7 @@ function afficherAppel(){
   }
 
   ec.append(
+    h("div",{class:"defileAppel"},
     h("div",{style:"width:100%;display:flex;flex-direction:column;align-items:center"},
       h("div",{class:"num"}, appel.sens==="entrant"?"Appel entrant":"Appel sortant"),
       avatar(appel.num, nom, true),
@@ -1725,8 +1751,8 @@ function afficherAppel(){
     h("div",{class:"commandes"}, bMuet, bClav, bHp, bRec, bNote, bAtt, bCont, bFiche, bAjout),
     (!NATIF || A.whatsappInstalle()) ? h("button",{class:"basculeWA avecIco",onclick:basculerWA}, icoWA(26), "Passer à WhatsApp") : "",
     panneau,
-    h("button",{class:"raccrocher",title:"Raccrocher",onclick:raccrocher},"✆"),
-    h("div",{style:"font-size:12px;opacity:.7;text-align:center"},NATIF?"":"Maquette : aucun appel réel n'est passé. Aucune annonce n'est faite à l'interlocuteur."),
+    h("div",{style:"font-size:12px;opacity:.7;text-align:center"},NATIF?"":"Maquette : aucun appel réel n'est passé. Aucune annonce n'est faite à l'interlocuteur.")),
+    h("div",{class:"piedAppel"}, h("button",{class:"raccrocher",title:"Raccrocher","aria-label":"Raccrocher",onclick:raccrocher}, ...[SVG_RACCROCHER].map(x=>{ const t=h("span"); t.innerHTML=x; return t; }))),
     h("button",{class:"microAppel",title:"Assistant vocal",onclick:()=>ouvrirAssistant(true)},"🎤"));
   majBoutons();
 }
@@ -2041,6 +2067,7 @@ window.tasso = {
     } else {
       if(e.etat==="actif" && !appel.actif){ appel.actif=true; appel.debut=e.debut||Date.now(); }
       appel.rec=!!e.rec; appel.attente = e.etat==="attente"; appel.maj && appel.maj(); majChrono();
+      if(e.retour && !$("#ecranAppel").classList.contains("on")) afficherAppel();
     }
     if(e.route) avisCasque(e.route);
   },
@@ -2049,7 +2076,7 @@ window.tasso = {
     const p=$("#panneauAppel.on"); if(p){ p.querySelector("button")?.click(); return "ok"; }
     if(appel) return "sortir";
     const ouvertes = Object.entries(FEN).filter(([id,f])=>!f.classList.contains("reduite")).sort((a,b)=>(b[1].dataset.actif?1:0)-(a[1].dataset.actif?1:0));
-    if(ouvertes.length && !(ouvertes.length===1 && ouvertes[0][0]==="clavier")){ fermer(ouvertes[0][0]); if(!Object.keys(FEN).length) ouvrir("clavier"); return "ok"; }
+    if(ouvertes.length && !(ouvertes.length===1 && ouvertes[0][0]==="journal")){ fermer(ouvertes[0][0]); if(!Object.keys(FEN).length) ouvrir("journal"); return "ok"; }
     return "sortir";
   }
 };
@@ -2723,7 +2750,7 @@ neige();
 verifierNoel();
 setInterval(verifierNoel, 3600e3);
 construireBarres();
-ouvrir("clavier");
+ouvrir("journal");
 sauver();
 if(NATIF){
   if(!configOK()) ouvrir("config");

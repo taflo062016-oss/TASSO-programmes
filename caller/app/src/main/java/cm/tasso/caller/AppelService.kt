@@ -160,6 +160,16 @@ class AppelService : InCallService() {
         } catch (_: Exception) { /* la notification plein écran prend le relais */ }
     }
 
+    /** « Revenir à l'appel » (bandeau ou pastille d'appel en haut de l'écran) : on réaffiche l'écran d'appel. */
+    override fun onBringToForeground(showDialpad: Boolean) {
+        super.onBringToForeground(showDialpad)
+        try {
+            startActivity(Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                .putExtra("appel", true))
+        } catch (_: Exception) { }
+    }
+
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(rappel)
         Telephonie.terminer(this, call)
@@ -215,7 +225,7 @@ object Notifs {
     }
 
     private fun ecran(ctx: Context) = PendingIntent.getActivity(ctx, 1,
-        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("appel", true),
+        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("appel", true),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun action(ctx: Context, a: String, code: Int) = PendingIntent.getBroadcast(ctx, code,

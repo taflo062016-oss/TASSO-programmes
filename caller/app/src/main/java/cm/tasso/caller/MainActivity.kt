@@ -91,6 +91,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized) web.evaluateJavascript("window.tasso && tasso.evenement({type:'reprise'})", null)
+        // pendant un appel, l'écran d'appel est réaffiché à chaque retour dans l'application
+        if (::web.isInitialized) Telephonie.etatCourant()?.let { e -> web.evaluateJavascript("window.tasso && tasso.evenement(" + e.put("retour", true).toString() + ")", null) }
     }
 
     override fun onDestroy() {
