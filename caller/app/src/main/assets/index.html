@@ -266,6 +266,8 @@ label.champ{display:block;margin:10px 0}
 label.champ span{display:block;color:var(--texte2);margin-bottom:4px}
 
 /* Clavier */
+input.ecran-num{width:100%;box-sizing:border-box;border:0;border-bottom:2px solid transparent;background:transparent;color:inherit;font-family:inherit;outline:0;caret-color:var(--accent);padding:0}
+input.ecran-num:focus{border-bottom-color:var(--accent)}
 .ecran-num{font-size:2em;text-align:center;min-height:1.6em;letter-spacing:2px;margin:6px 0 10px;word-break:break-all}
 .pave{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:auto}
 .pave button{height:calc(var(--btn) + 14px);border-radius:50%;border:0;background:var(--surface2);font-size:1.5em}
@@ -1150,24 +1152,57 @@ function filtreConnu(vue, id){
     ...[["tous","Tous","Tous les numéros"],["contacts","<span class='emo'>👥</span>","Contacts"],["inconnus",ICF.inconnus,"Inconnus"]].map(([k,ico,t])=>
       btnIco(v===k, t, ico, ()=>{ vue.connu=k; rafraichir(id); })));
 }
-let saisie = "";
+let saisie = "", saisieExacte = false;
+/* Toucher un appel du journal : le numéro s'ouvre dans le clavier, et on demande s'il faut le modifier avant d'appeler */
+function preparerAppel(contactId, num){
+  if(!chiffres(num||"")) return toast("Numéro masqué : impossible de le rappeler");
+  // léger délai : le même toucher ne doit pas atteindre le clavier ou la question qui s'affichent
+  setTimeout(()=>{
+    saisie=num; saisieExacte=true; ouvrir("clavier"); rafraichir("clavier");
+    const k = contactParNum(num), op = opCourt(num);
+    dialogue(h("h3",{},"📞 Modifier le numéro avant d'appeler ?"),
+      h("p",{style:"text-align:center;font-size:1.25em;margin:8px 0"}, h("b",{}, k?k.nom:"Numéro inconnu"), h("br"), num, op?h("small",{}," · "+op):""),
+      h("div",{class:"rangee",style:"justify-content:space-between"},
+        h("button",{class:"btn",onclick:()=>{ fermerDlg(); saisie=""; saisieExacte=false; fermer("clavier"); ouvrir("journal"); }},"Annuler"),
+        h("button",{class:"btn p",onclick:()=>{ fermerDlg(); const e=$("#ecranNum"); if(e){ e.focus(); e.setSelectionRange(saisie.length,saisie.length); } }},"✏️ Oui, modifier"),
+        h("button",{class:"btn vert",onclick:()=>{ fermerDlg(); saisie=""; saisieExacte=false; rafraichir("clavier"); demarrerAppel(contactId, num, "sortant"); }},"📞 Non, appeler")));
+  }, 150);
+}
 function vClavier(c){
-  const ecran = h("div",{class:"ecran-num",id:"ecranNum"}, saisie || " ");
+  // champ sans clavier Android : on touche un chiffre pour y placer le curseur, puis on corrige avec le pavé
+  const ecran = h("input",{class:"ecran-num",id:"ecranNum",type:"text",inputmode:"none",autocomplete:"off","aria-label":"Numéro à appeler"});
+  let pos = saisie.length;
+  const noterPos = ()=>{ pos = ecran.selectionStart ?? saisie.length; };
+  ["click","keyup","select"].forEach(t=>ecran.addEventListener(t,noterPos));
+  ecran.addEventListener("input",()=>{ saisie=ecran.value.replace(/[^\d+*#\s().-]/g,""); const p=ecran.selectionStart??saisie.length; maj(); pos=Math.min(p,saisie.length); ecran.setSelectionRange(pos,pos); });
+  // remplace la sélection (ou insère au curseur) ; txt vide = effacer le caractère précédent
+  const taper = txt=>{
+    let d=Math.min(pos,saisie.length), f=d;
+    if(document.activeElement===ecran && ecran.selectionEnd>ecran.selectionStart){ d=ecran.selectionStart; f=ecran.selectionEnd; }
+    else if(!txt){ if(!d) return; d--; }
+    saisie = saisie.slice(0,d)+txt+saisie.slice(f); pos=d+txt.length; maj();
+    if(document.activeElement===ecran) ecran.setSelectionRange(pos,pos);
+  };
   const sugg = h("div",{style:"text-align:center;color:var(--texte2);min-height:1.4em"});
-  const maj = ()=>{ ecran.textContent = saisie||" ";
+  const maj = ()=>{ if(!saisie){ saisieExacte=false; pos=0; } ecran.value = saisie;
+    ecran.style.fontSize = saisie.length>16 ? "1.5em" : "";
     const t = etat.contacts.find(k=>saisie.length>2 && k.num.replace(/\D/g,"").includes(saisie.replace(/\D/g,"")));
     sugg.innerHTML = "";
-    if(t) sugg.textContent = "→ "+t.nom;
+    const exact = saisieExacte ? contactParNum(saisie) : t;
+    if(saisieExacte ? exact : t) sugg.textContent = "→ "+exact.nom;
     else if(chiffres(saisie).length>=8) sugg.append(h("button",{class:"btn ajoutClavier",onclick:()=>dlgContact(null,saisie.trim())},"👤➕ Ajouter ce numéro aux contacts")); };
+  const garderFocus = e=>{ if(e.type==="mousedown") e.preventDefault(); };   // le curseur reste dans le numéro
   const pave = h("div",{class:"pave"});
   [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]]
-    .forEach(([n,l])=> pave.append(h("button",{onclick:()=>{ saisie+=n; maj(); }}, n, h("small",{},l||" "))));
+    .forEach(([n,l])=> pave.append(h("button",{onmousedown:garderFocus,onclick:()=>taper(n)}, n, h("small",{},l||" "))));
   c.append(ecran, sugg, pave,
     h("div",{class:"rangee",style:"justify-content:center"},
-      h("button",{class:"btn",onclick:()=>{ saisie=saisie.slice(0,-1); maj(); }},"⌫ Effacer"),
-      h("button",{class:"btn",onclick:()=>{ saisie="+237 "; maj(); }},"+237")),
+      h("button",{class:"btn",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer"),
+      h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237")),
     h("button",{class:"appeler",title:"Appeler",onclick:()=>{
       if(!saisie.trim()) return toast("Tapez un numéro");
+      // numéro venu du journal : on appelle exactement ce qui est affiché, sans compléter avec un contact
+      if(saisieExacte){ const n=saisie.trim(), kx=contactParNum(n); saisie=""; maj(); return demarrerAppel(kx?kx.id:null, n, "sortant"); }
       const k = etat.contacts.find(x=>x.num.replace(/\D/g,"").includes(saisie.replace(/\D/g,"")) && saisie.replace(/\D/g,"").length>5);
       demarrerAppel(k?k.id:null, k?k.num:saisie, "sortant"); saisie=""; maj(); }},"📞"));
   maj();
@@ -1271,8 +1306,8 @@ function vJournal(c){
   const total = groupes ? groupes.length : l.length;
   if(vJournal.aide==="auto" || vJournal.aide==="ouvert"){
     c.append(h("div",{class:"aideJournal",id:"aideJournal"},
-      h("div",{},vJournal.compact ? "Mode compact : une ligne par appelant. Touchez la photo pour voir tout l'historique de ce numéro · touchez la ligne pour appeler · glissez vers la droite pour supprimer tous ses appels."
-        : "Touchez la photo pour les actions · touchez la ligne pour appeler · glissez vers la droite pour supprimer."),
+      h("div",{},vJournal.compact ? "Mode compact : une ligne par appelant. Touchez la photo pour voir tout l'historique de ce numéro · touchez la ligne pour ouvrir le numéro dans le clavier, le modifier si besoin et appeler · glissez vers la droite pour supprimer tous ses appels."
+        : "Touchez la photo pour les actions · touchez la ligne pour ouvrir le numéro dans le clavier, le modifier si besoin et appeler · glissez vers la droite pour supprimer."),
       h("div",{},`${l.length} appel(s)${groupes?` de ${groupes.length} appelant(s)`:" affiché(s)"}${nbArch?` · ${nbArch} conservé(s) dans l'archive TASSO' caller`:""}`),
       total>300 && !q ? h("div",{},"Seuls les 300 plus récents sont affichés : utilisez la recherche ou « Regrouper » pour les plus anciens.") : "",
       h("div",{class:"rangee",style:"justify-content:flex-end;margin:6px 0 0"},
@@ -1306,11 +1341,11 @@ function vJournal(c){
         j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "",
         j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")),
       boutonAjoutContact(j.num));
-    // photo / avatar : actions ; reste de la ligne : appel immédiat
+    // photo / avatar : actions ; reste de la ligne : numéro ouvert dans le clavier
     rendreGlissable(ligne, ()=>supprimerAppel(j), ev=>{
       if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); }
-      else demarrerAppel(j.contact, j.num, "sortant");
+      else preparerAppel(j.contact, j.num);
     });
     bloc.append(h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne);
     if(ouvert){
@@ -1366,7 +1401,7 @@ function dessinerCompact(c, groupes, q){
     rendreGlissable(ligne, ()=>supprimerAppels(g), ev=>{
       if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }
-      else if(j.num) demarrerAppel(j.contact, j.num, "sortant");
+      else preparerAppel(j.contact, j.num);
     });
     c.append(h("div",{class:"blocAppel"}, h("div",{class:"fondSuppr"},`🗑️ Supprimer ses ${g.length} appel(s)`), ligne));
   });
@@ -1642,7 +1677,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.41 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.42 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2102,7 +2137,7 @@ function confirmerAbandon(){ const d=$("#dialogue"); const sauvegarde=[...d.chil
       h("button",{class:"btn rouge",onclick:fermerDlg},"Abandonner"))); }
 function aideDlg(){ dialogue(h("h3",{},"Mode d'emploi"), h("div",{html:`
   <ol style="padding-left:18px">
-  <li>Appelez depuis le <b>Clavier</b>, les <b>Contacts</b> ou le <b>Journal</b>.</li>
+  <li>Appelez depuis le <b>Clavier</b>, les <b>Contacts</b> ou le <b>Journal</b>. Dans le Journal, touchez un appel : le numéro s'ouvre dans le clavier et vous choisissez de le modifier ou d'appeler tout de suite.</li>
   <li>Pendant l'appel, touchez <b>⏺ Enregistrer</b> pour commencer, et encore pour arrêter. Vous pouvez recommencer plusieurs fois.</li>
   <li>En raccrochant, choisissez <b>Conserver</b> (avec note et étiquette) ou <b>Supprimer</b>.</li>
   <li>Pendant l'appel : <b>⌨️ Clavier</b> (tonalités pour les serveurs vocaux, et chiffres conservés), <b>👥 Contacts</b> (trouver un contact, copier ou envoyer son numéro par SMS), <b>⏸ Attente</b> (suspendre puis reprendre), <b>ℹ️ Fiche</b> de l'appelant.</li>
