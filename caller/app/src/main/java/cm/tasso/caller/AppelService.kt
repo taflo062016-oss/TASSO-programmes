@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.CallAudioState
@@ -197,7 +198,36 @@ object Telephonie {
 /** Service appelé par Android pour chaque appel quand TASSO' caller est l'application Téléphone. */
 class AppelService : InCallService() {
     private val rappel = object : Call.Callback() {
-        override fun onStateChanged(call: Call, state: Int) { Telephonie.changement(this@AppelService, call) }
+        override fun onStateChanged(call: Call, state: Int) { Telephonie.changement(this@AppelService, call); majProximite() }
+    }
+
+    /** Capteur de proximité : écran éteint quand le téléphone est à l'oreille. */
+    private var verrouProximite: PowerManager.WakeLock? = null
+
+    /** Actif pendant un appel sur l'écouteur ; jamais en sonnerie, ni en main libre, casque ou Bluetooth. */
+    private fun majProximite() {
+        try {
+            val enLigne = calls.any {
+                when (it.state) {
+                    Call.STATE_ACTIVE, Call.STATE_HOLDING, Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_PULLING_CALL -> true
+                    else -> false
+                }
+            }
+            if (enLigne && callAudioState?.route == CallAudioState.ROUTE_EARPIECE) {
+                val v = verrouProximite ?: run {
+                    val pm = getSystemService(PowerManager::class.java)
+                    if (!pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) return
+                    pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "tassocaller:proximite")
+                        .also { it.setReferenceCounted(false); verrouProximite = it }
+                }
+                if (!v.isHeld) v.acquire()
+            } else libererProximite()
+        } catch (_: Exception) { }
+    }
+
+    /** L'écran ne se rallume qu'une fois le téléphone éloigné de l'oreille. */
+    private fun libererProximite() {
+        try { verrouProximite?.let { if (it.isHeld) it.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) } } catch (_: Exception) { }
     }
 
     override fun onCallAdded(call: Call) {
@@ -208,6 +238,7 @@ class AppelService : InCallService() {
         else Telephonie.appel = call
         call.registerCallback(rappel)
         Telephonie.changement(this, call)
+        majProximite()
         try {
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -229,14 +260,17 @@ class AppelService : InCallService() {
         call.unregisterCallback(rappel)
         Telephonie.terminer(this, call)
         super.onCallRemoved(call)
+        majProximite()
     }
 
     override fun onCallAudioStateChanged(audioState: CallAudioState?) {
         super.onCallAudioStateChanged(audioState)
+        majProximite()
         Telephonie.appel?.let { Telephonie.etatCourant()?.let { o -> Telephonie.emettre(o) } }
     }
 
     override fun onDestroy() {
+        libererProximite()
         Enregistreur.arreter()
         if (Telephonie.service === this) Telephonie.service = null
         super.onDestroy()
