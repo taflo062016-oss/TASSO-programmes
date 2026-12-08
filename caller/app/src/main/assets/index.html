@@ -1084,7 +1084,7 @@ function champRecherche(opts){
     if(qc.length>=3) etat.journal.forEach(j=>{ if(chiffres(j.num).includes(qc) && !vus.has(j.num) && !contactParNum(j.num)){ vus.add(j.num); cands.push({sc:2, nom:j.num, num:j.num}); } });
     cands.sort((a,b)=>b.sc-a.sc || a.nom.localeCompare(b.nom,"fr"));
     if(!cands.length){ liste.classList.remove("on"); return; }
-    cands.slice(0,8).forEach(c=>liste.append(h("button",{onmousedown:e=>e.preventDefault(),onclick:()=>{ input.value=c.nom; liste.classList.remove("on"); opts.surSaisie(c.nom); input.blur(); }},
+    cands.slice(0,8).forEach(c=>liste.append(h("button",{onmousedown:e=>e.preventDefault(),onclick:()=>{ input.value=c.nom; liste.classList.remove("on"); opts.surSaisie(c.nom); input.blur(); opts.surChoix && opts.surChoix(c); }},
       avatar(c.num,c.nom), h("span",{class:"sNom"}, surligner(c.nom,q)), c.nom!==c.num ? h("small",{},c.num) : "")));
     liste.classList.add("on");
   };
@@ -1199,6 +1199,7 @@ function rendreGlissable(ligne, surGlisse, surToucher){
 function vJournal(c){
   c.append(filtreConnu(vJournal,"journal"));
   const rech = champRecherche({id:"rechJournal",placeholder:"🔍 Nom ou numéro (journal + archive)…",valeur:vJournal.q||"",
+    surChoix:cand=>{ vHistorique.num=cand.num; vHistorique.sens="tous"; ouvrir("historique"); },
     surSaisie:v=>{ vJournal.q=v; clearTimeout(vJournal.t); vJournal.t=setTimeout(listeJ,200); }});
   c.append(rech);
   const filtres = h("div",{class:"rangee filtresIco"});
@@ -1247,7 +1248,18 @@ function vJournal(c){
         h("button",{class:"btn",onclick:()=>{ etat.reglages.masquerAideJournal=true; sauver(); clearTimeout(vJournal.aideT); vJournal.aide="replie"; listeJ(); toast("L'aide ne s'ouvrira plus seule : touchez ❓ Aide pour la revoir"); }},"Ne plus afficher ce message"),
         h("button",{class:"btn p",onclick:()=>{ clearTimeout(vJournal.aideT); vJournal.aide="replie"; listeJ(); }},"Fermer"))));
   }
-  if(!l.length) return c.append(h("div",{class:"vide"},"Aucun appel."));
+  if(!l.length){
+    c.append(h("div",{class:"vide"}, q ? "Aucun appel avec ces critères." : "Aucun appel."));
+    // la recherche correspond à des contacts sans échange : on les propose quand même
+    if(q){ const vus=new Set();
+      etat.contacts.filter(k=>trouve(q,k.nom,k.num)).filter(k=>{ const c2=cleNum(k.num); if(vus.has(c2)) return false; vus.add(c2); return true; }).slice(0,20)
+        .forEach(k=> c.append(h("div",{class:"ligne"}, avatar(k.num,k.nom), h("div",{class:"info"},h("div",{},k.nom),h("small",{},k.num)),
+          h("button",{class:"btn",title:"Historique",onclick:()=>{ vHistorique.num=k.num; vHistorique.sens="tous"; ouvrir("historique"); }},"🗂️"),
+          h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(k.id,k.num,"sortant")},"📞"))));
+      if(f!=="tous" || (vJournal.connu && vJournal.connu!=="tous") || vJournal.depuis) c.append(h("div",{class:"astuce"},"Des filtres sont actifs (sens, contacts/inconnus ou période) : touchez « Tous » pour tout voir."));
+    }
+    return;
+  }
   if(groupes){ dessinerCompact(c, groupes, q); return; }
   if(l.length>300 && !q) l.length=300;
   l.forEach(j=>{
@@ -1344,7 +1356,7 @@ function vHistorique(c){
     h("div",{class:"rangee"},
       ...[["tous",`Les deux (${tous.length})`],["entrant",`↙️ Entrants (${nb(estEntrant)})`],["sortant",`↗️ Sortants (${nb(j=>!estEntrant(j))})`]].map(([k,lib])=>
         h("button",{class:"btn"+(s===k?" p":""),onclick:()=>{ vHistorique.sens=k; rafraichir("historique"); }},lib))),
-    h("div",{class:"periode"}, periodeTexte(tous)),
+    h("div",{class:"periode"}, periodeTexte(tous) || "Aucun échange pour le moment avec ce numéro."),
     h("div",{class:"fiche",style:"margin:6px 0"}, `${l.length} appel(s) · durée totale ${fmtVolume(dureeTot)}`,
       ` · ${l.filter(j=>j.enreg).length} enregistré(s) · ${l.filter(j=>noteDe(j)).length} avec note`));
   const smsZone = h("div");
@@ -1580,7 +1592,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.35 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.36 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
