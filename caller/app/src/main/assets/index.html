@@ -308,7 +308,7 @@ input.ecran-num:focus{border-bottom-color:var(--accent)}
 .grilleSchema.faux .point.pris,.grilleSchema.faux .trait{fill:#e53935;stroke:#e53935}
 #dialogue .grilleSchema{margin:8px auto;color:var(--accent2)}
 #ecranIncognito{position:fixed;inset:0;z-index:6000;background:#fff;display:grid;place-items:center}
-.grilleSchema.invisible{width:min(90vw,360px);opacity:0}
+.grilleSchema.invisible{width:min(80vw,300px);color:#c8c8c8}
 .piedAppel{flex:none;width:100%;display:flex;justify-content:center;padding-top:8px;border-top:1px solid rgba(255,255,255,.15)}
 .piedAppel .raccrocher{width:64px;height:64px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .piedAppel .raccrocher svg{width:32px;height:32px}
@@ -1749,7 +1749,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.45 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.46 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
