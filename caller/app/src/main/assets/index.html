@@ -248,6 +248,9 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .choixNums .btn{text-align:left;white-space:normal}
 .numOp{color:var(--accent2)}
 .ajoutClavier{margin:2px auto}
+.appelDirect{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#43a047;color:#fff;display:grid;place-items:center;padding:0;margin-left:4px}
+.appelDirect svg{width:22px;height:22px}
+.appelDirect:active{filter:brightness(.85)}
 .ajoutC{flex:none;border:1px solid var(--accent2);background:var(--surface2);color:var(--texte);border-radius:16px;height:32px;padding:0 8px;font-size:14px;white-space:nowrap}
 .compteur{min-width:28px;height:28px;border-radius:14px;background:var(--accent2);color:#fff;display:grid;place-items:center;font-size:.8em;font-weight:700;padding:0 6px;flex:none}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
@@ -1411,7 +1414,7 @@ function vJournal(c){
         plusieursNums(j.num) ? h("span",{class:"etiq numOp"}," "+j.num+(opCourt(j.num)?" · "+opCourt(j.num):"")) : "",
         j.archive ? h("span",{class:"etiq",title:"Effacé du journal du téléphone, conservé par TASSO' caller"}," 📦 archivé") : "",
         j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")),
-      boutonAjoutContact(j.num));
+      boutonAjoutContact(j.num), boutonAppelDirect(j));
     // photo / avatar : actions ; reste de la ligne : numéro ouvert dans le clavier
     rendreGlissable(ligne, ()=>supprimerAppel(j), ev=>{
       if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
@@ -1448,6 +1451,12 @@ function plusieursNums(num){
   if(!cacheNums.m.has(c)) cacheNums.m.set(c, numerosDuContact(num).length>1);
   return cacheNums.m.get(c);
 }
+/* Bouton 📞 au bout de chaque ligne du journal : appelle directement ce numéro */
+function boutonAppelDirect(j){
+  if(!j.num || chiffres(j.num).length<3) return "";
+  const b=h("button",{class:"appelDirect",title:"Appeler "+j.num,"aria-label":"Appeler",onclick:e=>{ e.stopPropagation(); const k=contactParNum(j.num); demarrerAppel(k?k.id:null, j.num, "sortant"); }});
+  b.innerHTML=SVG_DECROCHER; return b;
+}
 /* Bouton « ajouter aux contacts » pour un numéro inconnu */
 function boutonAjoutContact(num){
   if(!num || contactParNum(num)) return "";
@@ -1468,7 +1477,7 @@ function dessinerCompact(c, groupes, q){
         plusieursNums(j.num) ? h("small",{class:"numOp"},`📱 ${j.num}${opCourt(j.num)?" · "+opCourt(j.num):""}`) : "",
         h("small",{},`${(SENS[j.sens]||["•"])[0]} ${fmtDate(j.date)} · ${g.length} appel${g.length>1?"s":""} (↙️ ${ent} · ↗️ ${sor})${vol?" · "+fmtVolume(vol):""}${g.some(x=>x.enreg)?" · 🎙️":""}`)),
       boutonAjoutContact(j.num),
-      h("span",{class:"compteur"}, String(g.length)));
+      h("span",{class:"compteur"}, String(g.length)), boutonAppelDirect(j));
     rendreGlissable(ligne, ()=>supprimerAppels(g), ev=>{
       if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }
@@ -1749,7 +1758,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.46 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.47 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
