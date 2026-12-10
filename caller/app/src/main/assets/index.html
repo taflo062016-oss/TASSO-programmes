@@ -152,6 +152,7 @@ html,body{height:100%}
 .fenetre .entete .outilsEntete .btnIco .emo{font-size:20px}
 .fenetre .entete button.x:hover{background:var(--danger);color:#fff}
 .fenetre .corps{flex:1;overflow:auto;padding:var(--pad);user-select:text}
+.hautJournal{position:sticky;top:calc(-1 * var(--pad));z-index:5;background:var(--surface);margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;padding:var(--pad) var(--pad) 4px;border-bottom:1px solid var(--bord);box-shadow:0 4px 8px -6px rgba(0,0,0,.35)}
 
 /* Barre des tâches */
 #taches{flex:none;order:7;height:auto;min-height:44px;display:flex;gap:6px;align-items:center;padding:3px 6px;background:var(--surface);border-top:1px solid var(--bord);overflow-x:auto}
@@ -1343,7 +1344,9 @@ function vJournal(c){
   const rech = champRecherche({id:"rechJournal",placeholder:"🔍 Nom ou numéro (journal + archive)…",valeur:vJournal.q||"",
     surChoix:cand=>{ vHistorique.num=cand.num; vHistorique.sens="tous"; ouvrir("historique"); },
     surSaisie:v=>{ vJournal.q=v; clearTimeout(vJournal.t); vJournal.t=setTimeout(listeJ,200); }});
-  c.append(rech);
+  // recherche + filtres restent fixes en haut pendant le défilement de la liste
+  const haut = h("div",{class:"hautJournal"}); c.append(haut);
+  haut.append(rech);
   const filtres = h("div",{class:"rangee filtresIco"});
   let f = vJournal.f || "tous";
   ["tous","entrant","sortant","manqué","bloqué"].forEach(x=> filtres.append(
@@ -1351,7 +1354,7 @@ function vJournal(c){
   filtres.append(
     btnIco(vJournal.compact, "Compact : une seule ligne par appelant", ICONE_REGROUPER, ()=>{ vJournal.compact=!vJournal.compact; vJournal.ouvert=null; rafraichir("journal"); }),
     h("button",{class:"btn btnAide"+(vJournal.clignote?" clignote":""),id:"btnAideJournal",title:"Aide",onclick:()=>{ clearTimeout(vJournal.aideT); vJournal.aide="ouvert"; vJournal.clignote=false; listeJ(); }},"❓", h("span",{class:"motAide"}," Aide")));
-  c.append(filtres);
+  haut.append(filtres);
   // Aide : affichée à l'ouverture, repliée dans le bouton au bout de 10 s (sauf si « ne plus afficher »)
   if(!vJournal.aideInit){
     vJournal.aideInit = true;
@@ -1366,7 +1369,7 @@ function vJournal(c){
       setTimeout(()=>{ vJournal.clignote=false; $("#btnAideJournal")?.classList.remove("clignote"); }, 3600); };   // 5 clignotements de 0,7 s
     if(p){ p.classList.add("replier"); setTimeout(fin, 450); } else fin();
   }
-  if(vJournal.depuis) c.append(h("div",{class:"rangee",style:"margin:2px 0"}, h("button",{class:"btn p",title:"Retirer ce filtre",onclick:()=>{ vJournal.depuis=null; rafraichir("journal"); }},
+  if(vJournal.depuis) haut.append(h("div",{class:"rangee",style:"margin:2px 0"}, h("button",{class:"btn p",title:"Retirer ce filtre",onclick:()=>{ vJournal.depuis=null; rafraichir("journal"); }},
     `📅 Depuis le ${new Date(vJournal.depuis).toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}  ✕`)));
   const zoneJ = h("div"); c.append(zoneJ);
   listeJ();
@@ -1767,7 +1770,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.49 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.50 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
