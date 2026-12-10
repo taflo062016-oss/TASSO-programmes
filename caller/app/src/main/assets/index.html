@@ -299,6 +299,16 @@ input.ecran-num:focus{border-bottom-color:var(--accent)}
 .choixSecond .btn{white-space:normal;min-height:40px;font-size:.85em;line-height:1.15}
 .choixSecond .btn:last-child{grid-column:1/-1}
 @keyframes sonneSecond{0%,100%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 0 rgba(67,160,71,.7)}50%{box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 8px rgba(67,160,71,0)}}
+.grilleSchema{width:min(70vw,240px);aspect-ratio:1;touch-action:none;user-select:none}
+.grilleSchema.petit{width:min(46vw,170px)}
+.grilleSchema svg{width:100%;height:100%;display:block}
+.grilleSchema .point{fill:currentColor;opacity:.55;transition:r .1s}
+.grilleSchema .point.pris{opacity:1;r:15}
+.grilleSchema .trait{fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
+.grilleSchema.faux .point.pris,.grilleSchema.faux .trait{fill:#e53935;stroke:#e53935}
+#dialogue .grilleSchema{margin:8px auto;color:var(--accent2)}
+#ecranIncognito{position:fixed;inset:0;z-index:6000;background:#fff;display:grid;place-items:center}
+.grilleSchema.invisible{width:min(90vw,360px);opacity:0}
 .piedAppel{flex:none;width:100%;display:flex;justify-content:center;padding-top:8px;border-top:1px solid rgba(255,255,255,.15)}
 .piedAppel .raccrocher{width:64px;height:64px;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .piedAppel .raccrocher svg{width:32px;height:32px}
@@ -1695,6 +1705,7 @@ function vParams(c){
       return h("label",{class:"champ",style:"display:flex;align-items:center"},i,"Avertir quand un casque ou le Bluetooth risque d'empêcher l'enregistrement"); })(),
     h("h4",{},"📲 Appels entrants"),
     chk("autoInconnus","Enregistrer automatiquement les appels entrants des numéros inconnus"),
+    blocIncognito(),
     chk("bloquerArnaques","Bloquer automatiquement les numéros signalés comme arnaque (sinon : alerte rouge)"),
     h("h4",{},"📁 Dossier des enregistrements"),
     h("div",{class:"fiche"},"📁 ",h("b",{},"Documents › TASSO caller"),h("br"),"Fichiers audio .m4a ordinaires : lisibles sur ordinateur, autre téléphone, WhatsApp…"),
@@ -1738,7 +1749,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.44 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.45 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1769,7 +1780,8 @@ function appelEntrant(num){
   }
   const ec=$("#ecranAppel"); ec.className="on"+(s?" arnaque":""); ec.innerHTML="";
   const refuser = ()=>{ if(NATIF) return A.refuser(); ec.className=""; etat.journal.push({id:Date.now(),contact:k?k.id:null,num,sens:"manqué",date:Date.now(),duree:0,enreg:null}); sauver(); toutRafraichir(); };
-  const decrocher = ()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); };
+  const decrocherNormal = ()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); };
+  const decrocher = ()=>{ prochainIncognito = incognitoActif(); decrocherNormal(); };
   ec.append(
     h("div",{class:"hautEntrant"},
       h("div",{class:"num"},"Appel entrant…"),
@@ -1780,8 +1792,69 @@ function appelEntrant(num){
     h("div",{class:"basEntrant"},
       !k && !s && etat.reglages.autoInconnus ? h("div",{style:"font-size:12px;opacity:.75;text-align:center"},"Numéro inconnu : l'enregistrement démarrera automatiquement si vous décrochez.") : "",
       curseurAppel(refuser, decrocher),
+      incognitoActif() ? (()=>{ const g=grilleSchema({surFin:async seq=>{ if(await schemaJuste(seq)){ prochainIncognito=false; decrocherNormal(); } else g.erreur(); }}); g.classList.add("petit"); return g; })() : "",
       h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message")));
 }
+/* ===================== Mode incognito =====================
+   Avec le curseur, l'appel est décroché et l'écran reste blanc ; avec le schéma secret, il est décroché et l'écran d'appel s'affiche.
+   Sur l'écran blanc, tracer le schéma (invisible) fait apparaître l'écran d'appel. */
+let prochainIncognito = false;
+const incognitoActif = ()=> !!(etat.reglages.incognito && etat.reglages.schemaHash);
+function blocIncognito(){
+  const R=etat.reglages;
+  const z=h("div",{class:"fiche"});
+  const dessiner=()=>{ z.innerHTML="";
+    const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!!R.incognito;
+    i.addEventListener("change",()=>{ if(i.checked && !R.schemaHash){ i.checked=false; return definirSchema(()=>{ R.incognito=true; sauver(); dessiner(); }); } R.incognito=i.checked; sauver(); dessiner(); });
+    z.append(h("label",{class:"champ",style:"display:flex;align-items:center;margin:0"},i,"🕶️ Décrocher en mode incognito"),
+      h("div",{class:"astuce"},"Pendant un appel entrant, un schéma s'affiche sous le curseur. Curseur seul : l'appel est décroché et l'écran reste blanc. Schéma secret : l'appel est décroché avec l'écran d'appel complet. Sur l'écran blanc, tracez le schéma pour faire apparaître l'écran d'appel."),
+      h("div",{class:"rangee"}, h("button",{class:"btn",onclick:()=>definirSchema(()=>dessiner())}, R.schemaHash?"🔐 Changer le schéma":"🔐 Définir le schéma"),
+        R.schemaHash ? h("span",{class:"astuce"},"✔ Schéma enregistré") : ""));
+  };
+  dessiner(); return z;
+}
+function definirSchema(fini){
+  let premier=null;
+  const msg=h("div",{class:"astuce",style:"text-align:center"},"Tracez votre schéma (au moins 4 points)");
+  const g=grilleSchema({surFin:seq=>{
+    if(seq.length<4){ msg.textContent="⚠️ Au moins 4 points : recommencez"; return g.erreur(); }
+    if(!premier){ premier=seq; msg.textContent="Tracez-le une seconde fois pour confirmer"; return g.effacer(); }
+    if(seq!==premier){ premier=null; msg.textContent="⚠️ Les deux schémas diffèrent : recommencez"; return g.erreur(); }
+    hacher("schema:"+seq).then(x=>{ etat.reglages.schemaHash=x; sauver(); fermerDlg(); toast("🔐 Schéma enregistré"); fini&&fini(); });
+  }});
+  dialogue(h("h3",{},"🔐 Schéma du mode incognito"), msg, g, h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler")));
+}
+/* Grille de schéma 3 × 3 (comme le déverrouillage Android) */
+function grilleSchema({surFin, invisible}){
+  const z=h("div",{class:"grilleSchema"+(invisible?" invisible":""),"aria-label":"Schéma"});
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"); svg.setAttribute("viewBox","0 0 300 300"); z.append(svg);
+  const pts=[...Array(9)].map((_,i)=>({x:50+(i%3)*100,y:50+Math.floor(i/3)*100}));
+  const ns="http://www.w3.org/2000/svg";
+  const ronds=pts.map(p=>{ const c=document.createElementNS(ns,"circle"); c.setAttribute("cx",p.x); c.setAttribute("cy",p.y); c.setAttribute("r",11); c.setAttribute("class","point"); svg.append(c); return c; });
+  const trait=document.createElementNS(ns,"polyline"); trait.setAttribute("class","trait"); svg.append(trait);
+  let seq=[], actif=false, dernier=null;
+  const pos=e=>{ const r=svg.getBoundingClientRect(); return {x:(e.clientX-r.left)*300/r.width, y:(e.clientY-r.top)*300/r.height}; };
+  const dessin=fin=>{ const l=seq.map(i=>pts[i].x+","+pts[i].y); if(fin) l.push(fin.x+","+fin.y); trait.setAttribute("points",l.join(" ")); ronds.forEach((c,i)=>c.classList.toggle("pris",seq.includes(i))); };
+  const toucher=p=>{ pts.forEach((q,i)=>{ if(!seq.includes(i) && Math.hypot(p.x-q.x,p.y-q.y)<34){
+      // point intermédiaire sauté (ex. 0→2 passe par 1)
+      if(seq.length){ const a=pts[seq.at(-1)], m={x:(a.x+q.x)/2,y:(a.y+q.y)/2}; const j=pts.findIndex(o=>o.x===m.x&&o.y===m.y); if(j>=0 && !seq.includes(j)) seq.push(j); }
+      seq.push(i); try{ navigator.vibrate?.(15); }catch(x){} } }); };
+  svg.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); actif=true; seq=[]; z.classList.remove("faux"); svg.setPointerCapture(e.pointerId); const p=pos(e); toucher(p); dessin(p); });
+  svg.addEventListener("pointermove",e=>{ if(!actif) return; const p=pos(e); toucher(p); dessin(p); dernier=p; });
+  const fin=()=>{ if(!actif) return; actif=false; dessin(); const s=seq.join(""); if(s.length) surFin(s); };
+  svg.addEventListener("pointerup",fin); svg.addEventListener("pointercancel",fin);
+  z.effacer=()=>{ seq=[]; setTimeout(()=>dessin(),250); };
+  z.erreur=()=>{ z.classList.add("faux"); setTimeout(()=>{ z.classList.remove("faux"); seq=[]; dessin(); },700); };
+  return z;
+}
+async function schemaJuste(seq){ return etat.reglages.schemaHash && (await hacher("schema:"+seq))===etat.reglages.schemaHash; }
+function montrerIncognito(){
+  if(document.querySelector("#ecranIncognito")) return;
+  const g=grilleSchema({invisible:true, surFin:async seq=>{ if(await schemaJuste(seq)){ if(appel) appel.incognito=false; z.remove(); } else g.effacer(); }});
+  const z=h("div",{id:"ecranIncognito"}, g);
+  document.body.append(z);
+}
+
 /* Curseur d'appel entrant : glisser le bouton central à gauche pour refuser, à droite pour décrocher */
 const SVG_DECROCHER = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>`;
 const SVG_RACCROCHER = `<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 9c-1.6 0-3.1.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.7 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1c-.2-.2-.3-.4-.3-.7s.1-.5.3-.7C3.3 8.8 7.4 7 12 7s8.7 1.8 11.7 4.7c.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3s-.5-.1-.7-.3c-.8-.7-1.7-1.3-2.7-1.8-.3-.2-.6-.5-.6-.9V9.7C15.1 9.3 13.6 9 12 9z"/></svg>`;
@@ -1924,6 +1997,8 @@ function afficherAppel(){
     h("div",{class:"piedAppel"}, h("button",{class:"raccrocher",title:"Raccrocher","aria-label":"Raccrocher",onclick:raccrocher}, ...[SVG_RACCROCHER].map(x=>{ const t=h("span"); t.innerHTML=x; return t; }))),
     h("button",{class:"microAppel",title:"Assistant vocal",onclick:()=>ouvrirAssistant(true)},"🎤"));
   majBoutons(); majSecond();
+  if(prochainIncognito){ prochainIncognito=false; appel.incognito=true; }
+  if(appel.incognito) montrerIncognito();
 }
 let ctxAudio=null;
 function bip(){ try{ ctxAudio=ctxAudio||new AudioContext(); const o=ctxAudio.createOscillator(), g=ctxAudio.createGain();
@@ -2045,7 +2120,7 @@ function finAppel(duree, recDuree, temp, obj){
   clearInterval(a.t);
   if(a.cle!=null) delete APPELS[a.cle];
   if(second){ if(appelSecond===a) appelSecond=null; majSecond(); toast(`📴 Fin de l'appel avec ${nomPour(a.contact,a.num)}`); }
-  else { appel = null; $("#ecranAppel").className=""; }
+  else { appel = null; $("#ecranAppel").className=""; document.querySelector("#ecranIncognito")?.remove(); }
   const j = {id:Date.now(),contact:a.contact,num:a.num,sens:a.sens,date:a.debut,duree,enreg:null};
   if(!NATIF) etat.journal.push(j);
   if((a.dtmf||"").trim()) a.note = (a.note.trim()? a.note.trimEnd()+"\n" : "") + "🔢 " + a.dtmf.trim();
