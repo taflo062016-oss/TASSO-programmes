@@ -142,6 +142,14 @@ html,body{height:100%}
 .fenetre .entete b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fenetre .entete button{width:34px;height:30px;border:0;border-radius:6px;background:none;font-size:14px}
 .fenetre .entete button:hover{background:var(--bord)}
+.fenetre .entete.simple b{flex:0 1 auto;min-width:0}
+.fenetre .entete .outilsEntete{margin-left:auto;display:flex;min-width:0}
+.fenetre .entete .outilsEntete .filtreConnu{margin:0}
+.fenetre .entete .outilsEntete button.btnIco{width:auto;height:34px;min-height:34px;min-width:36px;border-radius:8px;background:var(--surface);padding:1px 6px}
+.fenetre .entete .outilsEntete button.btnIco.p{background:var(--accent2);color:#fff}
+.fenetre .entete .outilsEntete button.btnIco.p:not(.txt){background:var(--surface)}
+.fenetre .entete .outilsEntete .btnIco svg{width:24px;height:24px}
+.fenetre .entete .outilsEntete .btnIco .emo{font-size:20px}
 .fenetre .entete button.x:hover{background:var(--danger);color:#fff}
 .fenetre .corps{flex:1;overflow:auto;padding:var(--pad);user-select:text}
 
@@ -821,7 +829,7 @@ $("#poigneeMenus").addEventListener("click",e=>{ e.stopPropagation(); fermerMenu
 /* ===================== Barres d'outils déplaçables ===================== */
 const BARRES = {
   principale:{ titre:"Principale", outils:[
-    ["🕘","Journal d'appels",()=>ouvrir("journal")],["🎙️","Enregistrements",()=>ouvrir("biblio")],
+    ["🎙️","Enregistrements",()=>ouvrir("biblio")],
     ["🔍","Rechercher",()=>{ouvrir("biblio");setTimeout(()=>$("#rechBiblio")?.focus(),50);}],
     ["📝","Bloc-notes d'appels",()=>ouvrir("notes")],
     ["💾","Exporter une sauvegarde",()=>exporter()]]},
@@ -907,12 +915,15 @@ function ouvrir(id){
     montrerSeul(id); devant(FEN[id]); rafraichir(id); taches(); return; }
   const f = h("div",{class:"fenetre"});
   if(mere) f.dataset.parent = mere;
-  const ent = h("div",{class:"entete",title:"Glisser sur une autre fenêtre pour échanger leurs places"},
-    h("b",{},`${ICONES[id]} ${T(id)}`),
-    h("button",{title:"Réduire (reste dans la barre des tâches)",onclick:e=>{ e.stopPropagation(); f.classList.add("reduite"); const k=idDe(f); viderRecherche(k); rafraichir(k); taches(); }},"▁"),
-    h("button",{title:"Agrandir / Restaurer (les autres fenêtres restent visibles)",onclick:e=>{ e.stopPropagation(); f.classList.toggle("max"); }},"▢"),
+  // fenêtres « simples » (le journal) : pas d'icône, ni Réduire ni Agrandir ; leurs filtres prennent place dans la barre de titre
+  const simple = FEN_SIMPLES.includes(id);
+  const ent = h("div",{class:"entete"+(simple?" simple":""),title:"Glisser sur une autre fenêtre pour échanger leurs places"},
+    h("b",{}, simple ? T(id) : `${ICONES[id]} ${T(id)}`),
+    simple ? h("span",{class:"outilsEntete"}) : "",
+    simple ? "" : h("button",{title:"Réduire (reste dans la barre des tâches)",onclick:e=>{ e.stopPropagation(); f.classList.add("reduite"); const k=idDe(f); viderRecherche(k); rafraichir(k); taches(); }},"▁"),
+    simple ? "" : h("button",{title:"Agrandir / Restaurer (les autres fenêtres restent visibles)",onclick:e=>{ e.stopPropagation(); f.classList.toggle("max"); }},"▢"),
     h("button",{class:"x",title:"Fermer",onclick:e=>{ e.stopPropagation(); fermer(id); }},"✕"));
-  ent.addEventListener("dblclick",()=>f.classList.toggle("max"));
+  if(!simple) ent.addEventListener("dblclick",()=>f.classList.toggle("max"));
   const corps = h("div",{class:"corps"});
   f.append(ent,corps);
   f.addEventListener("pointerdown",()=>devant(f));
@@ -1185,10 +1196,11 @@ function btnIco(actif, titre, contenu, clic, extra){
   const b = h("button",{class:"btn btnIco"+(actif?" p":"")+(extra?" "+extra:""),title:titre,"aria-label":titre,onclick:clic});
   b.innerHTML = contenu; return b;
 }
-function filtreConnu(vue, id){
+const FEN_SIMPLES = ["journal"];
+function filtreConnu(vue, id, sansLibelle){
   const v = vue.connu || "tous";
   return h("div",{class:"rangee filtreConnu"},
-    h("b",{style:"margin-right:2px"},"Numéros :"),
+    sansLibelle ? "" : h("b",{style:"margin-right:2px"},"Numéros :"),
     ...[["tous","Tous","Tous les numéros"],["contacts","<span class='emo'>👥</span>","Contacts"],["inconnus",ICF.inconnus,"Inconnus"]].map(([k,ico,t])=>
       btnIco(v===k, t, ico, ()=>{ vue.connu=k; rafraichir(id); })));
 }
@@ -1310,7 +1322,9 @@ function rendreGlissable(ligne, surGlisse, surToucher){
 }
 
 function vJournal(c){
-  c.append(filtreConnu(vJournal,"journal"));
+  // Tous / Contacts / Inconnus : dans la barre de titre du journal
+  const zt = FEN.journal?.querySelector(".outilsEntete");
+  if(zt){ zt.innerHTML=""; zt.append(filtreConnu(vJournal,"journal",true)); } else c.append(filtreConnu(vJournal,"journal"));
   const rech = champRecherche({id:"rechJournal",placeholder:"🔍 Nom ou numéro (journal + archive)…",valeur:vJournal.q||"",
     surChoix:cand=>{ vHistorique.num=cand.num; vHistorique.sens="tous"; ouvrir("historique"); },
     surSaisie:v=>{ vJournal.q=v; clearTimeout(vJournal.t); vJournal.t=setTimeout(listeJ,200); }});
@@ -1724,7 +1738,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.43 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.44 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
