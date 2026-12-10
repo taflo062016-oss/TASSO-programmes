@@ -1714,6 +1714,13 @@ function vParams(c){
     (()=>{ const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!etat.reglages.masquerAvisCasque;
       i.addEventListener("change",()=>{ etat.reglages.masquerAvisCasque=!i.checked; sauver(); });
       return h("label",{class:"champ",style:"display:flex;align-items:center"},i,"Avertir quand un casque ou le Bluetooth risque d'empêcher l'enregistrement"); })(),
+    h("h4",{},"⬇️ Mises à jour"),
+    (()=>{ const sel=h("select",{}, h("option",{value:"ouverture"},"Proposer automatiquement à l'ouverture de l'application"),
+        h("option",{value:"jour"},"Proposer automatiquement une fois par jour"), h("option",{value:"jamais"},"Ne pas proposer (vérifier moi-même par le menu)"));
+      sel.value=R.majAuto||"ouverture"; sel.addEventListener("change",()=>{ R.majAuto=sel.value; R.majIgnoree=null; sauver(); toast("Réglage des mises à jour enregistré"); });
+      return h("div",{}, h("label",{class:"champ"},"Proposition automatique des mises à jour", sel),
+        h("div",{class:"rangee"}, h("button",{class:"btn",onclick:()=>verifierMaj(true)},"🔄 Rechercher maintenant")),
+        h("div",{class:"astuce"},"Quand une nouvelle version est disponible, une fenêtre la propose ; jamais pendant un appel.")); })(),
     h("h4",{},"📲 Appels entrants"),
     chk("autoInconnus","Enregistrer automatiquement les appels entrants des numéros inconnus"),
     blocIncognito(),
@@ -1760,7 +1767,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.48 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.49 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2373,7 +2380,7 @@ const configOK = ()=>{ if(!NATIF) return true; try{ const e=JSON.parse(A.etat())
 window.tasso = {
   evenement(e){
     if(typeof e==="string") e=JSON.parse(e);
-    if(e.type==="config"||e.type==="reprise"){ chargerNatif(); toutRafraichir(); return; }
+    if(e.type==="config"||e.type==="reprise"){ chargerNatif(); toutRafraichir(); if(e.type==="reprise") setTimeout(()=>majAuto(),2500); return; }
     if(e.type==="maj"){ recuMaj(e); return; }
     if(e.type==="voix"){ recuVoix(e); return; }
     if(e.type==="voixFinie"){ finParole(); return; }
@@ -3026,6 +3033,16 @@ function commandeVocale(brut){
 
 /* ===================== Mise à jour depuis l'application ===================== */
 let majManuelle = false;
+/* Proposition automatique des mises à jour, selon le réglage :
+   "ouverture" = à chaque ouverture (au plus toutes les 3 h) · "jour" = une fois par jour · "jamais" = seulement par le menu */
+function majAuto(){
+  const mode = etat.reglages.majAuto || "ouverture";
+  if(mode==="jamais" || appel) return;
+  const maint = Date.now(), dernier = etat.majVueT || 0;
+  if(mode==="jour" && new Date(dernier).toDateString()===new Date().toDateString()) return;
+  if(mode==="ouverture" && maint-dernier < 3*3600e3) return;
+  etat.majVueT = maint; sauver(); verifierMaj(false);
+}
 function verifierMaj(manuelle){
   majManuelle = !!manuelle;
   if(!NATIF){ // simulation pour le fichier de test
@@ -3037,11 +3054,14 @@ function recuMaj(e){
   if(e.etape==="verif"){
     if(e.erreur){ if(majManuelle) toast("❌ "+e.erreur); return; }
     if(!e.disponible){ if(majManuelle) toast(`✅ TASSO' caller est à jour (version ${e.actuelle})`); return; }
+    if(!majManuelle && etat.reglages.majIgnoree===e.version) return;   // version écartée par l'utilisateur
+    if(!majManuelle && appel) return;                                  // jamais pendant un appel
     dialogue(h("h3",{},"⬇️ Mise à jour disponible"),
       h("p",{},`Version installée : ${e.actuelle}`), h("p",{},h("b",{},`Nouvelle version : ${e.version}`)),
       e.notes ? h("div",{class:"fiche",style:"white-space:pre-wrap"},e.notes) : "",
       h("p",{style:"color:var(--texte2);font-size:.9em"},"Vos contacts, enregistrements, notes et réglages sont conservés. Si Play Protect bloque l'installation, désactivez-le quelques minutes."),
       h("div",{class:"rangee",style:"justify-content:flex-end"},
+        h("button",{class:"btn",title:"Ne plus proposer cette version (elle reste disponible par le menu)",onclick:()=>{ etat.reglages.majIgnoree=e.version; sauver(); fermerDlg(); toast("Cette version ne sera plus proposée automatiquement"); }},"Ignorer cette version"),
         h("button",{class:"btn",onclick:fermerDlg},"Plus tard"),
         h("button",{class:"btn p",onclick:()=>{ fermerDlg(); majProgression({lu:0,total:0,texte:"Connexion au serveur…"}); if(NATIF) A.installerMaj(); else simulerMaj(); }},"Mettre à jour")));
     return;
@@ -3097,9 +3117,7 @@ ouvrir("journal");
 sauver();
 if(NATIF){
   if(!configOK()) ouvrir("config");
-  // vérification automatique (au plus une fois par jour)
-  const auj = new Date().toISOString().slice(0,10);
-  if(etat.majVue !== auj){ etat.majVue = auj; sauver(); setTimeout(()=>verifierMaj(false), 4000); }
+  setTimeout(()=>majAuto(), 4000);
   try{ JSON.parse(A.synchro()).forEach(e=>tasso.evenement(e)); }catch(e){}
 }
 </script>
