@@ -228,6 +228,9 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .rangee.filtresIco .btnAide{flex:none;white-space:nowrap;padding:6px 8px}
 .rechWrap input{background:color-mix(in srgb,var(--accent2) 14%,var(--surface));border:1.5px solid var(--accent2)}
 .rechWrap input:focus{outline:2px solid var(--accent2)}
+#apercuTheme{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(400px,calc(100% - 20px));z-index:2000;background:var(--surface);color:var(--texte);
+  border:2px solid var(--accent2);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:12px 14px;animation:monteApercu .25s ease-out}
+@keyframes monteApercu{from{transform:translate(-50%,20px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 .aideJournal{background:var(--surface2);border:1px solid var(--accent2);border-left:4px solid var(--accent2);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.9em;color:var(--texte2);transition:transform .4s ease-in,opacity .4s ease-in;transform-origin:top right}
 .aideJournal>div{margin:2px 0}
 .aideJournal.replier{transform:scale(.1) translate(40%,-80%);opacity:0}
@@ -759,9 +762,32 @@ $("#btnMenu").addEventListener("click",e=>{ e.stopPropagation(); const o=$("#lis
 addEventListener("resize",()=>appliquerAffichage());
 setInterval(()=>{ const hh=$("#heure"); if(hh) hh.textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); },1000);
 document.addEventListener("click", fermerMenus);
+const NOMS_THEMES = {clair:"Clair", sombre:"Sombre", bleu:"Bleu professionnel", noel:"Noël 🎄"};
 function chg(k,v){
+  if(k==="theme" && v!==etat.theme && !chg.confirme){ return apercuTheme(v); }
+  chg.confirme = false;
   if(k==="theme"){ const sid=saisonNoel(); if(sid){ if(v!=="noel") etat.noelRefus=sid; else etat.noelRefus=null; } }
   etat[k]=v; sauver(); appliquerAffichage(); }
+
+/* Aperçu du thème : il s'applique tout de suite derrière une petite fenêtre de confirmation */
+function apercuTheme(v){
+  const ancien = etat.theme;
+  document.body.className = `theme-${v} res-${etat.res}`;
+  const garder = ()=>{ fermerApercu(); chg.confirme=true; chg("theme",v); toast("🎨 Thème « "+NOMS_THEMES[v]+" » appliqué"); };
+  const annuler = ()=>{ fermerApercu(); etat.theme=ancien; appliquerAffichage(); };
+  document.querySelector("#apercuTheme")?.remove();
+  const autres = Object.keys(NOMS_THEMES).filter(t=>t!==v && (t!=="noel" || saisonNoel()));
+  const z = h("div",{id:"apercuTheme",role:"dialog"},
+    h("b",{},`🎨 Aperçu : thème « ${NOMS_THEMES[v]} »`),
+    h("div",{class:"astuce"},"Le thème est appliqué en arrière-plan pour que vous puissiez le juger."),
+    h("div",{class:"rangee",style:"margin:4px 0"}, h("span",{style:"font-size:.85em"},"Essayer :"),
+      ...autres.map(t=>h("button",{class:"btn",onclick:()=>{ fermerApercu(); apercuTheme(t); }},NOMS_THEMES[t]))),
+    h("div",{class:"rangee",style:"justify-content:flex-end;margin:6px 0 0"},
+      h("button",{class:"btn",onclick:annuler},"↩️ Garder l'ancien"),
+      h("button",{class:"btn p",onclick:garder},"✔ Garder ce thème")));
+  document.body.append(z);
+  function fermerApercu(){ z.remove(); }
+}
 
 /* ---- Noël : du 10 décembre au 6 janvier, le thème s'installe seul une fois par saison ---- */
 function aujourdhui(){ const q=new URLSearchParams(location.search).get("date"); const d=q?new Date(q+"T12:00:00"):new Date(); return isNaN(d)?new Date():d; }
@@ -795,10 +821,9 @@ $("#poigneeMenus").addEventListener("click",e=>{ e.stopPropagation(); fermerMenu
 /* ===================== Barres d'outils déplaçables ===================== */
 const BARRES = {
   principale:{ titre:"Principale", outils:[
-    ["⌨️","Clavier",()=>ouvrir("clavier")],["🕘","Journal d'appels",()=>ouvrir("journal")],
-    ["👥","Contacts",()=>ouvrir("contacts")],["🎙️","Enregistrements",()=>ouvrir("biblio")],
+    ["🕘","Journal d'appels",()=>ouvrir("journal")],["🎙️","Enregistrements",()=>ouvrir("biblio")],
     ["🔍","Rechercher",()=>{ouvrir("biblio");setTimeout(()=>$("#rechBiblio")?.focus(),50);}],
-    ["📝","Bloc-notes d'appels",()=>ouvrir("notes")],["🚫","Arnaques signalées",()=>ouvrir("arnaques")],
+    ["📝","Bloc-notes d'appels",()=>ouvrir("notes")],
     ["💾","Exporter une sauvegarde",()=>exporter()]]},
   appel:{ titre:"Appel", outils:[
     NATIF ? ["⌨️","Clavier",()=>ouvrir("clavier")] : ["📲","Simuler un appel de numéro inconnu",()=>appelEntrant("+237 6 51 23 45 67")],
@@ -1078,6 +1103,21 @@ function correspond(texte, saisie){
   for(const ch of t){ if(ch===qs[i]) i++; if(i===qs.length) return 1; }
   return 0;
 }
+/* Note d'une suggestion (0 = écartée) :
+   6 le nom commence par la saisie · 5 il commence par les 2 premières lettres saisies · 4 un mot commence par la saisie
+   3 un mot commence par les 2 premières lettres · 2 la saisie est dans le nom · 1 au moins deux lettres saisies s'y suivent dans l'ordre */
+function scoreSuggestion(nom, saisie){
+  const q = normRech(saisie).replace(/ /g,""); if(q.length<2) return 0;
+  const t = normRech(nom), mots = t.split(" "), q2 = q.slice(0,2);
+  if(t.startsWith(q)) return 6;
+  if(t.startsWith(q2)) return 5;
+  if(mots.some(m=>m.startsWith(q))) return 4;
+  if(mots.some(m=>m.startsWith(q2))) return 3;
+  if(t.replace(/ /g,"").includes(q)) return 2;
+  // lettres saisies retrouvées dans l'ordre : il en faut au moins deux
+  let i=0; for(const ch of t){ if(ch===q[i]) i++; if(i===q.length) break; }
+  return i>=2 ? 1 : 0;
+}
 /* Un nom ou un numéro correspond-il à la recherche ? (numéros : à partir de 3 chiffres) */
 function trouve(saisie, ...textes){
   const q=(saisie||"").trim(); if(!q) return true;
@@ -1113,7 +1153,7 @@ function champRecherche(opts){
     if(!q || document.activeElement!==input){ liste.classList.remove("on"); return; }
     const vus = new Set(), cands = [];
     const qc=chiffres(q), qNum = qc.length>=3 && qc.length===q.replace(/[\s+.-]/g,"").length;
-    etat.contacts.forEach(k=>{ const sc = qNum ? (chiffres(k.num).includes(qc)?2:0) : correspond(k.nom,q); if(sc && !vus.has(k.nom)){ vus.add(k.nom); cands.push({sc, nom:k.nom, num:k.num}); } });
+    etat.contacts.forEach(k=>{ const sc = qNum ? (chiffres(k.num).includes(qc)?2:0) : scoreSuggestion(k.nom,q); if(sc && !vus.has(k.nom)){ vus.add(k.nom); cands.push({sc, nom:k.nom, num:k.num}); } });
     if(qc.length>=3) etat.journal.forEach(j=>{ if(chiffres(j.num).includes(qc) && !vus.has(j.num) && !contactParNum(j.num)){ vus.add(j.num); cands.push({sc:2, nom:j.num, num:j.num}); } });
     cands.sort((a,b)=>b.sc-a.sc || a.nom.localeCompare(b.nom,"fr"));
     if(!cands.length){ liste.classList.remove("on"); return; }
@@ -1200,7 +1240,14 @@ function vClavier(c){
       h("button",{class:"btn",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer"),
       h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237")),
     h("button",{class:"appeler",title:"Appeler",onclick:()=>{
-      if(!saisie.trim()) return toast("Tapez un numéro");
+      if(!saisie.trim()){
+        // rien de composé : on rappelle le numéro du dernier appel (entrant, sortant ou manqué)
+        const d = etat.journal.filter(j=>j.num && chiffres(j.num).length>=3).sort((a,b)=>b.date-a.date)[0];
+        if(!d) return toast("Tapez un numéro");
+        const kd = contactParNum(d.num);
+        toast("📞 Rappel du dernier appel : "+(kd?kd.nom:d.num));
+        return demarrerAppel(kd?kd.id:null, d.num, "sortant");
+      }
       // numéro venu du journal : on appelle exactement ce qui est affiché, sans compléter avec un contact
       if(saisieExacte){ const n=saisie.trim(), kx=contactParNum(n); saisie=""; maj(); return demarrerAppel(kx?kx.id:null, n, "sortant"); }
       const k = etat.contacts.find(x=>x.num.replace(/\D/g,"").includes(saisie.replace(/\D/g,"")) && saisie.replace(/\D/g,"").length>5);
@@ -1677,7 +1724,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.42 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.43 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
