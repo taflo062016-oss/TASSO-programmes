@@ -1,0 +1,118 @@
+{
+  "version": "2026-12-11",
+  "source": "Liste établie à partir des pages publiques des opérateurs et de lemobileaukamer.com ; les codes peuvent changer, vérifiez auprès de l'opérateur.",
+  "operateurs": [
+    {"id":"mtn","nom":"MTN","couleur":"#ffcb05","texte":"#1a1a1a","groupes":[
+      {"titre":"Essentiels","codes":[
+        {"c":"8787","d":"Service client"},
+        {"c":"*135*8#","d":"Connaître son numéro MTN"},
+        {"c":"*123#","d":"Menu de tous les services MTN"},
+        {"c":"*155#","d":"Consulter son solde principal"}]},
+      {"titre":"Crédit","codes":[
+        {"c":"*150*{Montant}*{Numéro}*{Code Me2U}#","d":"Transférer du crédit (Me2U)"},
+        {"c":"*166*{Numéro}#","d":"Envoyer un « Bip Me »"},
+        {"c":"*121#","d":"MTN Prolongation : emprunter du crédit"}]},
+      {"titre":"Internet","codes":[
+        {"c":"*157#","d":"Souscrire à un forfait internet"},
+        {"c":"*157*99#","d":"Consulter son solde internet"},
+        {"c":"*123*10#","d":"Forfaits MTN Wanda Net"},
+        {"c":"*123*10*99#","d":"Solde MTN Wanda Net"},
+        {"c":"*701#","d":"Forfaits WhatsApp"}]},
+      {"titre":"Mobile Money","codes":[
+        {"c":"*126#","d":"MTN Mobile Money"},
+        {"c":"*159*123#","d":"Bonus Mobile Money (achat de crédit)"},
+        {"c":"*159*27#","d":"Bonus Mobile Money (factures)"},
+        {"c":"*159*91#","d":"Bonus Mobile Money (dépôts)"}]},
+      {"titre":"Forfaits appels et SMS","codes":[
+        {"c":"*123*11#","d":"Forfaits MTN Wanda"},
+        {"c":"*123*12#","d":"Forfaits MTN Go Plans"},
+        {"c":"*123*12*99#","d":"Solde MTN Go Plans"},
+        {"c":"*123*13#","d":"Forfaits d'appels internationaux"},
+        {"c":"*190*1#","d":"Activer MTN Go (tarif unique)"},
+        {"c":"*148*1#","d":"Forfait SMS mensuel"},
+        {"c":"*148*5#","d":"Forfait SMS journalier"},
+        {"c":"*148*9#","d":"Validité du forfait SMS"},
+        {"c":"*159*2#","d":"Solde du bonus d'appels"},
+        {"c":"*159*3#","d":"Solde du bonus SMS"}]},
+      {"titre":"Numéros préférés et services","codes":[
+        {"c":"*165*1*{Numéro}#","d":"Ajouter un numéro préféré"},
+        {"c":"*165*2*{Numéro}#","d":"Retirer un numéro préféré"},
+        {"c":"*164*1*{Numéro}#","d":"Ajouter un numéro magique"},
+        {"c":"*164*2*{Numéro}#","d":"Retirer un numéro magique"},
+        {"c":"*167*1#","d":"Activer EasyBooster"},
+        {"c":"*167*0#","d":"Désactiver EasyBooster"},
+        {"c":"*159*80#","d":"Solde EasyBooster"},
+        {"c":"**122#","d":"Adhérer à MTN Extra"},
+        {"c":"**220#","d":"Adhérer à MTN Yamo"},
+        {"c":"*128#","d":"MTN Play"},
+        {"c":"*146#","d":"S'abonner à MTN Zik (ou appeler 8706)"},
+        {"c":"*179#","d":"MTN Rewards (fidélité)"}]}
+    ]},
+    {"id":"orange","nom":"Orange","couleur":"#ff7900","texte":"#ffffff","groupes":[
+      {"titre":"Essentiels","codes":[
+        {"c":"950","d":"Service client"},
+        {"c":"#111#","d":"Accéder aux services Orange"},
+        {"c":"#99#","d":"Connaître son numéro Orange"},
+        {"c":"#123#","d":"Consulter son solde (puis 0 : soldes bonus)"},
+        {"c":"999","d":"Messagerie vocale"}]},
+      {"titre":"Crédit","codes":[
+        {"c":"#144*{Numéro}*{Montant}#","d":"Transférer du crédit"},
+        {"c":"#146*{Numéro}#","d":"Call Me Back"},
+        {"c":"#133#","d":"SOS Crédit : emprunter du crédit"},
+        {"c":"#147#","d":"Racheter la validité"}]},
+      {"titre":"Internet","codes":[
+        {"c":"#145*2#","d":"Souscrire à un forfait internet"},
+        {"c":"#145*1#","d":"Consulter son solde internet"},
+        {"c":"#145*4#","d":"Forfaits Giga Data"}]},
+      {"titre":"Orange Money","codes":[
+        {"c":"#150#","d":"Orange Money"}]},
+      {"titre":"Bonus et forfaits","codes":[
+        {"c":"#131*1#","d":"Souscrire à un pack SMS"},
+        {"c":"#131*2#","d":"Orange Bonus"},
+        {"c":"#131*7#","d":"Orange Bonus Plus"},
+        {"c":"#131*3#","d":"Recharge Plenty"},
+        {"c":"#131*4#","d":"Pack bonus international"},
+        {"c":"#131*5#","d":"Take ya Own"},
+        {"c":"#117#","d":"Tarif unique tous réseaux"},
+        {"c":"#141*1#","d":"Plenty Classic"},
+        {"c":"#141*2#","d":"Plenty FUN"},
+        {"c":"#141*3#","d":"Plenty Smart"},
+        {"c":"#141*4#","d":"Plenty Relax"},
+        {"c":"#141*5#","d":"Family Talk / Maxi Bonus"},
+        {"c":"#195#","d":"Weekend Surprise"},
+        {"c":"#195*2#","d":"« Pièce » : 1 h d'appels et SMS illimités"},
+        {"c":"#119#","d":"Orange Pulse / Night call / MegaWin"}]},
+      {"titre":"Services","codes":[
+        {"c":"#140#","d":"Orange Fidélité"},
+        {"c":"915","d":"Ajouter un numéro préféré"},
+        {"c":"986","d":"Funtone"}]}
+    ]},
+    {"id":"camtel","nom":"Camtel","couleur":"#0a7cc1","texte":"#ffffff","groupes":[
+      {"titre":"Essentiels","codes":[
+        {"c":"825","d":"Service client"},
+        {"c":"124","d":"Consulter son solde"},
+        {"c":"*825*1#","d":"Consulter son solde (crédit et internet)"}]},
+      {"titre":"Crédit","codes":[
+        {"c":"*126*{Montant}*{Numéro}*{Code secret}#","d":"Transférer du crédit"}]},
+      {"titre":"Forfaits Toli","codes":[
+        {"c":"*155*500*1#","d":"Toli Fap"},
+        {"c":"*155*1000*1#","d":"Toli Kolo"},
+        {"c":"*155*5000*1#","d":"Toli 5 000"},
+        {"c":"*155*10000*1#","d":"Toli Premium One"},
+        {"c":"*155*20000*1#","d":"Toli Premium Two"}]},
+      {"titre":"Forfaits internet Fako","codes":[
+        {"c":"*155*6050*1#","d":"Fako Day"},
+        {"c":"*155*6100*2#","d":"Fako Mini"},
+        {"c":"*155*6150*1#","d":"Fako Access"},
+        {"c":"*155*6051*2#","d":"Fako Day PLUS"},
+        {"c":"*155*6700*1#","d":"Fako Smart"},
+        {"c":"*155*6015*1#","d":"Fako Confort"},
+        {"c":"*155*6002*1#","d":"Fako Night"},
+        {"c":"*155*6003*2#","d":"Fako Night PLUS"},
+        {"c":"*155*1111*1#","d":"Fako Chatter"},
+        {"c":"*155*1112*1#","d":"Fako Streamer"},
+        {"c":"*155*1113*1#","d":"Fako Downloader"},
+        {"c":"*155*1114*1#","d":"Fako Big Downloader"}]}
+    ]}
+  ]
+}

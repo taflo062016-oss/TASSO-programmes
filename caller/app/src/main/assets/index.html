@@ -159,7 +159,7 @@ html,body{height:100%}
 #taches button{overflow:hidden;max-width:46vw;text-overflow:ellipsis;border:1px solid var(--bord);background:var(--surface2);border-radius:8px;padding:6px 10px;white-space:nowrap}
 #taches button.fixeT{flex:1 1 0;min-width:0;padding:2px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;gap:1px}
 #taches .icoT{font-size:20px}
-#taches .motT{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#taches .motT{font-size:10.5px;letter-spacing:-.2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #taches button.tache{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;flex:none}
 #taches .libT{overflow:hidden;text-overflow:ellipsis}
 #taches .libT.red{opacity:.65;font-style:italic}
@@ -252,6 +252,24 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .appelDirect{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#43a047;color:#fff;display:grid;place-items:center;padding:0;margin-left:4px}
 .appelDirect svg{width:22px;height:22px}
 .appelDirect:active{filter:brightness(.85)}
+.ongletsOp{display:flex;gap:6px;margin-bottom:8px}
+.ongletOp{flex:1;border:2px solid var(--coul);background:var(--surface2);color:var(--texte);border-radius:10px;padding:8px 4px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ongletOp.actif{background:var(--coul);color:var(--txt)}
+.groupeCodes{border:1px solid var(--bord);border-left:5px solid var(--coul);border-radius:10px;margin:6px 0;background:var(--surface)}
+.groupeCodes summary{padding:9px 10px;font-weight:700;cursor:pointer}
+.groupeCodes summary small{color:var(--texte2);font-weight:400}
+.ligneCode{cursor:pointer;padding-left:8px;padding-right:8px}
+.groupeCodes .ligneCode{border-top:1px solid var(--bord);border-bottom:0}
+.pastilleOp{font-weight:800;font-size:.85em;display:grid;place-items:center}
+.ligneCode:active{background:var(--surface2)}
+.ligneCode code,.apercuCode{font-family:monospace;font-size:1.05em;color:var(--accent2);font-weight:700;word-break:break-all}
+.flecheCode{flex:none;font-size:18px}
+.codesRecents{margin:2px 0 6px}
+.codesRecents>small{color:var(--texte2)}
+.grilleRecents{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:3px}
+.codeRecent{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:4px 8px;min-width:0}
+.codeRecent b{font-family:monospace;font-size:.95em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.codeRecent small{font-size:.75em;color:var(--texte2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ajoutC{flex:none;border:1px solid var(--accent2);background:var(--surface2);color:var(--texte);border-radius:16px;height:32px;padding:0 8px;font-size:14px;white-space:nowrap}
 .compteur{min-width:28px;height:28px;border-radius:14px;background:var(--accent2);color:#fff;display:grid;place-items:center;font-size:.8em;font-weight:700;padding:0 6px;flex:none}
 .statsAppels{width:100%;border-collapse:collapse;margin:6px 0;font-size:.92em}
@@ -443,7 +461,7 @@ const NATIF = !!A;
 /* ===================== Textes (prêt pour la version anglaise) ===================== */
 const TXT = {
   fr: {
-    clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements",
+    clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements", operateurs:"Opérateurs",
     params:"Paramètres", apropos:"À propos", config:"Configuration", stockage:"Contacts du téléphone", rappels:"Rappels programmés", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
   }
 };
@@ -704,6 +722,7 @@ function construireMenus(){
       ["Ouvrir le clavier", ()=>ouvrir("clavier")],
       ["Journal d'appels", ()=>ouvrir("journal")],
       ["Contacts", ()=>ouvrir("contacts")],
+      ["Opérateurs : numéros courts", ()=>ouvrir("operateurs")],
       ["🗂️ Contacts du téléphone (stockage, doublons)", ()=>{ FICHES=null; ouvrir("stockage"); }],
       "-",
       ["Bloc-notes d'appels", ()=>ouvrir("notes")],
@@ -913,14 +932,14 @@ function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sa
 
 /* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
-const ICONES = {stockage:"🗂️",rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
+const ICONES = {operateurs:"📶",stockage:"🗂️",rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
 /* Ouverture : la nouvelle fenêtre se superpose (les autres passent dans la barre des tâches),
    sauf une sous-fenêtre ouverte depuis l'intérieur d'une fenêtre : elle s'affiche à côté de sa fenêtre mère. */
 const PILE = [];
 function idDe(f){ return Object.keys(FEN).find(k=>FEN[k]===f); }
 function groupe(id){ const f=FEN[id]; if(!f) return [id]; const racine=(f.dataset.parent && FEN[f.dataset.parent]) ? f.dataset.parent : id;
   return [racine, ...Object.keys(FEN).filter(k=>FEN[k].dataset.parent===racine)]; }
-const VUES_RECH = {journal:()=>vJournal, contacts:()=>vContacts, biblio:()=>vBiblio, notes:()=>vNotes, stockage:()=>vStockage};
+const VUES_RECH = {operateurs:()=>vOperateurs, journal:()=>vJournal, contacts:()=>vContacts, biblio:()=>vBiblio, notes:()=>vNotes, stockage:()=>vStockage};
 function viderRecherche(id){ const v=VUES_RECH[id]; if(v){ const o=v(); if(o && o.q){ o.q=""; } } }
 function montrerSeul(id){ const g=groupe(id); Object.entries(FEN).forEach(([k,f])=>{ if(g.includes(k)) f.classList.remove("reduite"); else fermer(k, true); }); }
 function ouvrir(id){
@@ -976,11 +995,11 @@ function fermer(id, sansRetour){ viderRecherche(id); FEN[id]?.remove(); delete F
 function devant(f){ document.querySelectorAll(".fenetre").forEach(x=>x.dataset.actif=""); f.dataset.actif="1";
   const id=idDe(f); if(id){ const i=PILE.indexOf(id); if(i>=0) PILE.splice(i,1); PILE.push(id); } taches(); }
 function cascade(){ Object.values(FEN).forEach(f=>f.classList.remove("max","reduite")); taches(); toast("Toutes les fenêtres sont affichées côte à côte"); }
-const COURTS = {journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",notes:"Notes",params:"Réglages",config:"Config.",rappels:"Rappels",historique:"Historique",arnaques:"Arnaques",apropos:"À propos",contacts:"Contacts",clavier:"Clavier"};
+const COURTS = {operateurs:"Opérateurs",journal:"Journal",biblio:"Enregistr.",stockage:"Contacts tél.",notes:"Notes",params:"Réglages",config:"Config.",rappels:"Rappels",historique:"Historique",arnaques:"Arnaques",apropos:"À propos",contacts:"Contacts",clavier:"Clavier"};
 function taches(){
   majTableau();
   const z=$("#taches"); z.innerHTML="";
-  const FIXES = ["journal","clavier","contacts"];
+  const FIXES = ["journal","clavier","contacts","operateurs"];
   z.append(h("button",{class:"accueil fixeT",title:"Accueil : tableau de bord (ferme les fenêtres)",onclick:()=>{ Object.keys(FEN).forEach(k=>fermer(k,true)); taches(); }}, h("span",{class:"icoT"},"🏠"), h("span",{class:"motT"},"Accueil")),
     ...FIXES.map(id=>{ const f=FEN[id], vis=f && !f.classList.contains("reduite");
       return h("button",{class:"fixeT"+(vis?" active":""),title:T(id),onclick:()=>ouvrir(id)}, h("span",{class:"icoT"},ICONES[id]), h("span",{class:"motT"},COURTS[id]||T(id))); }));
@@ -997,7 +1016,7 @@ function rafraichir(id){
   const f = FEN[id]; if(!f) return;
   const c = f.querySelector(".corps"); c.innerHTML="";
   if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
-  ({stockage:vStockage,rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
+  ({operateurs:vOperateurs,stockage:vStockage,rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
 const toutRafraichir = ()=>{ Object.keys(FEN).forEach(rafraichir); majTableau(); };
 
@@ -1177,7 +1196,7 @@ function champRecherche(opts){
   const maj = ()=>{
     liste.innerHTML="";
     const q = input.value.trim();
-    if(!q || document.activeElement!==input){ liste.classList.remove("on"); return; }
+    if(!q || opts.sansSuggestions || document.activeElement!==input){ liste.classList.remove("on"); return; }
     const vus = new Set(), cands = [];
     const qc=chiffres(q), qNum = qc.length>=3 && qc.length===q.replace(/[\s+.-]/g,"").length;
     etat.contacts.forEach(k=>{ const sc = qNum ? (chiffres(k.num).includes(qc)?2:0) : scoreSuggestion(k.nom,q); if(sc && !vus.has(k.nom)){ vus.add(k.nom); cands.push({sc, nom:k.nom, num:k.num}); } });
@@ -1263,6 +1282,11 @@ function vClavier(c){
   const pave = h("div",{class:"pave"});
   [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]]
     .forEach(([n,l])=> pave.append(h("button",{onmousedown:garderFocus,onclick:()=>taper(n)}, n, h("small",{},l||" "))));
+  const recents = (etat.codesRecents||[]).slice(0,4);
+  if(recents.length) c.append(h("div",{class:"codesRecents"}, h("small",{},"Numéros courts récents :"),
+    h("div",{class:"grilleRecents"}, ...recents.map(r=>{ const op=opParId(r.op);
+      return h("button",{class:"btn codeRecent",style:op?`border-left:5px solid ${op.couleur}`:"",title:r.d,onclick:()=>confirmerCode(r.op,{c:r.c,d:r.d})},
+        h("b",{},r.c), h("small",{},r.d)); }))));
   c.append(ecran, sugg, pave,
     h("div",{class:"rangee",style:"justify-content:center"},
       h("button",{class:"btn",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer"),
@@ -1770,7 +1794,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.50 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.51 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2060,6 +2084,120 @@ function basculerWA(){
     h("p",{class:"astuce"},"On ne peut pas avoir un appel téléphonique et un appel WhatsApp en même temps, mais on peut écrire sur WhatsApp pendant l'appel."));
 }
 function numerosDans(t){ return [...new Set((t||"").match(/(\+?\d[\d .-]{6,}\d)/g)||[])].map(x=>x.trim()).filter(x=>chiffres(x).length>=8); }
+/* ===================== Opérateurs : numéros courts et codes USSD ===================== */
+const CODES_DEFAUT = {"version": "2026-12-11", "source": "Liste établie à partir des pages publiques des opérateurs et de lemobileaukamer.com ; les codes peuvent changer, vérifiez auprès de l'opérateur.", "operateurs": [{"id": "mtn", "nom": "MTN", "couleur": "#ffcb05", "texte": "#1a1a1a", "groupes": [{"titre": "Essentiels", "codes": [{"c": "8787", "d": "Service client"}, {"c": "*135*8#", "d": "Connaître son numéro MTN"}, {"c": "*123#", "d": "Menu de tous les services MTN"}, {"c": "*155#", "d": "Consulter son solde principal"}]}, {"titre": "Crédit", "codes": [{"c": "*150*{Montant}*{Numéro}*{Code Me2U}#", "d": "Transférer du crédit (Me2U)"}, {"c": "*166*{Numéro}#", "d": "Envoyer un « Bip Me »"}, {"c": "*121#", "d": "MTN Prolongation : emprunter du crédit"}]}, {"titre": "Internet", "codes": [{"c": "*157#", "d": "Souscrire à un forfait internet"}, {"c": "*157*99#", "d": "Consulter son solde internet"}, {"c": "*123*10#", "d": "Forfaits MTN Wanda Net"}, {"c": "*123*10*99#", "d": "Solde MTN Wanda Net"}, {"c": "*701#", "d": "Forfaits WhatsApp"}]}, {"titre": "Mobile Money", "codes": [{"c": "*126#", "d": "MTN Mobile Money"}, {"c": "*159*123#", "d": "Bonus Mobile Money (achat de crédit)"}, {"c": "*159*27#", "d": "Bonus Mobile Money (factures)"}, {"c": "*159*91#", "d": "Bonus Mobile Money (dépôts)"}]}, {"titre": "Forfaits appels et SMS", "codes": [{"c": "*123*11#", "d": "Forfaits MTN Wanda"}, {"c": "*123*12#", "d": "Forfaits MTN Go Plans"}, {"c": "*123*12*99#", "d": "Solde MTN Go Plans"}, {"c": "*123*13#", "d": "Forfaits d'appels internationaux"}, {"c": "*190*1#", "d": "Activer MTN Go (tarif unique)"}, {"c": "*148*1#", "d": "Forfait SMS mensuel"}, {"c": "*148*5#", "d": "Forfait SMS journalier"}, {"c": "*148*9#", "d": "Validité du forfait SMS"}, {"c": "*159*2#", "d": "Solde du bonus d'appels"}, {"c": "*159*3#", "d": "Solde du bonus SMS"}]}, {"titre": "Numéros préférés et services", "codes": [{"c": "*165*1*{Numéro}#", "d": "Ajouter un numéro préféré"}, {"c": "*165*2*{Numéro}#", "d": "Retirer un numéro préféré"}, {"c": "*164*1*{Numéro}#", "d": "Ajouter un numéro magique"}, {"c": "*164*2*{Numéro}#", "d": "Retirer un numéro magique"}, {"c": "*167*1#", "d": "Activer EasyBooster"}, {"c": "*167*0#", "d": "Désactiver EasyBooster"}, {"c": "*159*80#", "d": "Solde EasyBooster"}, {"c": "**122#", "d": "Adhérer à MTN Extra"}, {"c": "**220#", "d": "Adhérer à MTN Yamo"}, {"c": "*128#", "d": "MTN Play"}, {"c": "*146#", "d": "S'abonner à MTN Zik (ou appeler 8706)"}, {"c": "*179#", "d": "MTN Rewards (fidélité)"}]}]}, {"id": "orange", "nom": "Orange", "couleur": "#ff7900", "texte": "#ffffff", "groupes": [{"titre": "Essentiels", "codes": [{"c": "950", "d": "Service client"}, {"c": "#111#", "d": "Accéder aux services Orange"}, {"c": "#99#", "d": "Connaître son numéro Orange"}, {"c": "#123#", "d": "Consulter son solde (puis 0 : soldes bonus)"}, {"c": "999", "d": "Messagerie vocale"}]}, {"titre": "Crédit", "codes": [{"c": "#144*{Numéro}*{Montant}#", "d": "Transférer du crédit"}, {"c": "#146*{Numéro}#", "d": "Call Me Back"}, {"c": "#133#", "d": "SOS Crédit : emprunter du crédit"}, {"c": "#147#", "d": "Racheter la validité"}]}, {"titre": "Internet", "codes": [{"c": "#145*2#", "d": "Souscrire à un forfait internet"}, {"c": "#145*1#", "d": "Consulter son solde internet"}, {"c": "#145*4#", "d": "Forfaits Giga Data"}]}, {"titre": "Orange Money", "codes": [{"c": "#150#", "d": "Orange Money"}]}, {"titre": "Bonus et forfaits", "codes": [{"c": "#131*1#", "d": "Souscrire à un pack SMS"}, {"c": "#131*2#", "d": "Orange Bonus"}, {"c": "#131*7#", "d": "Orange Bonus Plus"}, {"c": "#131*3#", "d": "Recharge Plenty"}, {"c": "#131*4#", "d": "Pack bonus international"}, {"c": "#131*5#", "d": "Take ya Own"}, {"c": "#117#", "d": "Tarif unique tous réseaux"}, {"c": "#141*1#", "d": "Plenty Classic"}, {"c": "#141*2#", "d": "Plenty FUN"}, {"c": "#141*3#", "d": "Plenty Smart"}, {"c": "#141*4#", "d": "Plenty Relax"}, {"c": "#141*5#", "d": "Family Talk / Maxi Bonus"}, {"c": "#195#", "d": "Weekend Surprise"}, {"c": "#195*2#", "d": "« Pièce » : 1 h d'appels et SMS illimités"}, {"c": "#119#", "d": "Orange Pulse / Night call / MegaWin"}]}, {"titre": "Services", "codes": [{"c": "#140#", "d": "Orange Fidélité"}, {"c": "915", "d": "Ajouter un numéro préféré"}, {"c": "986", "d": "Funtone"}]}]}, {"id": "camtel", "nom": "Camtel", "couleur": "#0a7cc1", "texte": "#ffffff", "groupes": [{"titre": "Essentiels", "codes": [{"c": "825", "d": "Service client"}, {"c": "124", "d": "Consulter son solde"}, {"c": "*825*1#", "d": "Consulter son solde (crédit et internet)"}]}, {"titre": "Crédit", "codes": [{"c": "*126*{Montant}*{Numéro}*{Code secret}#", "d": "Transférer du crédit"}]}, {"titre": "Forfaits Toli", "codes": [{"c": "*155*500*1#", "d": "Toli Fap"}, {"c": "*155*1000*1#", "d": "Toli Kolo"}, {"c": "*155*5000*1#", "d": "Toli 5 000"}, {"c": "*155*10000*1#", "d": "Toli Premium One"}, {"c": "*155*20000*1#", "d": "Toli Premium Two"}]}, {"titre": "Forfaits internet Fako", "codes": [{"c": "*155*6050*1#", "d": "Fako Day"}, {"c": "*155*6100*2#", "d": "Fako Mini"}, {"c": "*155*6150*1#", "d": "Fako Access"}, {"c": "*155*6051*2#", "d": "Fako Day PLUS"}, {"c": "*155*6700*1#", "d": "Fako Smart"}, {"c": "*155*6015*1#", "d": "Fako Confort"}, {"c": "*155*6002*1#", "d": "Fako Night"}, {"c": "*155*6003*2#", "d": "Fako Night PLUS"}, {"c": "*155*1111*1#", "d": "Fako Chatter"}, {"c": "*155*1112*1#", "d": "Fako Streamer"}, {"c": "*155*1113*1#", "d": "Fako Downloader"}, {"c": "*155*1114*1#", "d": "Fako Big Downloader"}]}]}]};
+const URL_CODES = "https://raw.githubusercontent.com/taflo062016-oss/tasso-programmes/main/donnees/numeros-courts.json";
+const listeCodes = ()=> etat.codesCourts || CODES_DEFAUT;
+const opParId = id=> listeCodes().operateurs.find(o=>o.id===id);
+const vOperateurs = c=>{
+  const L = listeCodes();
+  const ops = L.operateurs;
+  if(!vOperateurs.op || !ops.some(o=>o.id===vOperateurs.op)) vOperateurs.op = ops[0].id;
+  const op = opParId(vOperateurs.op);
+  const persos = (etat.codesPerso||[]).filter(x=>x.op===op.id);
+  // onglets des opérateurs
+  c.append(h("div",{class:"ongletsOp"}, ...ops.map(o=>h("button",{class:"ongletOp"+(o.id===op.id?" actif":""),style:`--coul:${o.couleur};--txt:${o.texte}`,
+    onclick:()=>{ vOperateurs.op=o.id; vOperateurs.q=""; rafraichir("operateurs"); }}, o.nom))));
+  const q = vOperateurs.q||"";
+  c.append(champRecherche({id:"rechCodes",placeholder:"🔍 Service ou code (tous opérateurs)…",valeur:q,sansSuggestions:true,
+    surSaisie:v=>{ vOperateurs.q=v; clearTimeout(vOperateurs.t); vOperateurs.t=setTimeout(()=>dessinerListe(),150); }}));
+  const zone = h("div"); c.append(zone);
+  // une ligne comme dans les contacts : pastille de l'opérateur, nom du service, code en dessous
+  const ligneCode = (o,x,perso)=>{
+    const pa=h("span",{class:"avatar pastilleOp",style:`background:${o.couleur};color:${o.texte}`}, o.nom.slice(0,2).toUpperCase());
+    return h("div",{class:"ligne ligneCode",onclick:()=>confirmerCode(o.id,x)}, pa,
+      h("div",{class:"info"}, h("div",{},x.d), h("small",{}, h("code",{},x.c))),
+      perso ? h("button",{class:"btn",title:"Supprimer ce code",onclick:e=>{ e.stopPropagation(); etat.codesPerso=(etat.codesPerso||[]).filter(y=>y!==x); sauver(); rafraichir("operateurs"); }},"🗑️") : "",
+      h("span",{class:"flecheCode"}, x.c.match(/[*#]/)?"⌨️":"📞"));
+  };
+  const dessinerListe = ()=>{ zone.innerHTML="";
+    const qq = vOperateurs.q||"";
+    if(qq){   // recherche : tous les opérateurs, en une seule liste
+      const res=[];
+      ops.forEach(o=>{ [...o.groupes.flatMap(g=>g.codes), ...(etat.codesPerso||[]).filter(x=>x.op===o.id)].forEach(x=>{
+        const sc = /^[\d*#]+$/.test(qq) ? (x.c.includes(qq)?2:0) : (()=>{ const v=scoreSuggestion(x.d,qq); return v>=2 ? v : (trouve(qq,x.d,x.c)?1:0); })();
+        if(sc) res.push({o,x,sc,perso:(etat.codesPerso||[]).includes(x)}); }); });
+      res.sort((a,b)=>b.sc-a.sc || (a.o.id===op.id?-1:0)-(b.o.id===op.id?-1:0));
+      zone.append(h("div",{class:"astuce"},`${res.length} résultat(s) chez tous les opérateurs`));
+      res.forEach(r=>zone.append(ligneCode(r.o,r.x,r.perso)));
+      if(!res.length) zone.append(h("div",{class:"vide"},"Aucun code ne correspond."));
+      return;
+    }
+    const groupes = [...op.groupes, ...(persos.length?[{titre:"Mes codes",codes:persos,perso:true}]:[])];
+    groupes.forEach((g,gi)=>{
+      const lignes = g.codes.filter(x=>!qq || trouve(qq,x.d,x.c) || x.c.includes(qq));
+      if(!lignes.length) return;
+      const ouvert = !!qq || (vOperateurs.ouverts||{})[op.id+gi] || (gi===0 && !(vOperateurs.ouverts||{}).hasOwnProperty(op.id+gi));
+      const d = h("details",{class:"groupeCodes",style:`--coul:${op.couleur}`}, h("summary",{},`${g.titre} `, h("small",{},`(${lignes.length})`)),
+        ...lignes.map(x=>ligneCode(op,x,g.perso)));
+      if(ouvert) d.open = true;
+      d.addEventListener("toggle",()=>{ (vOperateurs.ouverts=vOperateurs.ouverts||{})[op.id+gi]=d.open; });
+      zone.append(d);
+    });
+    if(!zone.children.length) zone.append(h("div",{class:"vide"},"Aucun code ne correspond."));
+  };
+  dessinerListe();
+  c.append(h("div",{class:"rangee",style:"margin-top:8px"},
+    h("button",{class:"btn",onclick:()=>ajouterCodePerso(op.id)},"➕ Ajouter un code"),
+    h("button",{class:"btn",onclick:()=>chercherMajCodes(true)},"🔄 Rechercher des mises à jour")),
+    h("div",{class:"astuce"},`Liste du ${new Date(L.version).toLocaleDateString("fr-FR")}. ${L.source||""}`));
+};
+/* Confirmation avant de composer ; les champs {Numéro}, {Montant}… sont demandés */
+function confirmerCode(opId, x){
+  const champs = [...new Set((x.c.match(/\{[^}]+\}/g)||[]))];
+  const op = opParId(opId);
+  const entrees = champs.map(ch=>{ const nom=ch.slice(1,-1);
+    const i=h("input",{inputmode:/montant|code/i.test(nom)?"numeric":"tel",placeholder:nom,type:/code/i.test(nom)?"password":"text"});
+    return [ch, nom, i]; });
+  const apercu = h("code",{class:"apercuCode"}, x.c);
+  const finalCode = ()=>{ let r=x.c; entrees.forEach(([ch,,i])=>{ r=r.split(ch).join(/num/i.test(ch)?i.value.replace(/[^\d+]/g,""):i.value.trim()); }); return r; };
+  entrees.forEach(([ch,nom,i])=>i.addEventListener("input",()=>{ apercu.textContent = finalCode().replace(/\*[^*#]*$/,m=>m); }));
+  dialogue(h("h3",{},`${op?op.nom+" · ":""}${x.d}`),
+    ...entrees.map(([ch,nom,i])=>h("label",{class:"champ"},nom,i)),
+    h("p",{},"Code à composer : ", apercu),
+    h("div",{class:"rangee",style:"justify-content:flex-end"},
+      h("button",{class:"btn",onclick:fermerDlg},"Annuler"),
+      h("button",{class:"btn vert",onclick:()=>{
+        if(entrees.some(([,,i])=>!i.value.trim())) return toast("Remplissez tous les champs");
+        const code = finalCode(); fermerDlg(); lancerCode(opId, x, code); }}, x.c.match(/[*#]/)?"✔ Composer":"📞 Appeler")));
+}
+function lancerCode(opId, x, code){
+  // mémorise les 4 derniers (modèle d'origine, sans les valeurs saisies)
+  etat.codesRecents = [{op:opId,c:x.c,d:x.d,t:Date.now()}, ...(etat.codesRecents||[]).filter(r=>!(r.op===opId && r.c===x.c))].slice(0,4);
+  sauver();
+  if(/[*#]/.test(code)){                       // code USSD : composé directement, la réponse s'affiche dans la fenêtre d'Android
+    if(NATIF){ const r=A.appeler(code); if(r!=="ok") toast(r); }
+    else toast("Simulation : composition de "+code);
+    rafraichir("clavier");
+  } else demarrerAppel(null, code, "sortant");
+}
+function ajouterCodePerso(opId){
+  const d=h("input",{placeholder:"Description (ex. : Forfait nuit)"}), c=h("input",{placeholder:"Code ou numéro (ex. : *123*5#)",inputmode:"tel"});
+  dialogue(h("h3",{},"➕ Ajouter un code"), h("label",{class:"champ"},"Service",d), h("label",{class:"champ"},"Code",c),
+    h("div",{class:"astuce"},"Écrivez {Numéro} ou {Montant} là où une valeur doit être demandée au moment de composer."),
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"),
+      h("button",{class:"btn p",onclick:()=>{ if(!d.value.trim()||!c.value.trim()) return toast("Remplissez les deux champs");
+        (etat.codesPerso=etat.codesPerso||[]).push({op:opId,c:c.value.trim(),d:d.value.trim()}); sauver(); fermerDlg(); rafraichir("operateurs"); }},"Enregistrer")));
+}
+/* Mise à jour : la liste est tenue à jour sur GitHub ; on compare et on propose */
+async function chercherMajCodes(manuel){
+  if(manuel) toast("Recherche d'une liste plus récente…");
+  let nouv;
+  try{ const r = await fetch(URL_CODES+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); nouv = await r.json(); }
+  catch(e){ if(manuel) toast("❌ Pas de connexion au serveur : réessayez plus tard"); return; }
+  const act = listeCodes();
+  if(!nouv.version || nouv.version <= act.version){ if(manuel) toast("✅ La liste des numéros courts est à jour"); return; }
+  const cles = L=>{ const m=new Map(); L.operateurs.forEach(o=>o.groupes.forEach(g=>g.codes.forEach(x=>m.set(o.id+"|"+x.c, o.nom+" · "+x.d)))); return m; };
+  const a=cles(act), n=cles(nouv);
+  const ajouts=[...n.keys()].filter(k=>!a.has(k)), retraits=[...a.keys()].filter(k=>!n.has(k)), modifs=[...n.keys()].filter(k=>a.has(k)&&a.get(k)!==n.get(k));
+  const liste=(t,l,m)=> l.length ? h("details",{}, h("summary",{},`${t} (${l.length})`), h("div",{class:"astuce"}, l.map(k=>`${k.split("|")[1]} — ${m.get(k)}`).join("\n"))) : "";
+  dialogue(h("h3",{},"🔄 Nouvelle liste de numéros courts"),
+    h("p",{},`Liste du ${new Date(nouv.version).toLocaleDateString("fr-FR")} (vous avez celle du ${new Date(act.version).toLocaleDateString("fr-FR")}).`),
+    liste("Nouveaux codes",ajouts,n), liste("Codes modifiés",modifs,n), liste("Codes retirés",retraits,a),
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Plus tard"),
+      h("button",{class:"btn p",onclick:()=>{ etat.codesCourts=nouv; sauver(); fermerDlg(); rafraichir("operateurs"); toast("✅ Numéros courts mis à jour"); }},"Mettre à jour la liste")));
+}
+
 /* ===================== Double appel (appel entrant pendant un appel) ===================== */
 const APPELS = {};          // appels vivants, par clé (le même objet garde ses notes quand on bascule)
 let appelSecond = null;     // appel en sonnerie ou en attente pendant l'appel à l'écran
