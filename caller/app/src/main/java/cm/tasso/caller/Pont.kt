@@ -214,12 +214,20 @@ class Pont(private val a: MainActivity) {
         if (ok(Manifest.permission.READ_PHONE_STATE)) {
             val sm = a.getSystemService(android.telephony.SubscriptionManager::class.java)
             sm.activeSubscriptionInfoList?.forEach { s ->
+                // numéro de la SIM, s'il y est enregistré (beaucoup de SIM ne le contiennent pas)
+                var numero = ""
+                if (ok(Manifest.permission.READ_PHONE_NUMBERS)) try {
+                    numero = if (android.os.Build.VERSION.SDK_INT >= 33) sm.getPhoneNumber(s.subscriptionId) else (@Suppress("DEPRECATION") s.number ?: "")
+                } catch (_: Exception) { }
                 l.put(JSONObject().put("id", s.subscriptionId).put("slot", s.simSlotIndex)
-                    .put("nom", s.carrierName?.toString() ?: "").put("reseau", (s.mccString ?: "") + (s.mncString ?: "")))
+                    .put("nom", s.carrierName?.toString() ?: "").put("reseau", (s.mccString ?: "") + (s.mncString ?: ""))
+                    .put("numero", numero).put("permNumero", ok(Manifest.permission.READ_PHONE_NUMBERS)))
             }
         }
         l.toString()
     } catch (e: Exception) { "[]" }
+
+    @JavascriptInterface fun demanderNumeros() = ui(Unit) { a.demander(Manifest.permission.READ_PHONE_NUMBERS) }
 
     /** Appel (ou code USSD) passé avec une carte SIM précise ; subId < 0 = SIM par défaut. */
     @JavascriptInterface fun appelerSim(num: String, subId: Int): String = ui("Appel impossible") {
