@@ -166,7 +166,7 @@ body.mobile td{word-break:break-word}
     <button data-act="copy">Copier<span class="muted">Ctrl+C</span></button>
     <button data-act="cut">Couper<span class="muted">Ctrl+X</span></button>
     <button data-act="paste">Coller<span class="muted">Ctrl+V</span></button>
-    <button data-act="rename">Renommer…</button>
+    <button data-act="rename">Renommer… (un ou plusieurs fichiers)</button>
     <button data-act="del">Supprimer (corbeille)<span class="muted">Suppr</span></button>
     <hr>
     <button data-act="markRes">Marquer comme ressource d'application…</button>
@@ -233,7 +233,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"1.1",
+  app:"TASSO' Files",version:"1.2",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -479,11 +479,13 @@ VIEWS.explorer={w:760,h:480,render(b){
   b.innerHTML=`<div class="row"><input type="search" id="exSearch" placeholder="Rechercher (nom et contenu)…" value="${esc(filterTxt)}" style="flex:1;min-width:160px">
    <button class="btn" data-x="up">⬆ Dossier parent</button>${clip?`<span class="tag">${clip.mode==='copy'?'Copié':'Coupé'} : ${clip.ids.length}</span>`:''}</div>
    <div class="crumbs">${filterTxt?'Résultats de recherche dans tout le stockage':'Emplacement : '+esc(cur)} · ${selIds.size} sélectionné(s)</div>
+   ${selIds.size?`<div class="row stickybar">${selIds.size===1&&reel()?'<button class="btn" data-act="openFile">Ouvrir</button>':''}<button class="btn primary" data-act="rename">${selIds.size>1?'Renommer en série…':'Renommer…'}</button><button class="btn" data-act="copy">Copier</button><button class="btn" data-act="cut">Couper</button><button class="btn danger" data-act="del">Corbeille</button><button class="btn" data-x="none">Désélectionner</button></div>`:''}
    ${S.files.length?'':'<div class="note">Aucun fichier chargé. Utilisez <b>Fichier › Ouvrir un dossier du téléphone</b>, ou <b>Charger les données de démonstration</b>.</div>'}
    <div class="split" style="height:calc(100% - 80px)"><div class="tree">${tree}</div><div class="list"><table><thead><tr><th style="width:26px"></th><th>Nom</th><th>Type</th><th class="num">Taille</th><th class="num">Modifié</th></tr></thead><tbody>${rows||'<tr><td></td><td class="muted" colspan="4">Dossier vide</td></tr>'}</tbody></table></div></div>`;
   $$('.tree div',b).forEach(d=>d.onclick=()=>{cur=d.dataset.dir;filterTxt='';selIds.clear();this.render(b)});
   $$('tr[data-open]',b).forEach(r=>r.ondblclick=r.onclick=()=>{cur=r.dataset.open;selIds.clear();this.render(b)});
   $$('tr[data-id]',b).forEach(r=>{r.onclick=e=>{const id=r.dataset.id;if(selIds.has(id))selIds.delete(id);else selIds.add(id);this.render(b)};r.ondblclick=()=>ouvrirFichier(S.files.find(x=>x.id===r.dataset.id))});
+  const xn=$('[data-x=none]',b);if(xn)xn.onclick=()=>{selIds.clear();this.render(b)};
   $('[data-x=up]',b).onclick=()=>{cur=parent(cur);filterTxt='';this.render(b)};
   const s=$('#exSearch',b);s.oninput=()=>{filterTxt=s.value;const pos=s.selectionStart;this.render(b);const n=$('#exSearch',b);n.focus();n.setSelectionRange(pos,pos)};
 }};
@@ -493,7 +495,16 @@ async function actPaste(){if(!clip)return toast("Rien à coller");const ok=await
   const r=runBatch(`${clip.mode==='copy'?'Copie':'Déplacement'} de ${clip.ids.length} fichier(s) vers ${cur}`,clip.ids.map(id=>({op:clip.mode,id,to:cur,force:true})));if(clip.mode==='move')clip=null;toast(r.done+' fichier(s) traité(s)')}
 async function actDelete(){if(!selIds.size)return toast("Aucun fichier sélectionné");const np=[...selIds].filter(id=>{const f=S.files.find(x=>x.id===id);return f&&isProt(f)}).length;
   const ok=await confirmBox(`Mettre ${selIds.size} fichier(s) à la corbeille ?<p class="muted">Ils restent récupérables depuis la Corbeille ou le Journal.</p>${np?`<div class="note warn">${np} fichier(s) appartiennent à un dossier d'application : l'application concernée pourrait ne plus les retrouver.</div>`:''}`,"Mettre à la corbeille","danger");if(!ok)return;runBatch(`Suppression de ${selIds.size} fichier(s)`,[...selIds].map(id=>({op:'delete',id,force:true})));selIds.clear()}
-async function actRename(){if(selIds.size!==1)return toast("Sélectionnez un seul fichier");const f=S.files.find(x=>x.id===[...selIds][0]);const n=await prompt2('Nouveau nom :',f.name);if(!n||n===f.name)return;if(isProt(f)&&!await confirmBox(`<b>${esc(f.name)}</b> appartient à un dossier d'application. Le renommer peut gêner cette application. Continuer ?`,'Renommer','danger'))return;runBatch(`Renommage de ${f.name}`,[{op:'rename',id:f.id,name:n,force:true}])}
+async function renameOne(f){if(!f)return;const n=await prompt2(`Nouveau nom pour <b>${esc(f.name)}</b> :`,f.name);if(!n||n===f.name)return;if(/[\/\\]/.test(n))return toast("Le nom ne doit pas contenir / ou \\");
+  if(isProt(f)&&!await confirmBox(`<b>${esc(f.name)}</b> appartient à un dossier d'application. Le renommer peut gêner cette application. Continuer ?`,'Renommer','danger'))return;
+  const r=runBatch(`Renommage de ${f.name}`,[{op:'rename',id:f.id,name:n,force:true}]);toast(r.done?'Renommé : '+n:'Renommage impossible : '+(lastErr||''))}
+async function actRename(){if(!selIds.size)return toast("Sélectionnez d'abord un ou plusieurs fichiers dans l'Explorateur");
+  const fs=[...selIds].map(id=>S.files.find(x=>x.id===id)).filter(Boolean);if(fs.length===1)return renameOne(fs[0]);
+  const b=await prompt2(`<b>Renommer ${fs.length} fichiers en série</b><p class="muted">Ils seront nommés « nom 01.ext », « nom 02.ext »… dans l'ordre des dates, en gardant leur extension.</p>Nom de base :`,'');if(!b)return;if(/[\/\\]/.test(b))return toast("Le nom ne doit pas contenir / ou \\");
+  const np=fs.filter(isProt).length;if(np&&!await confirmBox(`${np} fichier(s) appartiennent à un dossier d'application. Les renommer peut gêner l'application concernée. Continuer ?`,'Renommer','danger'))return;
+  const w=String(fs.length).length<2?2:String(fs.length).length;const ord=[...fs].sort((a,c)=>a.mtime-c.mtime);
+  const r=runBatch(`Renommage en série de ${fs.length} fichier(s) : ${b}`,ord.map((f,k)=>{const e=ext(f.name);return{op:'rename',id:f.id,name:`${b} ${String(k+1).padStart(w,'0')}${e?'.'+e:''}`,force:true}}));
+  toast(`${r.done} fichier(s) renommé(s)${r.errs?', '+r.errs+' non faits':''}`)}
 
 /* ===== Analyse ===== */
 /* Comparaison du contenu, jamais du seul nom :
@@ -520,7 +531,7 @@ function similars(){const out=[];const T=S.files.filter(f=>f.mh&&!isProt(f)),I=S
   for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i],b=T[j];if((a.hash&&a.hash===b.hash)||(a.th&&a.th===b.th))continue;const s=jacc(a.mh,b.mh);if(s>=.8)out.push({a,b,why:`texte commun à environ ${Math.min(99,Math.round(s*100))} %`})}
   for(let i=0;i<I.length;i++)for(let j=i+1;j<I.length;j++){const a=I[i],b=I[j];if(a.hash&&a.hash===b.hash)continue;const d=hamHex(a.dh,b.dh);if(d<=6)out.push({a,b,why:`image ressemblante à ${Math.round((64-d)/64*100)} %`})}
   return out}
-const P=f=>esc(join(f.dir,f.name))+(reel()?` <a href="#" class="tag" data-open="${esc(f.id)}">ouvrir</a>`:'');
+const P=f=>esc(join(f.dir,f.name))+(reel()?` <a href="#" class="tag" data-open="${esc(f.id)}">ouvrir</a>`:'')+` <a href="#" class="tag" data-ren="${esc(f.id)}">renommer</a>`;
 VIEWS.analyse={w:760,h:560,render(b){
   if(!S.files.length){b.innerHTML='<div class="note">Chargez d\'abord des fichiers.</div>';return}
   S.keep=S.keep||{};
@@ -838,6 +849,7 @@ addEventListener('beforeunload',e=>{if(dirty||Object.keys(WINS).length){try{loca
 
 /* ===== Analyse du téléphone (application Android) ===== */
 function ouvrirFichier(f){if(!f)return;if(!reel())return toast("Ouverture possible dans l'application Android, après l'analyse du téléphone");Android.ouvrir(join(f.dir,f.name))}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-ren]');if(!r)return;e.preventDefault();e.stopPropagation();renameOne(S.files.find(x=>x.id===r.dataset.ren))},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-open]');if(!a)return;e.preventDefault();e.stopPropagation();ouvrirFichier(S.files.find(x=>x.id===a.dataset.open))},true);
 let scanEnCours=false;
 async function scanTelephone(){
