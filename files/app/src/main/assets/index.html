@@ -245,7 +245,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"1.5",
+  app:"TASSO' Files",version:"1.6",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -346,7 +346,7 @@ const filesIn=d=>S.files.filter(f=>f.dir===d);
 const subdirs=d=>allFolders().filter(p=>p!=='/'&&parent(p)===d);
 function exists(dir,name){return S.files.some(f=>f.dir===dir&&f.name===name)}
 function freeName(dir,name){if(!exists(dir,name))return name;const e=ext(name),b=e?name.slice(0,-(e.length+1)):name;let i=2;while(exists(dir,`${b} (${i})${e?'.'+e:''}`))i++;return`${b} (${i})${e?'.'+e:''}`}
-function findPath(p){return S.files.find(f=>join(f.dir,f.name)===p)}
+function findPath(p){const m=memo('paths',()=>{const x=new Map();S.files.forEach(f=>x.set(join(f.dir,f.name),f));return x});const f=m.get(p);return f&&S.files.includes(f)&&join(f.dir,f.name)===p?f:S.files.find(f=>join(f.dir,f.name)===p)}
 /* Dossiers d'applications : leurs fichiers servent à l'application et ne sont jamais traités comme des doublons */
 function inAppDir(f){const d=(f.dir+'/').toLowerCase();return(S.settings.protect||[]).some(p=>p&&d.includes(p.toLowerCase()))}
 /* Ressources d'applications : fichiers qui font marcher une application (papier en-tête chargé dans TENKALA ou dans un skill, logo, cachet, modèle…).
@@ -625,16 +625,16 @@ function buildLocalPlan(){const st=S.settings,acts=[],seen=new Set();
 VIEWS.regroup={w:720,h:520,render(b){
   const st=S.settings;const plan=lastPlan||buildLocalPlan();
   const moves=plan.actions.filter(a=>a.op!=='mkdir');const dirs=plan.actions.filter(a=>a.op==='mkdir');
-  b.innerHTML=`<div class="row"><label>Dossier de classement <input type="text" id="rgRoot" value="${esc(st.root)}" style="width:160px"></label>
+  b.innerHTML=`${lastPlan?'':`<div class="row"><label>Dossier de classement <input type="text" id="rgRoot" value="${esc(st.root)}" style="width:160px"></label>
    <label><select id="rgMode"><option value="copy" ${st.mode==='copy'?'selected':''}>Copier (l'original reste en place)</option><option value="move" ${st.mode==='move'?'selected':''}>Déplacer (l'original est retiré)</option></select></label>
-   <label><input type="checkbox" id="rgType" ${st.byType?'checked':''}> Sous-dossiers par type</label></div>
+   <label><input type="checkbox" id="rgType" ${st.byType?'checked':''}> Sous-dossiers par type</label></div>`}
    <div class="note">Plan proposé par : <b>${esc(plan.source)}</b>. ${lastPlan?'<button class="btn" data-a="local">Revenir au plan des règles locales</button>':'Pour un classement par thèmes plus fin, exportez l\'index vers Claude (Outils › Échange avec Claude) puis importez son plan.'}</div>
-   <p><b>${dirs.length}</b> dossier(s) à créer, <b>${moves.length}</b> fichier(s) à ${lastPlan?'traiter':(st.mode==='copy'?'copier':'déplacer')}.</p>
-   <table><tr><th>Fichier</th><th>Action</th><th>Destination</th></tr>${moves.map(a=>{const f=a.id?S.files.find(x=>x.id===a.id):findPath(a.from);return`<tr><td>${esc(f?f.name:a.from||a.path)}${a.why?`<div class="muted" style="font-size:.85em">${esc(a.why)}</div>`:''}</td><td>${{copy:'Copier',move:'Déplacer',delete:'Corbeille',rename:'Renommer'}[a.op]||a.op}</td><td>${esc(a.to||a.name||'')}</td></tr>`}).join('')||'<tr><td colspan="3" class="muted">Rien à regrouper.</td></tr>'}</table>
-   <div class="row" style="margin-top:10px"><button class="btn primary" data-a="apply">Appliquer ce plan…</button></div>`;
-  $('#rgRoot',b).onchange=e=>{st.root=e.target.value.replace(/\/+$/,'')||'/Classement';if(!st.root.startsWith('/'))st.root='/'+st.root;save();this.render(b)};
+   <div class="row stickybar"><span><b>${dirs.length}</b> dossier(s) à créer, <b>${moves.length}</b> fichier(s) à ${lastPlan?'traiter (actions fixées par le plan)':(st.mode==='copy'?'copier':'déplacer')}.</span><button class="btn primary" data-a="apply">Appliquer ce plan…</button></div>
+   <table class="nosticky"><tr><th>Fichier</th><th>Action</th><th>Destination</th></tr>${moves.map(a=>{const f=a.id?S.files.find(x=>x.id===a.id):findPath(a.from);return`<tr><td>${esc(f?f.name:a.from||a.path)}${a.why?`<div class="muted" style="font-size:.85em">${esc(a.why)}</div>`:''}</td><td>${{copy:'Copier',move:'Déplacer',delete:'Corbeille',rename:'Renommer'}[a.op]||a.op}</td><td>${esc(a.to||a.name||'')}</td></tr>`}).join('')||'<tr><td colspan="3" class="muted">Rien à regrouper.</td></tr>'}</table>
+`;
+  if(!lastPlan){$('#rgRoot',b).onchange=e=>{st.root=e.target.value.replace(/\/+$/,'')||'/Classement';if(!st.root.startsWith('/'))st.root='/'+st.root;save();this.render(b)};
   $('#rgMode',b).onchange=e=>{st.mode=e.target.value;save();this.render(b)};
-  $('#rgType',b).onchange=e=>{st.byType=e.target.checked;save();this.render(b)};
+  $('#rgType',b).onchange=e=>{st.byType=e.target.checked;save();this.render(b)}}
   const l=$('[data-a=local]',b);if(l)l.onclick=()=>{lastPlan=null;this.render(b)};
   $('[data-a=apply]',b).onclick=async()=>{if(!moves.length&&!dirs.length)return toast("Rien à appliquer");
     if(!await confirmBox(`Appliquer le plan : ${dirs.length} dossier(s) créés, ${moves.length} opération(s) sur des fichiers ?<p class="muted">Tout est inscrit au Journal et peut être annulé.</p>`,"Appliquer"))return;
