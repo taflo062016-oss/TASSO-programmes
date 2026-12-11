@@ -1197,14 +1197,15 @@ function champRecherche(opts){
     liste.innerHTML="";
     const q = input.value.trim();
     if(!q || opts.sansSuggestions || document.activeElement!==input){ liste.classList.remove("on"); return; }
-    const vus = new Set(), cands = [];
+    let vus = new Set(), cands = [];
     const qc=chiffres(q), qNum = qc.length>=3 && qc.length===q.replace(/[\s+.-]/g,"").length;
-    etat.contacts.forEach(k=>{ const sc = qNum ? (chiffres(k.num).includes(qc)?2:0) : scoreSuggestion(k.nom,q); if(sc && !vus.has(k.nom)){ vus.add(k.nom); cands.push({sc, nom:k.nom, num:k.num}); } });
-    if(qc.length>=3) etat.journal.forEach(j=>{ if(chiffres(j.num).includes(qc) && !vus.has(j.num) && !contactParNum(j.num)){ vus.add(j.num); cands.push({sc:2, nom:j.num, num:j.num}); } });
+    if(opts.candidats) cands = opts.candidats(q);   // suggestions propres à la fenêtre (ex. numéros courts)
+    else etat.contacts.forEach(k=>{ const sc = qNum ? (chiffres(k.num).includes(qc)?2:0) : scoreSuggestion(k.nom,q); if(sc && !vus.has(k.nom)){ vus.add(k.nom); cands.push({sc, nom:k.nom, num:k.num}); } });
+    if(!opts.candidats && qc.length>=3) etat.journal.forEach(j=>{ if(chiffres(j.num).includes(qc) && !vus.has(j.num) && !contactParNum(j.num)){ vus.add(j.num); cands.push({sc:2, nom:j.num, num:j.num}); } });
     cands.sort((a,b)=>b.sc-a.sc || a.nom.localeCompare(b.nom,"fr"));
     if(!cands.length){ liste.classList.remove("on"); return; }
     cands.slice(0,8).forEach(c=>liste.append(h("button",{onmousedown:e=>e.preventDefault(),onclick:()=>{ input.value=c.nom; liste.classList.remove("on"); opts.surSaisie(c.nom); input.blur(); opts.surChoix && opts.surChoix(c); }},
-      avatar(c.num,c.nom), h("span",{class:"sNom"}, surligner(c.nom,q)), c.nom!==c.num ? h("small",{},c.num) : "")));
+      c.av ? c.av() : avatar(c.num,c.nom), h("span",{class:"sNom"}, surligner(c.nom,q)), c.nom!==c.num ? h("small",{},c.num) : "")));
     liste.classList.add("on");
   };
   input.addEventListener("input",()=>{ opts.surSaisie(input.value); maj(); });
@@ -1794,7 +1795,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.51 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.52 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2096,10 +2097,16 @@ const vOperateurs = c=>{
   const op = opParId(vOperateurs.op);
   const persos = (etat.codesPerso||[]).filter(x=>x.op===op.id);
   // onglets des opérateurs
-  c.append(h("div",{class:"ongletsOp"}, ...ops.map(o=>h("button",{class:"ongletOp"+(o.id===op.id?" actif":""),style:`--coul:${o.couleur};--txt:${o.texte}`,
+  const haut = h("div",{class:"hautJournal"}); c.append(haut);   // onglets + recherche fixes, comme le journal
+  haut.append(h("div",{class:"ongletsOp"}, ...ops.map(o=>h("button",{class:"ongletOp"+(o.id===op.id?" actif":""),style:`--coul:${o.couleur};--txt:${o.texte}`,
     onclick:()=>{ vOperateurs.op=o.id; vOperateurs.q=""; rafraichir("operateurs"); }}, o.nom))));
   const q = vOperateurs.q||"";
-  c.append(champRecherche({id:"rechCodes",placeholder:"🔍 Service ou code (tous opérateurs)…",valeur:q,sansSuggestions:true,
+  const tousCodes = ()=>[...op.groupes.flatMap(g=>g.codes), ...persos];
+  const noteCode = (x,qq)=> /^[\d*#]+$/.test(qq) ? (x.c.includes(qq)?2:0) : (()=>{ const v=scoreSuggestion(x.d,qq); return v>=2 ? v : (trouve(qq,x.d,x.c)?1:0); })();
+  const pastille = ()=>h("span",{class:"avatar pastilleOp",style:`background:${op.couleur};color:${op.texte}`}, op.nom.slice(0,2).toUpperCase());
+  haut.append(champRecherche({id:"rechCodes",placeholder:`🔍 Service ou code ${op.nom}…`,valeur:q,
+    candidats:qq=>tousCodes().map(x=>({sc:noteCode(x,qq), nom:x.d, num:x.c, x, av:pastille})).filter(r=>r.sc),
+    surChoix:r=>{ vOperateurs.q=""; confirmerCode(op.id, r.x); },
     surSaisie:v=>{ vOperateurs.q=v; clearTimeout(vOperateurs.t); vOperateurs.t=setTimeout(()=>dessinerListe(),150); }}));
   const zone = h("div"); c.append(zone);
   // une ligne comme dans les contacts : pastille de l'opérateur, nom du service, code en dessous
@@ -2112,13 +2119,9 @@ const vOperateurs = c=>{
   };
   const dessinerListe = ()=>{ zone.innerHTML="";
     const qq = vOperateurs.q||"";
-    if(qq){   // recherche : tous les opérateurs, en une seule liste
-      const res=[];
-      ops.forEach(o=>{ [...o.groupes.flatMap(g=>g.codes), ...(etat.codesPerso||[]).filter(x=>x.op===o.id)].forEach(x=>{
-        const sc = /^[\d*#]+$/.test(qq) ? (x.c.includes(qq)?2:0) : (()=>{ const v=scoreSuggestion(x.d,qq); return v>=2 ? v : (trouve(qq,x.d,x.c)?1:0); })();
-        if(sc) res.push({o,x,sc,perso:(etat.codesPerso||[]).includes(x)}); }); });
-      res.sort((a,b)=>b.sc-a.sc || (a.o.id===op.id?-1:0)-(b.o.id===op.id?-1:0));
-      zone.append(h("div",{class:"astuce"},`${res.length} résultat(s) chez tous les opérateurs`));
+    if(qq){   // recherche : seulement les codes de l'opérateur de l'onglet actif
+      const res = tousCodes().map(x=>({o:op,x,sc:noteCode(x,qq),perso:persos.includes(x)})).filter(r=>r.sc).sort((a,b)=>b.sc-a.sc);
+      zone.append(h("div",{class:"astuce"},`${res.length} résultat(s) chez ${op.nom}`));
       res.forEach(r=>zone.append(ligneCode(r.o,r.x,r.perso)));
       if(!res.length) zone.append(h("div",{class:"vide"},"Aucun code ne correspond."));
       return;
