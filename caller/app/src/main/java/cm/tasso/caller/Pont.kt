@@ -208,6 +208,33 @@ class Pont(private val a: MainActivity) {
         a.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", num.trim(), null), Bundle())
         "ok"
     }
+    /** Cartes SIM actives : identifiant, emplacement, nom de l'opérateur, code réseau (MCC+MNC). */
+    @JavascriptInterface fun sims(): String = try {
+        val l = JSONArray()
+        if (ok(Manifest.permission.READ_PHONE_STATE)) {
+            val sm = a.getSystemService(android.telephony.SubscriptionManager::class.java)
+            sm.activeSubscriptionInfoList?.forEach { s ->
+                l.put(JSONObject().put("id", s.subscriptionId).put("slot", s.simSlotIndex)
+                    .put("nom", s.carrierName?.toString() ?: "").put("reseau", (s.mccString ?: "") + (s.mncString ?: "")))
+            }
+        }
+        l.toString()
+    } catch (e: Exception) { "[]" }
+
+    /** Appel (ou code USSD) passé avec une carte SIM précise ; subId < 0 = SIM par défaut. */
+    @JavascriptInterface fun appelerSim(num: String, subId: Int): String = ui("Appel impossible") {
+        if (!ok(Manifest.permission.CALL_PHONE)) { a.demanderAutorisations(); return@ui "Autorisez d'abord l'application à passer des appels" }
+        val tm = a.getSystemService(TelecomManager::class.java)
+        val extras = Bundle()
+        if (subId >= 0) try {
+            val tel = a.getSystemService(android.telephony.TelephonyManager::class.java)
+            tm.callCapablePhoneAccounts.firstOrNull { h -> try { tel.getSubscriptionId(h) == subId } catch (_: Exception) { false } }
+                ?.let { extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, it) }
+        } catch (_: Exception) { }
+        tm.placeCall(Uri.fromParts("tel", num.trim(), null), extras)
+        "ok"
+    }
+
     @JavascriptInterface fun repondre() = ui(Unit) { Telephonie.repondre() }
     @JavascriptInterface fun refuser() = ui(Unit) { Telephonie.refuser() }
     @JavascriptInterface fun repondreSecond(mode: String) = ui(Unit) { Telephonie.repondreSecond(mode) }
