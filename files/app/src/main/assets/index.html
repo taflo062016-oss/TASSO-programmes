@@ -114,6 +114,7 @@ input[type=text],input[type=search],select,textarea{font:inherit;color:var(--tex
 .tile label{display:flex;align-items:center;gap:4px;margin:4px 0 2px;font-weight:600}
 .tile .tn,.tile .tm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .tm{font-size:.85em}
+.bthumb{width:48px;height:48px;flex:none;border-radius:6px;overflow:hidden;background:var(--sel);display:flex;align-items:center;justify-content:center;cursor:zoom-in}.bthumb img{width:100%;height:100%;object-fit:cover}.bthumb img:not([src]){opacity:0}.bthumb .ico{font-size:1.5em}
 .bigth{max-width:100%;max-height:60vh;display:block;margin:6px auto;border-radius:8px}
 h3{margin:10px 0 6px;font-size:1.05em}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
@@ -258,7 +259,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"1.7",
+  app:"TASSO' Files",version:"1.8",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -595,7 +596,7 @@ async function bigView(f){const p=join(f.dir,f.name);const btns=[{label:'Fermer'
   if(await pr==='o')ouvrirFichier(f)}
 
 /* Semblables regroupés : chaque groupe réunit les fichiers liés entre eux par une ressemblance */
-let simFilter='tous',simLimit=40;
+let simFilter='tous',simLimit=40,bigLimit=30;const bigSel=new Set();
 function simGroups(){return memo('simg',()=>{const par={},by={},why={};const fd=x=>par[x]===x?x:(par[x]=fd(par[x]));
   const sim=similars();sim.forEach(({a,b})=>{[a,b].forEach(f=>{if(!par[f.id]){par[f.id]=f.id;by[f.id]=f}});const ra=fd(a.id),rb=fd(b.id);if(ra!==rb)par[ra]=rb});
   sim.forEach(x=>{const r=fd(x.a.id);(why[r]=why[r]||[]).push(x.why)});
@@ -619,7 +620,7 @@ VIEWS.analyse={w:760,h:560,render(b){
   S.keep=S.keep||{};
   const byK={};S.files.forEach(f=>{const k=kind(f.name);byK[k]=byK[k]||{n:0,s:0};byK[k].n++;byK[k].s+=f.size});
   const tot=S.files.reduce((a,f)=>a+f.size,0),max=Math.max(...Object.values(byK).map(x=>x.s));
-  const big=[...S.files].sort((a,b)=>b.size-a.size).filter(f=>f.size>=S.settings.bigMB*1048576).slice(0,10);
+  const bigAll=[...S.files].filter(f=>f.size>=S.settings.bigMB*1048576&&!/^\.trashed-/i.test(f.name)).sort((a,b)=>b.size-a.size),big=bigAll.slice(0,bigLimit);[...bigSel].forEach(id=>{if(!bigAll.some(f=>f.id===id))bigSel.delete(id)});
   const dups=duplicates();const extra=dups.filter(({key,g})=>sameNames(g)||chosen(key)).flatMap(({key,g})=>{const k=keptSet(g,key);return g.filter(f=>!k.has(f.id))});const diffN=dups.filter(({key,g})=>!sameNames(g)&&!chosen(key)).length;
   const trashed=S.files.filter(f=>/^\.trashed-/i.test(f.name));const dupGain=extra.reduce((a,f)=>a+f.size,0);
   const st=sameText(),sim=similars(),SG=simGroups(),SF=simFiltered();
@@ -631,7 +632,7 @@ VIEWS.analyse={w:760,h:560,render(b){
      <p>Doublons identiques : <b>${dups.length}</b> groupe(s), dont <b>${diffN}</b> aux noms différents à vérifier un par un. Récupérable en bloc : <b>${fmtSize(dupGain)}</b>.</p>
      ${trashed.length?`<p>Fichiers déjà dans la corbeille d'Android (.trashed) : <b>${trashed.length}</b>, ${fmtSize(trashed.reduce((a,f)=>a+f.size,0))}. Ils seront effacés par Android ; ils sont ignorés ici.</p>`:''}
      <p>Même texte : <b>${st.length}</b> groupe(s) · Semblables à vérifier : <b>${SG.length}</b> groupe(s), ${SG.reduce((a,G)=>a+G.fs.length,0)} fichiers.</p>
-     <p>Médias WhatsApp de plus de ${S.settings.waMonths} mois : <b>${wa.length}</b> (${fmtSize(wa.reduce((a,f)=>a+f.size,0))}). Fichiers de plus de ${S.settings.bigMB} Mo : <b>${big.length}</b>.</p>
+     <p>Médias WhatsApp de plus de ${S.settings.waMonths} mois : <b>${wa.length}</b> (${fmtSize(wa.reduce((a,f)=>a+f.size,0))}). Fichiers de plus de ${S.settings.bigMB} Mo : <b>${bigAll.length}</b>.</p>
      <div class="row"><button class="btn" data-a="dups2">Supprimer tous les doublons non conservés…</button><button class="btn" data-a="wa">Corbeille : vieux médias WhatsApp…</button></div></div>
   </div>
   <div class="note">Comparaison du <b>contenu</b>, pas du nom. Identiques : même taille et même empreinte SHA-256 de tout le contenu (au-delà de 64 Mo : comparaison octet par octet). Ce sont de vraies copies, qui occupent chacune leur place : deux chemins qui désignent le même fichier physique (lien) ne sont pas comptés. Même texte : texte identique une fois la mise en forme, les espaces et les majuscules ignorés. Semblables : texte commun à au moins 80 %, ou image visuellement proche. Seuls les <b>identiques</b> peuvent être mis à la corbeille en bloc ; les autres sont à vérifier un par un.<br>Ne sont jamais comptés comme doublons (${nProt} fichier(s)) : les <b>dossiers d'applications</b> (WhatsApp, Android/data, dossiers cachés…), les <b>fichiers cachés</b> et ceux de la corbeille d'Android (.trashed), et les <b>fichiers de structure des projets</b> (package.json, *.yml…), qui appartiennent chacun à leur projet. Listes dans Paramètres. Les <b>ressources d'applications</b> (papier en-tête, logo, cachet, modèle…) apparaissent avec leurs copies : chaque application en garde sa propre copie dans sa base protégée, et un exemplaire est toujours conservé ici.${ign?` <b>${ign}</b> groupe(s) ignoré(s) pour cette raison.`:''}${noHash?`<br>${noHash} fichier(s) n'ont pas pu être lus.`:''}</div>
@@ -641,7 +642,8 @@ VIEWS.analyse={w:760,h:560,render(b){
   <div class="sec"><h3>3. Semblables (à vérifier) : ${SG.length} groupe(s), ${SG.reduce((a,G)=>a+G.fs.length,0)} fichiers</h3>${SG.length?`<div class="row stickybar"><select data-simf><option value="tous">Tous les groupes</option><option value="images">Images seulement</option><option value="textes">Textes seulement</option></select><button class="btn primary" data-a="simdel">Supprimer les non gardés…</button><button class="btn" data-a="simclaude">Faire vérifier par Claude…</button><span class="muted" style="font-size:.85em" data-simsum></span></div>
    <p class="muted" style="font-size:.9em">Dans chaque groupe, un exemplaire est gardé d'office (pour les images, le plus lourd, souvent le plus net ; pour les textes, le plus récent). Touchez une miniature pour l'agrandir, cochez ce qu'il faut garder, puis supprimez tous les autres d'un coup. « Tout garder » met un groupe de côté.</p>
    <div data-simlist>${SF.slice(0,simLimit).map(simGroupHTML).join('')}</div>${SF.length>simLimit?`<div class="row"><span class="muted">${simLimit} groupe(s) sur ${SF.length} affichés. La suppression traite tous les groupes du filtre, affichés ou non.</span><button class="btn" data-a="simmore">Afficher 40 de plus</button></div>`:''}`:'<p class="muted">Aucun.</p>'}</div>
-  <h3>Plus gros fichiers</h3>${big.length?`<table><tr><th>Fichier</th><th class="num">Taille</th><th class="num">Date</th></tr>${big.map(f=>`<tr><td>${P(f)}</td><td class="num">${fmtSize(f.size)}</td><td class="num">${fmtDate(f.mtime)}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}`;
+  <div class="sec"><h3>Plus gros fichiers (${bigAll.length} de plus de ${S.settings.bigMB} Mo, ${fmtSize(bigAll.reduce((a,f)=>a+f.size,0))})</h3>${big.length?`<div class="row stickybar"><button class="btn danger" data-a="bigdel">Mettre la sélection à la corbeille…</button><span class="muted" style="font-size:.85em" data-bigsum>Cochez les fichiers à supprimer, ou utilisez le bouton de chaque ligne.</span></div>
+   <table><tr><th></th><th>Fichier</th><th class="num">Taille</th><th></th></tr>${big.map(f=>`<tr><td><input type="checkbox" data-bigc="${f.id}" ${bigSel.has(f.id)?'checked':''}></td><td><div style="display:flex;gap:6px;align-items:center"><div class="bthumb" data-big="${f.id}">${canThumb(f)?`<img data-th="${f.id}" alt="">`:`<span class="ico">${icone(f)}</span>`}</div><div style="min-width:0">${P(f)}<div class="muted" style="font-size:.85em">${fmtDate(f.mtime)}${isProt(f)?' · <span class="tag c">dossier d\'application</span>':''}</div></div></div></td><td class="num">${fmtSize(f.size)}</td><td><button class="btn danger" data-delbig="${f.id}" title="Mettre à la corbeille" aria-label="Mettre à la corbeille">🗑️</button></td></tr>`).join('')}</table>${bigAll.length>bigLimit?`<div class="row"><span class="muted">${bigLimit} sur ${bigAll.length} affichés.</span><button class="btn" data-a="bigmore">Afficher 30 de plus</button></div>`:''}`:'<p class="muted">Aucun.</p>'}</div>`;
   $$('[data-protd]',b).forEach(x=>x.onclick=async()=>{const dirs=JSON.parse(x.dataset.protd);if(!await confirmBox(`Protéger ces dossiers comme dossiers d'applications ?<p>${dirs.map(esc).join('<br>')}</p><p class="muted">Leurs fichiers ne seront plus comptés comme doublons. Modifiable dans Paramètres.</p>`,'Protéger'))return;dirs.forEach(d=>{if(!S.settings.protect.includes(d))S.settings.protect.push(d)});save();refreshAll();toast('Dossier(s) protégé(s)')});
   const am=$('[data-a=more]',b);if(am)am.onclick=()=>{anLimit+=60;this.render(b)};
   /* ----- semblables ----- */
@@ -663,6 +665,16 @@ VIEWS.analyse={w:760,h:560,render(b){
     const ok=await confirmBox(`<b>Mettre à la corbeille ${list.length} fichier(s) semblable(s) non gardé(s) (${fmtSize(list.reduce((a,f)=>a+f.size,0))}) ?</b><p>Ces fichiers se <b>ressemblent</b> sans être identiques : jetez un œil aux miniatures avant de confirmer. Les fichiers cochés « Garder » restent en place.</p><p class="muted">Tout reste récupérable depuis la Corbeille ou le Journal.</p>`,"Mettre à la corbeille","danger");if(!ok)return;
     const r=await busy(`Mise à la corbeille de ${list.length} fichier(s)…`,()=>runBatch('Nettoyage des fichiers semblables',list.map(f=>({op:'delete',id:f.id}))));
     ask(`<b>${r.done} fichier(s) mis à la corbeille.</b>${r.errs?`<p>${r.errs} non traité(s) : ${esc(lastErr||'raison inconnue')}.</p>`:''}`,[{label:'OK',value:1,cls:'primary'}])};
+  /* ----- gros fichiers ----- */
+  const delBig=async list=>{if(!list.length)return toast("Cochez d'abord un ou plusieurs fichiers");const np=list.filter(isProt).length;
+    if(!await confirmBox(`Mettre à la corbeille ${list.length===1?'<b>'+esc(list[0].name)+'</b>':list.length+' fichier(s)'} (${fmtSize(list.reduce((a,f)=>a+f.size,0))}) ?<p class="muted">Récupérable depuis la Corbeille ou le Journal, tant que la corbeille n'est pas vidée. La place n'est libérée qu'après avoir vidé la corbeille.</p>${np?`<div class="note warn">${np} fichier(s) appartiennent à un dossier d'application : l'application concernée pourrait ne plus les retrouver.</div>`:''}`,"Mettre à la corbeille","danger"))return;
+    list.forEach(f=>bigSel.delete(f.id));const r=await busy(`Mise à la corbeille de ${list.length} fichier(s)…`,()=>runBatch(list.length===1?'Corbeille : '+list[0].name:`Suppression de ${list.length} gros fichier(s)`,list.map(f=>({op:'delete',id:f.id,force:true}))));
+    if(r.errs)toast(`${r.errs} non traité(s) : ${lastErr||'raison inconnue'}`)};
+  const bigSum=()=>{const l=S.files.filter(f=>bigSel.has(f.id));const e=$('[data-bigsum]',b);if(e)e.textContent=l.length?`${l.length} coché(s) · ${fmtSize(l.reduce((a,f)=>a+f.size,0))}`:'Cochez les fichiers à supprimer, ou utilisez le bouton de chaque ligne.'};bigSum();
+  $$('[data-bigc]',b).forEach(x=>x.onchange=()=>{x.checked?bigSel.add(x.dataset.bigc):bigSel.delete(x.dataset.bigc);bigSum()});
+  $$('[data-delbig]',b).forEach(x=>x.onclick=()=>{const f=S.files.find(y=>y.id===x.dataset.delbig);if(f)delBig([f])});
+  const bd=$('[data-a=bigdel]',b);if(bd)bd.onclick=()=>delBig(S.files.filter(f=>bigSel.has(f.id)));
+  const bm=$('[data-a=bigmore]',b);if(bm)bm.onclick=()=>{bigLimit+=30;this.render(b)};
   const sc=$('[data-a=simclaude]',b);if(sc)sc.onclick=()=>exportSimForClaude(simFiltered());
   $$('[data-keepc]',b).forEach(r=>r.onchange=()=>{const key=r.dataset.keepc;const ids=$$('[data-keepc]',b).filter(x=>x.dataset.keepc===key&&x.checked).map(x=>x.value);
     if(!ids.length){r.checked=true;return toast("Gardez au moins un exemplaire")}S.keep[key]=ids;save();this.render(b)});
