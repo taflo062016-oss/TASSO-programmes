@@ -3,6 +3,7 @@ package cm.tasso.files
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Environment
+import android.system.Os
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -59,7 +60,11 @@ object Fichiers {
                         .put("n", x.name)
                         .put("t", x.length())
                         .put("m", x.lastModified())
-                    empreintes[x.absolutePath]?.let { o.put("h", it) }
+                    empreintes[x.absolutePath]?.let {
+                        o.put("h", it)
+                        // numéro physique du fichier : deux chemins qui le partagent désignent le même fichier (lien), pas une copie
+                        try { val st = Os.stat(x.absolutePath); o.put("i", "${st.st_dev}:${st.st_ino}") } catch (_: Exception) { }
+                    }
                     val e = ext(x.name)
                     try { texte(x, e)?.let { if (it.isNotBlank()) o.put("x", it) } } catch (_: Exception) { }
                     try { if (e in IMAGES && x.length() < 25L * 1048576) dHash(x)?.let { o.put("dh", it) } } catch (_: Exception) { }
