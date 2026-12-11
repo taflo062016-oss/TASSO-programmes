@@ -500,6 +500,7 @@ catch(e){ etat = structuredClone(defaut); }
 function sansListesVives(k,v){ return (NATIF && (k==="journal"||k==="contacts")) ? undefined : v; }
 function sauver(){ try{ localStorage.setItem(CLE, JSON.stringify(etat, sansListesVives)); }catch(e){}
   if(NATIF){ try{ const R=etat.reglages; A.reglages(JSON.stringify({autoInconnus:!!R.autoInconnus,bloquerArnaques:!!R.bloquerArnaques,chiffrer:false,methode:R.methode,manqueMode:R.manqueMode||"notification",manqueCible:R.manqueCible||"contacts",manqueTexte:R.manqueTexte||"",
+    annonce: !!R.annonce && !(R.incognito && R.schemaHash), voixNom:R.voixNom||"", voixHauteur:R.voixHauteur||1, voixVitesse:R.voixVitesse||1,
     arnaques:etat.arnaques.map(a=>chiffres(a.num).slice(-9))})); }catch(e){} } }
 
 /* exemple de départ */
@@ -1259,6 +1260,50 @@ function preparerAppel(contactId, num){
         h("button",{class:"btn vert",onclick:()=>{ fermerDlg(); saisie=""; saisieExacte=false; rafraichir("clavier"); demarrerAppel(contactId, num, "sortant"); }},"📞 Non, appeler")));
   }, 150);
 }
+/* ===================== Annonce vocale de l'appelant (jamais en mode incognito) ===================== */
+const HAUTEURS = [["0.75","Grave (voix d'homme)"],["1","Normale"],["1.3","Aiguë (voix de femme)"]];
+const VITESSES = [["0.8","Lente"],["1","Normale"],["1.2","Rapide"]];
+function annoncePossible(){ return !(etat.reglages.incognito && etat.reglages.schemaHash); }
+function basculerAnnonce(){
+  const R=etat.reglages;
+  if(!annoncePossible()) return toast("🕶️ L'annonce est toujours coupée en mode incognito");
+  R.annonce=!R.annonce; sauver(); toast(R.annonce?"🗣️ Annonce de l'appelant activée":"Annonce de l'appelant désactivée");
+  if(R.annonce) essaiAnnonce();
+}
+function essaiAnnonce(){
+  const t="Appel de "+((etat.contacts[0]||{}).nom||"Maman");
+  if(NATIF && A.essaiAnnonce) return A.essaiAnnonce(t);
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang="fr-FR"; u.pitch=+(etat.reglages.voixHauteur||1); u.rate=+(etat.reglages.voixVitesse||1);
+    const v=speechSynthesis.getVoices().find(v=>v.name===etat.reglages.voixNom); if(v) u.voice=v; speechSynthesis.speak(u); }catch(e){}
+}
+function listeVoix(){
+  try{ if(NATIF && A.voixAnnonce) return JSON.parse(A.voixAnnonce()).map(v=>({nom:v.nom, pays:v.pays, reseau:v.reseau}));
+    return speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)).map(v=>({nom:v.name, pays:v.lang.split("-")[1]||""})); }catch(e){ return []; }
+}
+function blocAnnonce(){
+  const R=etat.reglages, z=h("div",{class:"fiche"});
+  const dessiner=()=>{ z.innerHTML="";
+    const bloque=!annoncePossible();
+    const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!!R.annonce && !bloque; i.disabled=bloque;
+    i.addEventListener("change",()=>{ R.annonce=i.checked; sauver(); if(i.checked) essaiAnnonce(); });
+    const voix=listeVoix();
+    const selV=h("select",{}, h("option",{value:""},"Voix française par défaut"),
+      ...voix.map((v,k)=>h("option",{value:v.nom},`Voix ${k+1}${v.pays?" ("+({FR:"France",CA:"Canada",BE:"Belgique",CH:"Suisse"}[v.pays]||v.pays)+")":""}${v.reseau?" · Internet":""}`)));
+    selV.value=R.voixNom||""; selV.addEventListener("change",()=>{ R.voixNom=selV.value; sauver(); essaiAnnonce(); });
+    const sel=(liste,cle)=>{ const s2=h("select",{}, ...liste.map(([v,l])=>h("option",{value:v},l))); s2.value=String(R[cle]||1); s2.addEventListener("change",()=>{ R[cle]=+s2.value; sauver(); essaiAnnonce(); }); return s2; };
+    z.append(h("label",{class:"champ",style:"display:flex;align-items:center;margin:0"},i,"Annoncer le nom de l'appelant pendant la sonnerie"),
+      bloque ? h("div",{class:"astuce"},"🕶️ Le mode incognito est activé : l'annonce reste coupée.") : "",
+      h("label",{class:"champ"},"Voix", selV),
+      h("label",{class:"champ"},"Ton", sel(HAUTEURS,"voixHauteur")),
+      h("label",{class:"champ"},"Débit", sel(VITESSES,"voixVitesse")),
+      h("div",{class:"rangee"}, h("button",{class:"btn",onclick:essaiAnnonce},"▶️ Écouter un essai"),
+        !voix.length ? h("button",{class:"btn",onclick:()=>setTimeout(dessiner,300)},"🔄 Charger les voix") : ""),
+      h("div",{class:"astuce"},"L'annonce passe par le volume de la sonnerie : rien en mode silencieux. Pour d'autres voix, installez-les dans Paramètres Android › Synthèse vocale."));
+  };
+  dessiner(); if(!listeVoix().length) setTimeout(dessiner,1500);
+  return z;
+}
+
 /* Retour des touches du clavier : son (tonalité DTMF), vibration, les deux, ou rien */
 const MODES_TOUCHES = {aucun:["🔇","aucun retour"], son:["🔊","son"], vibration:["📳","vibration"], tous:["🔊📳","son et vibration"]};
 let audioTouches = null;
@@ -1314,7 +1359,9 @@ function vClavier(c){
       h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237"),
       (()=>{ const b=h("button",{class:"btn",title:"Son et vibration des touches"}); const lib=()=>{ b.textContent=MODES_TOUCHES[etat.reglages.toucheRetour||"vibration"][0]; };
         b.onclick=()=>{ const k=Object.keys(MODES_TOUCHES), i=k.indexOf(etat.reglages.toucheRetour||"vibration"); etat.reglages.toucheRetour=k[(i+1)%k.length]; sauver(); lib(); toast("Touches : "+MODES_TOUCHES[etat.reglages.toucheRetour][1]); retourTouche("5"); };
-        lib(); return b; })()),
+        lib(); return b; })(),
+      (()=>{ const b=h("button",{class:"btn",title:"Annonce vocale de l'appelant"}); const lib=()=>{ b.textContent = (etat.reglages.annonce && annoncePossible()) ? "🗣️" : "🗣️🚫"; };
+        b.onclick=()=>{ basculerAnnonce(); lib(); }; lib(); return b; })()),
     h("button",{class:"appeler",title:"Appeler",onclick:()=>{
       if(!saisie.trim()){
         // rien de composé : on rappelle le numéro du dernier appel (entrant, sortant ou manqué)
@@ -1767,6 +1814,8 @@ function vParams(c){
     (()=>{ const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!etat.reglages.masquerAvisCasque;
       i.addEventListener("change",()=>{ etat.reglages.masquerAvisCasque=!i.checked; sauver(); });
       return h("label",{class:"champ",style:"display:flex;align-items:center"},i,"Avertir quand un casque ou le Bluetooth risque d'empêcher l'enregistrement"); })(),
+    h("h4",{},"🗣️ Annonce de l'appelant"),
+    blocAnnonce(),
     h("h4",{},"⌨️ Touches du clavier"),
     (()=>{ const sel=h("select",{}, ...Object.entries(MODES_TOUCHES).map(([k,[ico,lib]])=>h("option",{value:k},`${ico} ${lib[0].toUpperCase()+lib.slice(1)}`)));
       sel.value=R.toucheRetour||"vibration"; sel.addEventListener("change",()=>{ R.toucheRetour=sel.value; sauver(); retourTouche("5"); });
@@ -1824,7 +1873,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.55 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.56 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -1855,6 +1904,7 @@ function appelEntrant(num){
   }
   const ec=$("#ecranAppel"); ec.className="on"+(s?" arnaque":""); ec.innerHTML="";
   const refuser = ()=>{ if(NATIF) return A.refuser(); ec.className=""; etat.journal.push({id:Date.now(),contact:k?k.id:null,num,sens:"manqué",date:Date.now(),duree:0,enreg:null}); sauver(); toutRafraichir(); };
+  if(!NATIF && etat.reglages.annonce && annoncePossible()) setTimeout(()=>{ if(!appel && $("#ecranAppel").classList.contains("on")){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(k?"Appel de "+k.nom:"Appel d'un numéro inconnu"); u.lang="fr-FR"; u.pitch=+(etat.reglages.voixHauteur||1); u.rate=+(etat.reglages.voixVitesse||1); speechSynthesis.speak(u); }catch(e){} } },1200);
   const decrocherNormal = ()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); };
   const decrocher = ()=>{ prochainIncognito = incognitoActif(); decrocherNormal(); };
   ec.append(

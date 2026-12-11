@@ -25,10 +25,18 @@ object Reglages {
             .putString("manqueMode", o.optString("manqueMode", "notification"))
             .putString("manqueCible", o.optString("manqueCible", "contacts"))
             .putString("manqueTexte", o.optString("manqueTexte", ""))
+            .putBoolean("annonce", o.optBoolean("annonce", false))
+            .putString("voixNom", o.optString("voixNom", ""))
+            .putFloat("voixHauteur", o.optDouble("voixHauteur", 1.0).toFloat())
+            .putFloat("voixVitesse", o.optDouble("voixVitesse", 1.0).toFloat())
             .apply()
     }
 
     fun autoInconnus(c: Context) = p(c).getBoolean("autoInconnus", true)
+    fun annonce(c: Context) = p(c).getBoolean("annonce", false)
+    fun voixNom(c: Context) = p(c).getString("voixNom", "") ?: ""
+    fun voixHauteur(c: Context) = p(c).getFloat("voixHauteur", 1f)
+    fun voixVitesse(c: Context) = p(c).getFloat("voixVitesse", 1f)
     fun bloquerArnaques(c: Context) = p(c).getBoolean("bloquerArnaques", false)
     fun chiffrer(c: Context) = p(c).getBoolean("chiffrer", true)
     fun estArnaque(c: Context, num: String): Boolean {

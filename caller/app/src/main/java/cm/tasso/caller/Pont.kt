@@ -327,6 +327,8 @@ class Pont(private val a: MainActivity) {
         else enAttenteVoix = propre
     }
     @JavascriptInterface fun arreterVoix() = ui(Unit) { tts?.stop() }
+    @JavascriptInterface fun voixAnnonce(): String = Annonceur.voix(a)
+    @JavascriptInterface fun essaiAnnonce(texte: String) = ui(Unit) { Annonceur.dire(a, texte, true) }
 
     // ---------- Messages ----------
     @JavascriptInterface fun whatsappInstalle(): Boolean = Messages.whatsappInstalle(a)

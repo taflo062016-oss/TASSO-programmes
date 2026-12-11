@@ -101,11 +101,13 @@ object Telephonie {
                 if (Reglages.bloquerArnaques(ctx) && Reglages.estArnaque(ctx, num)) { c.reject(false, null); return }
                 emettre(etatJson(c, "sonnerie"))
                 Notifs.sonnerie(ctx, num, nomContact(ctx, num))
+                Annonceur.annoncerAppel(ctx, num, nomContact(ctx, num)) { c.state == Call.STATE_RINGING }
             }
             Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_PULLING_CALL -> {
                 emettre(etatJson(c, "composition")); Notifs.enCours(ctx, numero(c))
             }
             Call.STATE_ACTIVE -> {
+                Annonceur.arreter()
                 if (actifsVus.add(c)) {
                     val num = numero(c)
                     if (sens(c) == "entrant" && Reglages.autoInconnus(ctx) && nomContact(ctx, num) == null && !Enregistreur.actif) {
@@ -132,7 +134,7 @@ object Telephonie {
         val manque = sens(c) == "entrant" && ct <= 0L && c.details?.disconnectCause?.code == android.telecom.DisconnectCause.MISSED
         o.put("manque", manque)
         if (manque) Messages.appelManque(ctx, numero(c))
-        debuts.remove(c); actifsVus.remove(c)
+        debuts.remove(c); actifsVus.remove(c); Annonceur.arreter()
         if (c == second) { second = null; o.put("second", true) }
         emettre(o)
         if (appel == c) {
