@@ -1259,6 +1259,21 @@ function preparerAppel(contactId, num){
         h("button",{class:"btn vert",onclick:()=>{ fermerDlg(); saisie=""; saisieExacte=false; rafraichir("clavier"); demarrerAppel(contactId, num, "sortant"); }},"📞 Non, appeler")));
   }, 150);
 }
+/* Retour des touches du clavier : son (tonalité DTMF), vibration, les deux, ou rien */
+const MODES_TOUCHES = {aucun:["🔇","aucun retour"], son:["🔊","son"], vibration:["📳","vibration"], tous:["🔊📳","son et vibration"]};
+let audioTouches = null;
+const DTMF = {"1":[697,1209],"2":[697,1336],"3":[697,1477],"4":[770,1209],"5":[770,1336],"6":[770,1477],"7":[852,1209],"8":[852,1336],"9":[852,1477],"*":[941,1209],"0":[941,1336],"#":[941,1477]};
+function retourTouche(n){
+  const m = etat.reglages.toucheRetour || "vibration";
+  if((m==="vibration"||m==="tous")) try{ navigator.vibrate?.(25); }catch(e){}
+  if((m==="son"||m==="tous") && DTMF[n]) try{
+    audioTouches = audioTouches || new (window.AudioContext||window.webkitAudioContext)();
+    const ctx=audioTouches, t=ctx.currentTime, g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.12,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.14);
+    g.connect(ctx.destination);
+    DTMF[n].forEach(f=>{ const o=ctx.createOscillator(); o.frequency.value=f; o.connect(g); o.start(t); o.stop(t+0.15); });
+  }catch(e){}
+}
 function vClavier(c){
   // champ sans clavier Android : on touche un chiffre pour y placer le curseur, puis on corrige avec le pavé
   const ecran = h("input",{class:"ecran-num",id:"ecranNum",type:"text",inputmode:"none",autocomplete:"off","aria-label":"Numéro à appeler"});
@@ -1285,7 +1300,7 @@ function vClavier(c){
   const garderFocus = e=>{ if(e.type==="mousedown") e.preventDefault(); };   // le curseur reste dans le numéro
   const pave = h("div",{class:"pave"});
   [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]]
-    .forEach(([n,l])=> pave.append(h("button",{onmousedown:garderFocus,onclick:()=>taper(n)}, n, h("small",{},l||" "))));
+    .forEach(([n,l])=> pave.append(h("button",{onmousedown:garderFocus,onpointerdown:()=>retourTouche(n),onclick:()=>taper(n)}, n, h("small",{},l||" "))));
   const fav = codesFavoris();
   if(fav.liste.length) c.append(h("div",{class:"codesRecents"},
     h("small",{}, fav.unique ? `Vos numéros courts ${opParId(fav.unique)?.nom||""} les plus utilisés :` : "Vos numéros courts les plus utilisés :"),
@@ -1296,15 +1311,20 @@ function vClavier(c){
   c.append(ecran, sugg, pave,
     h("div",{class:"rangee",style:"justify-content:center"},
       h("button",{class:"btn",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer"),
-      h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237")),
+      h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237"),
+      (()=>{ const b=h("button",{class:"btn",title:"Son et vibration des touches"}); const lib=()=>{ b.textContent=MODES_TOUCHES[etat.reglages.toucheRetour||"vibration"][0]; };
+        b.onclick=()=>{ const k=Object.keys(MODES_TOUCHES), i=k.indexOf(etat.reglages.toucheRetour||"vibration"); etat.reglages.toucheRetour=k[(i+1)%k.length]; sauver(); lib(); toast("Touches : "+MODES_TOUCHES[etat.reglages.toucheRetour][1]); retourTouche("5"); };
+        lib(); return b; })()),
     h("button",{class:"appeler",title:"Appeler",onclick:()=>{
       if(!saisie.trim()){
         // rien de composé : on rappelle le numéro du dernier appel (entrant, sortant ou manqué)
         const d = etat.journal.filter(j=>j.num && chiffres(j.num).length>=3).sort((a,b)=>b.date-a.date)[0];
         if(!d) return toast("Tapez un numéro");
+        // on l'affiche seulement : un second appui sur 📞 lance l'appel
         const kd = contactParNum(d.num);
-        toast("📞 Rappel du dernier appel : "+(kd?kd.nom:d.num));
-        return demarrerAppel(kd?kd.id:null, d.num, "sortant");
+        saisie = d.num; pos = saisie.length; maj();
+        toast("Dernier numéro : "+(kd?kd.nom+" ("+d.num+")":d.num)+" — touchez 📞 pour appeler");
+        return;
       }
       // numéro venu du journal : on appelle exactement ce qui est affiché, sans compléter avec un contact
       if(saisieExacte){ const n=saisie.trim(), kx=contactParNum(n); saisie=""; maj(); return demarrerAppel(kx?kx.id:null, n, "sortant"); }
@@ -1747,6 +1767,10 @@ function vParams(c){
     (()=>{ const i=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); i.checked=!etat.reglages.masquerAvisCasque;
       i.addEventListener("change",()=>{ etat.reglages.masquerAvisCasque=!i.checked; sauver(); });
       return h("label",{class:"champ",style:"display:flex;align-items:center"},i,"Avertir quand un casque ou le Bluetooth risque d'empêcher l'enregistrement"); })(),
+    h("h4",{},"⌨️ Touches du clavier"),
+    (()=>{ const sel=h("select",{}, ...Object.entries(MODES_TOUCHES).map(([k,[ico,lib]])=>h("option",{value:k},`${ico} ${lib[0].toUpperCase()+lib.slice(1)}`)));
+      sel.value=R.toucheRetour||"vibration"; sel.addEventListener("change",()=>{ R.toucheRetour=sel.value; sauver(); retourTouche("5"); });
+      return h("label",{class:"champ"},"Quand on touche un chiffre", sel); })(),
     h("h4",{},"⬇️ Mises à jour"),
     (()=>{ const sel=h("select",{}, h("option",{value:"ouverture"},"Proposer automatiquement à l'ouverture de l'application"),
         h("option",{value:"jour"},"Proposer automatiquement une fois par jour"), h("option",{value:"jamais"},"Ne pas proposer (vérifier moi-même par le menu)"));
@@ -1800,7 +1824,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.54 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.55 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
