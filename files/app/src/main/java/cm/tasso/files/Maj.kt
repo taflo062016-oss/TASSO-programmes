@@ -17,6 +17,9 @@ import java.util.concurrent.Executors
 object Maj {
     private const val BASE = "https://github.com/taflo062016-oss/TASSO-programmes/releases/download/files/"
     private val fil = Executors.newSingleThreadExecutor()
+    @Volatile var annule = false
+    private fun progression(lu: Long, total: Long, texte: String) =
+        emettre(JSONObject().put("etape", "progression").put("lu", lu).put("total", total).put("texte", texte))
 
     fun emettre(o: JSONObject) = Bus.emettre(o.put("type", "maj"))
     private fun message(m: String) = emettre(JSONObject().put("etape", "info").put("message", m))
@@ -47,15 +50,28 @@ object Maj {
             return
         }
         val ctx = a.applicationContext
+        annule = false
         fil.execute {
             try {
                 val f = File(ctx.cacheDir, "maj.apk")
-                message("Téléchargement de la mise à jour…")
+                progression(0, 0, "Connexion au serveur…")
                 val cx = ouvrir(BASE + "TASSO-Files.apk")
                 if (cx.responseCode != 200) throw IllegalStateException("téléchargement refusé (${cx.responseCode})")
-                cx.inputStream.use { inp -> f.outputStream().use { out -> inp.copyTo(out, 32 * 1024) } }
+                val total = cx.contentLengthLong
+                var lu = 0L; var dernier = 0L
+                cx.inputStream.use { inp -> f.outputStream().use { out ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) {
+                        if (annule) { cx.disconnect(); f.delete(); emettre(JSONObject().put("etape", "annule")); return@execute }
+                        val n = inp.read(buf); if (n < 0) break
+                        out.write(buf, 0, n); lu += n
+                        val t = System.currentTimeMillis()
+                        if (t - dernier > 200) { dernier = t; progression(lu, total, "Téléchargement…") }
+                    }
+                } }
                 cx.disconnect()
-                message("Installation…")
+                progression(lu, if (total > 0) total else lu, "Téléchargement terminé")
+                emettre(JSONObject().put("etape", "installation"))
                 val pi = ctx.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 val id = pi.createSession(params)
@@ -65,7 +81,7 @@ object Maj {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     s.commit(retour.intentSender)
                 }
-            } catch (e: Exception) { message("Mise à jour impossible : ${e.message}") }
+            } catch (e: Exception) { emettre(JSONObject().put("etape", "erreur").put("message", "Mise à jour impossible : ${e.message}")) }
         }
     }
 }
@@ -79,6 +95,8 @@ class ResultatMaj : BroadcastReceiver() {
                 context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> { File(context.cacheDir, "maj.apk").delete() }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> Maj.emettre(JSONObject().put("etape", "info").put("message", "Mise à jour annulée."))
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> Maj.emettre(JSONObject().put("etape", "info").put("message", "Mise à jour bloquée (Play Protect ?). Désactivez-le quelques minutes et recommencez."))
             else -> Maj.emettre(JSONObject().put("etape", "info").put("message",
                 "Échec de la mise à jour : " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "erreur inconnue")))
         }

@@ -74,4 +74,5 @@ class Pont(private val a: MainActivity) {
     // ---------- Mise à jour depuis GitHub ----------
     @JavascriptInterface fun verifierMaj() = Maj.verifier(a)
     @JavascriptInterface fun installerMaj() = a.runOnUiThread { Maj.installer(a) }
+    @JavascriptInterface fun annulerMaj() { Maj.annule = true }
 }

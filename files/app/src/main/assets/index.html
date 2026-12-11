@@ -127,8 +127,11 @@ body.mobile .win{left:0!important;top:0!important;width:100%!important;height:10
 body.mobile .split{flex-direction:column}
 body.mobile .tree{width:100%;max-height:30%;border-right:0;border-bottom:1px solid var(--line)}
 body.mobile .toolbar .tname{display:none}
-body.mobile #menubar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
-body.mobile #menubar .menu>button{white-space:nowrap}
+body.mobile #menubar{flex-wrap:wrap;overflow:visible}
+body.mobile #menubar .brand{order:-1;flex:0 0 100%;justify-content:center;padding:6px 8px 2px;font-size:1.1em;letter-spacing:.5px}
+body.mobile #menubar .grip{margin:4px 2px;width:10px;flex:none}
+body.mobile #menubar .menu{flex:1 1 auto;min-width:0}
+body.mobile #menubar .menu>button{white-space:nowrap;width:100%;padding:0 4px;font-size:.95em}
 body.mobile .menu .drop{position:fixed;left:0;right:0;top:var(--mb-bottom,40px);max-height:70vh;overflow:auto}
 body.mobile.menubar-bottom .menu .drop{top:auto;bottom:var(--mb-top,40px)}
 body.mobile td{word-break:break-word}
@@ -138,6 +141,14 @@ body.mobile td{word-break:break-word}
   body{overflow:visible;background:#fff;color:#000}
 }
 #printArea{display:none;padding:10mm}
+#majProg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9600;width:min(380px,92vw);background:var(--panel);color:var(--text);border:2px solid var(--accent);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:16px}
+#majProg h3{margin:0 0 8px;color:var(--accent)}
+.majBarre{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin:10px 0 6px}
+.majBarre i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.majBarre i.indet{animation:clign 1s infinite}
+@keyframes clign{50%{opacity:.35}}
+.majChiffres{display:flex;justify-content:space-between;gap:8px;font-size:.9em;color:var(--muted);flex-wrap:wrap}
+.majChiffres b{color:var(--text);font-size:1.2em}
 </style>
 </head>
 <body>
@@ -208,7 +219,7 @@ body.mobile td{word-break:break-word}
   </div></div>
   <div class="menu"><button>Aide</button><div class="drop">
     <button data-act="w:guide">Guide rapide</button>
-    <button data-act="maj" class="natif">Rechercher une mise à jour</button>
+    <button data-act="maj">Rechercher une mise à jour</button>
     <button data-act="w:about">À propos</button>
   </div></div>
 </div>
@@ -233,7 +244,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"1.2",
+  app:"TASSO' Files",version:"1.3",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -681,11 +692,15 @@ VIEWS.settings={w:640,h:500,render(b){const st=S.settings;
   <h3>Détection automatique des ressources d'applications</h3><p class="muted">Un mot-clé par ligne, cherché dans le nom du fichier et de son dossier.</p>
   <textarea id="sRes" rows="5" style="width:100%">${esc((st.resKeys||[]).join('\n'))}</textarea>
   <h3>Nettoyage</h3><div class="row"><label>Gros fichiers à partir de <input type="text" id="sBig" value="${st.bigMB}" style="width:60px"> Mo</label><label>Médias WhatsApp anciens après <input type="text" id="sWa" value="${st.waMonths}" style="width:50px"> mois</label></div>
+  <h3>⬇️ Mises à jour</h3><div class="row"><select id="sMaj"><option value="ouverture">Proposer automatiquement à l'ouverture de l'application</option><option value="jour">Proposer automatiquement une fois par jour</option><option value="jamais">Ne pas proposer (vérifier moi-même par le menu)</option></select><button class="btn" data-a="majnow">🔄 Rechercher maintenant</button></div>
+  <p class="muted">Quand une nouvelle version est disponible, une fenêtre la propose, avec la progression du téléchargement.</p>
   <h3>Impression</h3><div class="row">Logo du rapport : <input type="file" id="sLogo" accept="image/*">${st.logo?`<img src="${st.logo}" style="height:40px">`:''}${st.logo?'<button class="btn" data-a="nologo">Retirer</button>':''}</div>`;
   $$('[data-n]',b).forEach(x=>x.onchange=()=>{S.structures[x.dataset.n].name=x.value.trim()||'Sans nom';save();refreshAll()});
   $$('[data-k]',b).forEach(x=>x.onchange=()=>{S.structures[x.dataset.k].keys=x.value.split(',').map(s=>s.trim()).filter(Boolean);save();refreshAll()});
   $$('[data-del]',b).forEach(x=>x.onclick=async()=>{if(await confirmBox(`Retirer la structure « ${esc(S.structures[x.dataset.del].name)} » ? (les fichiers ne sont pas touchés)`,"Retirer","danger")){S.structures.splice(x.dataset.del,1);save();refreshAll()}});
   $('[data-a=add]',b).onclick=()=>{S.structures.push({name:'Nouvelle structure',keys:[]});save();this.render(b)};
+  $('#sMaj',b).value=st.majAuto||'ouverture';$('#sMaj',b).onchange=e=>{st.majAuto=e.target.value;st.majIgnoree=null;save();toast('Réglage des mises à jour enregistré')};
+  $('[data-a=majnow]',b).onclick=()=>verifierMaj(true);
   $('#sProj',b).onchange=e=>{st.projFiles=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
   $('#sRes',b).onchange=e=>{st.resKeys=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
   $('#sProt',b).onchange=e=>{st.protect=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
@@ -815,7 +830,7 @@ async function act(a){
   switch(a){
    case'openFolder':if(NATIF)return scanTelephone();$('#pickFolder').value='';return $('#pickFolder').click();
    case'openFile':{if(selIds.size!==1)return toast("Sélectionnez un fichier dans l'Explorateur");const f=S.files.find(x=>x.id===[...selIds][0]);return ouvrirFichier(f)}
-   case'maj':toast('Recherche d\'une mise à jour…');return Android.verifierMaj();
+   case'maj':return verifierMaj(true);
    case'openFiles':$('#pickFiles').value='';return $('#pickFiles').click();
    case'demo':if(S.files.length&&!await confirmBox("Remplacer les fichiers chargés par les données de démonstration ?","Remplacer"))return;
      S.files=demoData();S.folders=[];S.trash=[];S.journal=[];S.source='démonstration';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');return toast("Données de démonstration chargées");
@@ -869,17 +884,54 @@ function chargerScan(){let arr;try{arr=JSON.parse(Android.resultatScan())}catch(
 window.tassoNatif=e=>{
   if(e.type==='scan'){if(e.etape==='progression'){const t=$('#toast');t.textContent=e.texte;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',4000)}
     else if(e.etape==='fini'){scanEnCours=false;chargerScan()}else if(e.etape==='erreur'){scanEnCours=false;toast('Analyse impossible : '+e.message)}else if(e.etape==='annule'){scanEnCours=false;toast('Analyse annulée')}}
-  else if(e.type==='maj'){if(e.etape==='verif'){if(e.erreur)return toast(e.erreur);if(!e.disponible)return toast(`Vous avez la dernière version (${e.actuelle}).`);
-      confirmBox(`Nouvelle version <b>${esc(e.version)}</b> disponible (vous avez ${esc(e.actuelle)}).<p>${esc(e.notes||'')}</p>`,'Installer').then(o=>{if(o)Android.installerMaj()})}
-    else if(e.message)toast(e.message)}
-  else if(e.type==='reprise'){status()}};
+  else if(e.type==='maj'){recuMaj(e)}
+  else if(e.type==='reprise'){status();setTimeout(majAuto,2500)}};
 window.tassoRetour=()=>{if($('#modal').classList.contains('on')){$('#modal').classList.remove('on');return'reste'}
   if($('.menu.open')){$$('.menu').forEach(x=>x.classList.remove('open'));return'reste'}
   const a=$('.win.active:not(.min)');if(a&&Object.keys(WINS).length>1){closeWin(a.dataset.id);return'reste'}return'sortir'};
 if(NATIF)document.body.classList.add('natif');
 
+/* ===== Mise à jour depuis l'application (comme TASSO' caller) ===== */
+let majManuelle=false;
+/* « ouverture » = à chaque ouverture (au plus toutes les 3 h) · « jour » = une fois par jour · « jamais » = seulement par le menu */
+function majAuto(){if(!NATIF)return;const mode=S.settings.majAuto||'ouverture';if(mode==='jamais')return;
+  const maint=Date.now(),dernier=S.majVueT||0;if(mode==='jour'&&new Date(dernier).toDateString()===new Date().toDateString())return;
+  if(mode==='ouverture'&&maint-dernier<3*3600e3)return;S.majVueT=maint;save();verifierMaj(false)}
+function verifierMaj(manuelle){majManuelle=!!manuelle;
+  if(!NATIF)return recuMaj({etape:'verif',disponible:true,version:'(simulation)',actuelle:'fichier de test',notes:'Exemple de mise à jour simulée dans le navigateur.'});
+  if(manuelle)toast("Recherche d'une mise à jour…");Android.verifierMaj()}
+function recuMaj(e){
+  if(e.etape==='verif'){
+    if(e.erreur){if(majManuelle)toast('❌ '+e.erreur);return}
+    if(!e.disponible){if(majManuelle)toast(`✅ TASSO' Files est à jour (version ${e.actuelle})`);return}
+    if(!majManuelle&&S.settings.majIgnoree===e.version)return;
+    ask(`<h3 style="margin-top:0">⬇️ Mise à jour disponible</h3><p>Version installée : ${esc(e.actuelle)}</p><p><b>Nouvelle version : ${esc(e.version)}</b></p>${e.notes?`<div class="card" style="white-space:pre-wrap">${esc(e.notes)}</div>`:''}<p class="muted" style="font-size:.9em">Votre analyse, vos réglages, le journal et la corbeille sont conservés. Si Play Protect bloque l'installation, désactivez-le quelques minutes.</p>`,
+      [{label:'Ignorer cette version',value:'ign'},{label:'Plus tard',value:null},{label:'Mettre à jour',value:'go',cls:'primary'}]).then(v=>{
+        if(v==='ign'){S.settings.majIgnoree=e.version;save();toast('Cette version ne sera plus proposée automatiquement')}
+        else if(v==='go'){majProgression({lu:0,total:0,texte:'Connexion au serveur…'});if(NATIF)Android.installerMaj();else simulerMaj()}});
+    return}
+  if(e.etape==='progression'){majProgression(e);return}
+  if(e.etape==='installation'){majProgression({lu:1,total:1,texte:"Installation… Confirmez « Mettre à jour » dans la fenêtre d'Android."},true);return}
+  if(e.etape==='annule'){fermerProgression();toast('Téléchargement annulé');return}
+  fermerProgression();if(e.message)toast(e.message)}
+const mo=o=>(o/1048576).toFixed(2).replace('.',',')+' Mo';let majDebut=0;
+function majProgression(e,fin){let z=$('#majProg');
+  if(!z){majDebut=Date.now();z=document.createElement('div');z.id='majProg';
+    z.innerHTML=`<h3>⬇️ Mise à jour de TASSO' Files</h3><div id="majTexte"></div><div class="majBarre"><i id="majRemplie"></i></div><div class="majChiffres"><b id="majPct">0 %</b><span id="majMo"></span></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" id="majAnnuler">Annuler le téléchargement</button></div>`;
+    document.body.append(z);$('#majAnnuler').onclick=()=>{if(NATIF)Android.annulerMaj();else{clearInterval(simulerMaj.t);recuMaj({etape:'annule'})}}}
+  const pct=e.total>0?Math.min(100,Math.floor(e.lu*100/e.total)):0;
+  $('#majTexte').textContent=e.texte||'';$('#majRemplie').style.width=(e.total>0?pct:5)+'%';$('#majRemplie').classList.toggle('indet',!(e.total>0));
+  $('#majPct').textContent=e.total>0?pct+' %':'…';
+  const sec=(Date.now()-majDebut)/1000,vit=sec>1?e.lu/sec:0;
+  $('#majMo').textContent=e.total>0&&!fin?`${mo(e.lu)} sur ${mo(e.total)}${vit?' · '+Math.round(vit/1024)+' Ko/s':''}${vit&&e.total>e.lu?' · reste ≈ '+Math.ceil((e.total-e.lu)/vit)+' s':''}`:'';
+  $('#majAnnuler').style.display=fin?'none':'';if(fin)setTimeout(fermerProgression,NATIF?15000:2500)}
+function fermerProgression(){const z=$('#majProg');if(z)z.remove()}
+function simulerMaj(){const total=4.0*1048576;let lu=0;simulerMaj.t=setInterval(()=>{lu=Math.min(total,lu+total/25);recuMaj({etape:'progression',lu,total,texte:'Téléchargement… (simulation)'});
+  if(lu>=total){clearInterval(simulerMaj.t);recuMaj({etape:'installation'})}},200)}
+
 /* ===== Démarrage ===== */
 load();applyUI();buildToolbars();taskbar();
+if(NATIF)setTimeout(majAuto,4000);
 if(!S.files.length){openWin('guide')}else openWin('explorer');
 </script>
 </body>

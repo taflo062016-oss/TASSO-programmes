@@ -38,6 +38,7 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = true
+        web.settings.textZoom = 100   // tailles réglées dans l'application (Affichage › Résolution)
         web.addJavascriptInterface(Pont(this), "Android")
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
