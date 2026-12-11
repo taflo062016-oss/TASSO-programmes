@@ -1,0 +1,51 @@
+name: APK TASSO' Files
+
+on:
+  push:
+    paths:
+      - 'files/**'
+      - '.github/workflows/files.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Fabriquer l'APK
+        working-directory: files
+        run: |
+          gradle --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk TASSO-Files.apk
+          CODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          NOM=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          NOTES=$(git log -1 --pretty=%s | sed 's/"/\\"/g')
+          printf '{"versionCode": %s, "versionName": "%s", "notes": "%s"}\n' "$CODE" "$NOM" "$NOTES" > version.json
+          cat version.json
+
+      - name: Publier l'APK (page Releases)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: files
+          name: "TASSO' Files (français)"
+          prerelease: false
+          make_latest: false
+          body: |
+            TASSO' Files : gestion intelligente des fichiers du téléphone, en local (doublons par contenu, repérage par structure, regroupement par thèmes, corbeille et journal).
+            Télécharger « TASSO-Files.apk » ci-dessous, puis l'ouvrir sur le téléphone ou l'installer avec TASSO' Installateur.
+          files: |
+            files/TASSO-Files.apk
+            files/version.json

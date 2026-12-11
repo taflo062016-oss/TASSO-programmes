@@ -7,6 +7,7 @@ Programmes conçus par NKENLIFACK Florent TASSO' NDOMBOU, réalisés avec Claude
 | Gestion d'association | `gestion-association/` |
 | Gestion immobilière | `gestion-immobiliere/` |
 | Arbre généalogique | `arbre-genealogique/` |
+| TASSO' Files (application Android) | `files/` — APK sur la page Releases, étiquette `files` |
 
 Page d'accueil : `index.html`. TASSO' DOC/SCAN manager est publié dans le dépôt `TASSO-`.
 

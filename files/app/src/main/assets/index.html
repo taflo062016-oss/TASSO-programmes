@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TASSO' Files – gestion intelligente des fichiers (version de test)</title>
+<meta name="claude:search" content="Gestionnaire de fichiers de bureau en français, version de test. On charge un dossier, on repère les fichiers par structure, on détecte les doublons par contenu et on prépare un regroupement par thème avec journal et corbeille. Interface type logiciel avec menus, barres d'outils déplaçables et fenêtres.">
+<style>
+:root{
+  --bg:#eef1f4;--panel:#ffffff;--panel2:#f6f7f9;--text:#1d2329;--muted:#5d6872;--line:#d5dbe1;
+  --accent:#1e6fb8;--accent-t:#ffffff;--danger:#b3261e;--ok:#1e7a4a;--warn:#9a6200;--sel:#dcebfa;
+  --menu:#2b3440;--menu-t:#f2f4f7;--title:#e4e9ef;--title-active:#1e6fb8;--title-t:#1d2329;--title-active-t:#fff;
+  --fs:14px;--pad:8px;--btn:34px;--ico:18px;--radius:6px;
+}
+body.theme-dark{--bg:#15191e;--panel:#20262d;--panel2:#262d35;--text:#e6eaee;--muted:#9aa5b1;--line:#38414b;--accent:#4a9be6;--sel:#24405e;--menu:#0e1115;--menu-t:#e6eaee;--title:#2b333c;--title-active:#2f6fae;--title-t:#e6eaee}
+body.theme-blue{--bg:#e8eef6;--panel:#ffffff;--panel2:#f0f4fa;--text:#10233a;--muted:#4b5d73;--line:#c8d4e3;--accent:#0b4f8a;--sel:#d4e4f7;--menu:#0b3a66;--menu-t:#ffffff;--title:#d6e2f0;--title-active:#0b4f8a;--title-t:#10233a}
+body.res-compact{--fs:12px;--pad:5px;--btn:28px;--ico:15px}
+body.res-large{--fs:17px;--pad:11px;--btn:44px;--ico:22px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body:not(.natif) .natif{display:none!important}
+body{background:var(--bg);color:var(--text);font:var(--fs)/1.45 "Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit}
+/* barre de menus */
+#menubar{display:flex;align-items:stretch;background:var(--menu);color:var(--menu-t);user-select:none;position:relative;z-index:5000;flex-wrap:wrap}
+#menubar .grip{width:14px;cursor:grab;background:repeating-linear-gradient(90deg,transparent 0 3px,rgba(255,255,255,.25) 3px 5px);margin:4px 4px}
+#menubar .brand{padding:0 12px;white-space:nowrap;display:flex;align-items:center;font-weight:700;letter-spacing:.3px}
+.menu{position:relative}
+.menu>button{background:none;border:0;padding:0 12px;height:var(--btn);cursor:pointer}
+.menu.open>button{background:rgba(255,255,255,.14)}
+@media (hover:hover){.menu:hover>button{background:rgba(255,255,255,.14)}.menu:hover .drop{display:block}}
+.menu .drop{display:none;position:absolute;left:0;top:100%;min-width:250px;background:var(--panel);color:var(--text);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.2);padding:4px 0;border-radius:0 0 var(--radius) var(--radius)}
+.menu.open .drop{display:block}
+.drop button{display:flex;justify-content:space-between;gap:16px;width:100%;text-align:left;background:none;border:0;padding:6px 14px 6px 26px;cursor:pointer;position:relative}
+.drop button:hover{background:var(--sel)}
+.drop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.drop .chk::before{content:"✓";color:var(--accent);position:absolute;left:9px}
+body.menubar-bottom #menubar{order:9}
+body.menubar-bottom .menu .drop{top:auto;bottom:100%}
+/* zones d'ancrage */
+.dock{display:flex;gap:4px;padding:2px;background:var(--panel2);min-height:0}
+.dock:empty{display:none}
+#dockTop,#dockBottom{flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#dockBottom{border-top:1px solid var(--line);border-bottom:0}
+#middle{flex:1;display:flex;min-height:0}
+#dockLeft,#dockRight{flex-direction:column}
+#dockLeft .toolbar,#dockRight .toolbar{flex-direction:column}
+#desktop{flex:1;position:relative;overflow:hidden}
+/* barres d'outils */
+.toolbar{display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:2px}
+.toolbar.floating{position:fixed;z-index:4000;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.toolbar .tgrip{width:10px;align-self:stretch;cursor:grab;background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px 4px);margin:2px}
+#dockLeft .tgrip,#dockRight .tgrip{height:10px;width:auto;background:repeating-linear-gradient(0deg,var(--line) 0 2px,transparent 2px 4px)}
+.toolbar .tname{font-size:.78em;color:var(--muted);padding:0 4px;white-space:nowrap}
+#dockLeft .tname,#dockRight .tname{display:none}
+.tb{width:var(--btn);height:var(--btn);border:1px solid transparent;background:none;border-radius:var(--radius);cursor:pointer;display:grid;place-items:center;position:relative}
+.tb:hover{background:var(--sel);border-color:var(--line)}
+.tb svg{width:var(--ico);height:var(--ico);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb.close{width:20px;height:20px;font-size:12px;color:var(--muted)}
+/* fenêtres */
+.win{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;min-width:280px;min-height:160px;resize:both;overflow:hidden}
+.win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;resize:none}
+.win.min{display:none}
+.wtitle{display:flex;align-items:center;gap:6px;background:var(--title);color:var(--title-t);padding:0 4px 0 10px;height:calc(var(--btn) - 2px);cursor:move;user-select:none;flex:none}
+.win.active .wtitle{background:var(--title-active);color:var(--title-active-t)}
+.wtitle .t{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbtn{width:30px;height:24px;border:0;background:transparent;color:inherit;cursor:pointer;border-radius:4px}
+.wbtn:hover{background:rgba(0,0,0,.15)}
+.wbtn.x:hover{background:#c42b1c;color:#fff}
+.wbody{flex:1;overflow:auto;padding:var(--pad)}
+/* barre des tâches */
+#taskbar{display:flex;gap:4px;align-items:center;padding:3px 6px;background:var(--panel2);border-top:1px solid var(--line);overflow-x:auto;flex:none}
+#taskbar button{border:1px solid var(--line);background:var(--panel);border-radius:var(--radius);padding:2px 10px;cursor:pointer;white-space:nowrap}
+#taskbar button.on{border-color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+#taskbar .status{margin-left:auto;color:var(--muted);font-size:.85em;white-space:nowrap}
+/* éléments */
+.btn{border:1px solid var(--line);background:var(--panel2);padding:4px 12px;border-radius:var(--radius);cursor:pointer;min-height:calc(var(--btn) - 4px)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-t);border-color:var(--accent)}
+.btn.danger{color:var(--danger)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.muted{color:var(--muted)}
+.note{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--accent);padding:6px 10px;border-radius:var(--radius);margin:6px 0}
+.note.warn{border-left-color:var(--warn)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--panel2);font-weight:600;z-index:1}
+tr.sel td{background:var(--sel)}
+tbody tr:hover td{background:var(--panel2)}
+td.num,th.num{text-align:right;white-space:nowrap}
+input[type=text],input[type=search],select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:4px 8px}
+.split{display:flex;height:100%;gap:8px}
+.tree{width:34%;min-width:150px;overflow:auto;border-right:1px solid var(--line);padding-right:6px}
+.tree div{padding:2px 4px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.tree div:hover{background:var(--panel2)}
+.tree div.cur{background:var(--sel);font-weight:600}
+.list{flex:1;overflow:auto}
+.crumbs{font-size:.9em;color:var(--muted);margin-bottom:6px;word-break:break-all}
+.bar{height:12px;background:var(--accent);border-radius:3px}
+.tag{display:inline-block;font-size:.78em;padding:0 6px;border-radius:9px;background:var(--sel);margin:1px 2px;white-space:nowrap}
+.tag.c{background:#f6e2b8;color:#5a3d00}
+.tag.r{background:#d7f0e0;color:#14532d}
+h3{margin:10px 0 6px;font-size:1.05em}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:var(--radius);padding:8px;background:var(--panel2)}
+/* dialogue */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:9000;padding:12px}
+#modal.on{display:flex}
+#modal .box{background:var(--panel);color:var(--text);border-radius:8px;max-width:520px;width:100%;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.3)}
+#modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+#toast{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);background:var(--menu);color:var(--menu-t);padding:8px 16px;border-radius:20px;display:none;z-index:9500}
+@media (max-width:700px){
+  .win{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;resize:none}
+  .split{flex-direction:column}
+  .tree{width:100%;max-height:30%;border-right:0;border-bottom:1px solid var(--line)}
+  .toolbar .tname{display:none}
+  #menubar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #menubar .menu>button{white-space:nowrap}
+  .menu .drop{position:fixed;left:0;right:0;top:var(--mb-bottom,40px);max-height:70vh;overflow:auto}
+  body.menubar-bottom .menu .drop{top:auto;bottom:var(--mb-top,40px)}
+  td{word-break:break-word}
+}
+/* téléphone même en « version pour ordinateur » */
+body.mobile .win{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;resize:none}
+body.mobile .split{flex-direction:column}
+body.mobile .tree{width:100%;max-height:30%;border-right:0;border-bottom:1px solid var(--line)}
+body.mobile .toolbar .tname{display:none}
+body.mobile #menubar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+body.mobile #menubar .menu>button{white-space:nowrap}
+body.mobile .menu .drop{position:fixed;left:0;right:0;top:var(--mb-bottom,40px);max-height:70vh;overflow:auto}
+body.mobile.menubar-bottom .menu .drop{top:auto;bottom:var(--mb-top,40px)}
+body.mobile td{word-break:break-word}
+@media print{
+  #menubar,.dock,#taskbar,.win{display:none!important}
+  #printArea{display:block!important}
+  body{overflow:visible;background:#fff;color:#000}
+}
+#printArea{display:none;padding:10mm}
+</style>
+</head>
+<body>
+
+<div id="menubar">
+  <div class="grip" id="menuGrip" title="Déplacer la barre de menus (haut / bas)"></div>
+  <div class="brand">TASSO' Files</div>
+  <div class="menu"><button>Fichier</button><div class="drop">
+    <button data-act="openFolder">Ouvrir un dossier du téléphone…<span class="muted">Ctrl+O</span></button>
+    <button data-act="openFile" class="natif">Ouvrir le fichier sélectionné</button>
+    <button data-act="openFiles">Ouvrir des fichiers (sélection multiple)…</button>
+    <button data-act="demo">Charger les données de démonstration</button>
+    <hr>
+    <button data-act="exportIndex">Exporter l'index pour Claude…</button>
+    <button data-act="importPlan">Importer un plan d'actions…</button>
+    <hr>
+    <button data-act="exportBackup">Exporter une sauvegarde (JSON)…</button>
+    <button data-act="importBackup">Importer une sauvegarde…</button>
+    <hr>
+    <button data-act="print">Imprimer le rapport d'analyse<span class="muted">Ctrl+P</span></button>
+    <hr>
+    <button data-act="quit">Quitter</button>
+  </div></div>
+  <div class="menu"><button>Édition</button><div class="drop">
+    <button data-act="newFolder">Nouveau dossier</button>
+    <button data-act="copy">Copier<span class="muted">Ctrl+C</span></button>
+    <button data-act="cut">Couper<span class="muted">Ctrl+X</span></button>
+    <button data-act="paste">Coller<span class="muted">Ctrl+V</span></button>
+    <button data-act="rename">Renommer…</button>
+    <button data-act="del">Supprimer (corbeille)<span class="muted">Suppr</span></button>
+    <hr>
+    <button data-act="markRes">Marquer comme ressource d'application…</button>
+    <button data-act="unmarkRes">Retirer la marque de ressource</button>
+    <hr>
+    <button data-act="selectAll">Tout sélectionner<span class="muted">Ctrl+A</span></button>
+    <button data-act="undo">Annuler la dernière opération<span class="muted">Ctrl+Z</span></button>
+  </div></div>
+  <div class="menu"><button>Affichage</button><div class="drop" id="viewMenu">
+    <button data-act="theme:light" class="th">Thème clair</button>
+    <button data-act="theme:dark" class="th">Thème sombre</button>
+    <button data-act="theme:blue" class="th">Thème bleu professionnel</button>
+    <hr>
+    <button data-act="res:compact" class="rs">Résolution compacte</button>
+    <button data-act="res:normal" class="rs">Résolution normale</button>
+    <button data-act="res:large" class="rs">Résolution grande</button>
+    <hr>
+    <button data-act="mode:auto" class="md">Mode d'écran : automatique</button>
+    <button data-act="mode:phone" class="md">Mode d'écran : téléphone</button>
+    <button data-act="mode:desktop" class="md">Mode d'écran : ordinateur</button>
+    <hr>
+    <button data-act="tb:main" class="tbt">Barre d'outils Fichiers</button>
+    <button data-act="tb:smart" class="tbt">Barre d'outils Intelligence</button>
+    <button data-act="resetTb">Replacer les barres d'outils</button>
+    <hr>
+    <button data-act="tile">Disposer les fenêtres en mosaïque</button>
+  </div></div>
+  <div class="menu"><button>Outils</button><div class="drop">
+    <button data-act="w:explorer">Explorateur</button>
+    <button data-act="w:analyse">Analyse du stockage</button>
+    <button data-act="w:reperage">Repérage par structure</button>
+    <button data-act="w:regroup">Regroupement par thème</button>
+    <button data-act="w:claude">Échange avec Claude (index / plan)</button>
+    <hr>
+    <button data-act="w:resources">Ressources d'applications</button>
+    <button data-act="w:journal">Journal des opérations</button>
+    <button data-act="w:trash">Corbeille</button>
+    <button data-act="w:settings">Paramètres</button>
+  </div></div>
+  <div class="menu"><button>Aide</button><div class="drop">
+    <button data-act="w:guide">Guide rapide</button>
+    <button data-act="maj" class="natif">Rechercher une mise à jour</button>
+    <button data-act="w:about">À propos</button>
+  </div></div>
+</div>
+
+<div id="dockTop" class="dock" data-dock="top"></div>
+<div id="middle">
+  <div id="dockLeft" class="dock" data-dock="left"></div>
+  <div id="desktop"></div>
+  <div id="dockRight" class="dock" data-dock="right"></div>
+</div>
+<div id="dockBottom" class="dock" data-dock="bottom"></div>
+<div id="taskbar"><span class="status" id="status"></span></div>
+
+<div id="modal"><div class="box"><div id="mBody"></div><div class="acts" id="mActs"></div></div></div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<input type="file" id="pickFolder" webkitdirectory multiple hidden>
+<input type="file" id="pickFiles" multiple hidden>
+<input type="file" id="pickJson" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ===== Textes (prévu pour la traduction anglaise) ===== */
+const I18N={fr:{resources:"Ressources d'applications",
+  app:"TASSO' Files",version:"1.0",
+  explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
+  claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
+}};
+const T=k=>(I18N.fr[k]||k);
+
+/* ===== Icônes ===== */
+const IC={
+ folder:'<path d="M3 7h6l2 2h10v10H3z"/>',open:'<path d="M3 7h6l2 2h10v3"/><path d="M3 7v12h15l3-7H6z"/>',
+ newf:'<path d="M3 7h6l2 2h10v10H3z"/><path d="M12 12v5M9.5 14.5h5"/>',
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
+ cut:'<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 16 19 4M16 16 5 4"/>',
+ paste:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6"/>',
+ del:'<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>',rename:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+ undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ group:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+ export:'<path d="M12 3v12M7 8l5-5 5 5M4 15v5h16v-5"/>',import:'<path d="M12 15V3M7 10l5 5 5-5M4 15v5h16v-5"/>',
+ dup:'<rect x="3" y="3" width="11" height="11"/><rect x="10" y="10" width="11" height="11"/>',
+ journal:'<path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>',print:'<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>'
+};
+const svg=n=>`<svg viewBox="0 0 24 24">${IC[n]||''}</svg>`;
+
+/* ===== État ===== */
+const KEY='tassoFiles.v1';
+/* Dossiers des applications créées pour Florent TASSO' NDOMBOU */
+const APP_DIRS=["TCsoftware","TENKALA","TASSO-","TASSO'","TASSO Files","Logiciel partition","TASSO-PARTITION","TypoScan","Arbre généalogique","Gestion association","Gestion immobilière","Gestion scolaire","DOC-SCAN"];
+let S=null, dirty=false;
+function defaults(){return{
+  files:[],folders:[],trash:[],journal:[],source:'aucune',
+  structures:[
+    {name:"DÉÏ GRACIA",keys:["DÉÏ GRACIA","DEÏ GRACIA","DEI GRACIA","DEIGRACIA","Dei Gracia","CSDG","censadeigracia","centre de santé","bul paie","district"]},
+    {name:"GENAK",keys:["GENAK","Genakcons","GENAK CONSTRUCTION"]},
+    {name:"Fruity",keys:["Fruity","FRUITY TECHNOLOGY","fruitytech"]},
+    {name:"Association des promoteurs",keys:["APFS","promoteurs","association des promoteurs"]},
+    {name:"Terrains et immatriculation",keys:["titre foncier","immatriculation","Ndoumbi","dossier technique","bornage"]},
+    {name:"Maison R+1",keys:["R+1","maison 7x10","gros oeuvre","gros œuvre","plan maison"]},
+    {name:"Applications TASSO'",keys:["TASSO","TENKALA","apk"]}
+  ],
+  settings:{root:"/Classement",mode:"copy",byType:true,logo:"",waMonths:6,bigMB:50,protect:["/Android/data/","/Android/media/","/Android/obb/","/WhatsApp/","/Telegram/","/."],protectV:3,projFiles:["package.json","package-lock.json","*.yml","*.yaml","capacitor.config.json","capacitor.config.ts","manifest.json","build.gradle","settings.gradle","gradle.properties","tsconfig.json",".gitignore"],resKeys:["papier entête","papier en-tête","papier entete","entête","en-tête","logo","cachet","tampon","signature","modèle","template","/assets/","/ressources/","/resources/","/fonts/","/polices/"]},
+  ui:{theme:"light",res:"normal",menubar:"top",tb:{main:{dock:"top",open:true},smart:{dock:"top",open:true}},wins:{}}
+}}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  const d=defaults(); if(!S){S=d}else{for(const k in d)if(S[k]===undefined)S[k]=d[k];const oldV=(S.settings&&S.settings.protectV)||1;S.ui=Object.assign(d.ui,S.ui);S.settings=Object.assign(d.settings,S.settings);
+  if(!(S.settings.resKeys&&S.settings.resKeys.length))S.settings.resKeys=d.settings.resKeys;
+  if(!S.settings.projFiles)S.settings.projFiles=d.settings.projFiles;
+  if(oldV<3){S.settings.protect=S.settings.protect.filter(a=>!APP_DIRS.includes(a));S.settings.protectV=3}}}
+let saveTimer=null;
+function save(){dirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));dirty=false;status()}catch(e){toast("Sauvegarde locale impossible : "+e.message)}},400)}
+setInterval(()=>{if(dirty){try{localStorage.setItem(KEY,JSON.stringify(S));dirty=false}catch(e){}}},5000);
+
+/* ===== Utilitaires ===== */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtSize=b=>b<1024?b+" o":b<1048576?(b/1024).toFixed(1)+" Ko":b<1073741824?(b/1048576).toFixed(1)+" Mo":(b/1073741824).toFixed(2)+" Go";
+const fmtDate=t=>new Date(t).toLocaleDateString('fr-FR');
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const join=(d,n)=>(d==='/'?'':d)+'/'+n;
+const parent=p=>{const i=p.lastIndexOf('/');return i<=0?'/':p.slice(0,i)};
+const base=p=>p.slice(p.lastIndexOf('/')+1);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const ext=n=>{const i=n.lastIndexOf('.');return i>0?n.slice(i+1).toLowerCase():''};
+function kind(n){const e=ext(n);
+  if(['jpg','jpeg','png','gif','webp','heic','bmp'].includes(e))return'Images';
+  if(['mp4','3gp','mkv','mov','avi','webm'].includes(e))return'Vidéos';
+  if(['mp3','m4a','opus','ogg','wav','aac','amr'].includes(e))return'Audio';
+  if(e==='pdf')return'PDF';
+  if(['doc','docx','odt','txt','rtf','md'].includes(e))return'Documents';
+  if(['html','htm','js','css','json','xml','yml','yaml','ts','py','java','kt','gradle','properties','sh'].includes(e))return'Pages web et code';
+  if(['xls','xlsx','ods','csv'].includes(e))return'Tableurs';
+  if(['ppt','pptx','odp'].includes(e))return'Présentations';
+  if(['apk','zip','rar','7z'].includes(e))return'Archives et APK';
+  return'Autres'}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600)}
+function ask(html,buttons){return new Promise(res=>{$('#mBody').innerHTML=html;const a=$('#mActs');a.innerHTML='';
+  buttons.forEach(b=>{const x=document.createElement('button');x.className='btn '+(b.cls||'');x.textContent=b.label;x.onclick=()=>{$('#modal').classList.remove('on');res(b.value)};a.appendChild(x)});
+  $('#modal').classList.add('on')})}
+const confirmBox=(msg,ok="Confirmer",cls="primary")=>ask(msg,[{label:"Annuler",value:false},{label:ok,value:true,cls}]);
+async function prompt2(msg,val){const v=await ask(msg+`<p><input type="text" id="pIn" style="width:100%" value="${esc(val||'')}"></p>`,[{label:"Annuler",value:null},{label:"Valider",value:"ok",cls:"primary"}]);
+  return v?$('#pIn').value.trim():null}
+const IN_FRAME=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+async function download(name,data,type='application/json'){
+  if(NATIF){let txt=data instanceof Blob?null:data;if(txt===null){if(name.endsWith('.gz')){txt=JSON.stringify(buildIndex());name=name.slice(0,-3)}else txt=await data.text()}
+    try{const r=N('enregistrer',name,txt);if(await confirmBox(`Enregistré dans <b>${esc(r.chemin)}</b>.<p>L'envoyer maintenant (par exemple à Claude, WhatsApp ou Drive) ?</p>`,'Envoyer'))Android.partager(r.chemin)}catch(e){toast('Enregistrement impossible : '+e.message)}return}
+  if(IN_FRAME){let txt=data instanceof Blob?null:data;if(txt===null){if(name.endsWith('.gz')){txt=JSON.stringify(buildIndex());name=name.slice(0,-3)}else txt=await data.text()}
+    $('#mBody').innerHTML=`<p><b>${esc(name)}</b></p><p class="muted">Dans cette page, le téléchargement est bloqué. Copiez le contenu puis collez-le dans la conversation avec Claude ou dans un fichier.</p><textarea id="dlTxt" rows="8" style="width:100%">${esc(txt)}</textarea>`;
+    const a=$('#mActs');a.innerHTML='';const c=document.createElement('button');c.className='btn primary';c.textContent='Copier';c.onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copié')}catch(e){$('#dlTxt').select();toast('Sélectionné : utilisez Copier du téléphone')}};
+    const f=document.createElement('button');f.className='btn';f.textContent='Fermer';f.onclick=()=>$('#modal').classList.remove('on');a.append(f,c);$('#modal').classList.add('on');return}
+  _download(name,data,type)}
+function _download(name,data,type='application/json'){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+
+/* ===== Système de fichiers virtuel ===== */
+function allFolders(){const set=new Set(['/',...S.folders]);S.files.forEach(f=>{let p=f.dir;while(p&&p!=='/'){set.add(p);p=parent(p)}});S.folders.forEach(p=>{let q=parent(p);while(q!=='/'){set.add(q);q=parent(q)}});return[...set].sort((a,b)=>a.localeCompare(b,'fr'))}
+const filesIn=d=>S.files.filter(f=>f.dir===d);
+const subdirs=d=>allFolders().filter(p=>p!=='/'&&parent(p)===d);
+function exists(dir,name){return S.files.some(f=>f.dir===dir&&f.name===name)}
+function freeName(dir,name){if(!exists(dir,name))return name;const e=ext(name),b=e?name.slice(0,-(e.length+1)):name;let i=2;while(exists(dir,`${b} (${i})${e?'.'+e:''}`))i++;return`${b} (${i})${e?'.'+e:''}`}
+function findPath(p){return S.files.find(f=>join(f.dir,f.name)===p)}
+/* Dossiers d'applications : leurs fichiers servent à l'application et ne sont jamais traités comme des doublons */
+function inAppDir(f){const d=(f.dir+'/').toLowerCase();return(S.settings.protect||[]).some(p=>p&&d.includes(p.toLowerCase()))}
+/* Ressources d'applications : fichiers qui font marcher une application (papier en-tête chargé dans TENKALA ou dans un skill, logo, cachet, modèle…).
+   Toutes leurs copies sont protégées, où qu'elles soient. */
+const resKey=f=>f.hash||('n:'+f.name+'|'+f.size);
+function resAuto(f){const n=norm(f.name+' '+f.dir);return(S.settings.resKeys||[]).find(k=>k&&n.includes(norm(k)))}
+function isRes(f){return!!((S.resources||{})[resKey(f)]||resAuto(f))}
+const isHidden=f=>f.name.startsWith('.');
+function isProjFile(f){const n=f.name.toLowerCase();return(S.settings.projFiles||[]).some(p=>{p=p.toLowerCase().trim();return p.startsWith('*.')?n.endsWith(p.slice(1)):n===p})}
+function isProt(f){return inAppDir(f)||isHidden(f)||isProjFile(f)}
+/* nom « de famille » d'un fichier : sans extension, sans (1), copie, copy… */
+function nameFam(n){let x=norm(n).replace(/\.[a-z0-9]{1,5}$/,'');let y;do{y=x;x=x.replace(/[\s_-]*(\(\d+\)|- ?copie|copie|copy)$/,'').trim()}while(x!==y);return x}
+const sameNames=g=>new Set(g.map(f=>nameFam(f.name))).size===1;
+
+/* Moteur d'actions : chaque lot est journalisé avec son inverse */
+/* ===== Version Android : le pont « Android » agit sur les vrais fichiers ===== */
+const NATIF=(()=>{try{return!!(window.Android&&Android.estNatif())}catch(e){return false}})();
+const reel=()=>NATIF&&S.source==='téléphone';
+let lastErr='';
+function N(fn,...a){const r=JSON.parse(Android[fn](...a));if(!r.ok)throw new Error(r.erreur||'opération refusée');return r}
+const setPath=(f,p)=>{f.dir=parent(p);f.name=base(p)};
+function runBatch(label,actions){
+  const undo=[],done=[];let errs=0;lastErr='';
+  for(const a of actions){try{
+    if(a.op==='mkdir'){if(!allFolders().includes(a.path)){if(reel())N('creerDossier',a.path);S.folders.push(a.path);undo.push({op:'rmdir',path:a.path});done.push(a)}}
+    else if(a.op==='copy'||a.op==='move'){
+      const f=a.id?S.files.find(x=>x.id===a.id):findPath(a.from);if(!f)throw new Error('fichier introuvable');if(a.op==='move'&&isProt(f)&&!a.force)throw new Error('dossier d\'application protégé');
+      const dest=a.to.endsWith('/')?a.to.slice(0,-1)||'/':a.to;
+      if(dest!=='/'&&!allFolders().includes(dest)){if(reel())N('creerDossier',dest);S.folders.push(dest);undo.push({op:'rmdir',path:dest})}
+      if(a.op==='copy'){const n={...f,id:uid(),dir:dest,name:freeName(dest,f.name),copyOf:f.id};if(reel())setPath(n,N('copier',join(f.dir,f.name),dest).chemin);S.files.push(n);undo.push({op:'rmfile',id:n.id})}
+      else{const old={dir:f.dir,name:f.name};if(reel())setPath(f,N('deplacer',join(f.dir,f.name),dest).chemin);else{f.name=freeName(dest,f.name);f.dir=dest}undo.push({op:'restore',id:f.id,...old})}
+      done.push(a)}
+    else if(a.op==='rename'){const f=S.files.find(x=>x.id===a.id);if(!f||(isProt(f)&&!a.force))throw new Error('renommage refusé');const old=f.name;if(reel())setPath(f,N('renommer',join(f.dir,f.name),a.name).chemin);else f.name=freeName(f.dir,a.name);undo.push({op:'restore',id:f.id,dir:f.dir,name:old});done.push(a)}
+    else if(a.op==='delete'){const f=a.id?S.files.find(x=>x.id===a.id):findPath(a.path);if(!f||(isProt(f)&&!a.force))throw new Error('suppression refusée');
+      const t={...f,deletedAt:Date.now()};if(reel())t.tpath=N('corbeille',join(f.dir,f.name)).chemin;S.files=S.files.filter(x=>x!==f);S.trash.push(t);undo.push({op:'untrash',id:f.id});done.push(a)}
+  }catch(e){errs++;if(e&&e.message)lastErr=e.message}}
+  if(done.length){S.journal.unshift({id:uid(),at:Date.now(),label,count:done.length,actions:done,undo:undo.reverse(),undone:false,reel:reel()});save();refreshAll()}
+  if(errs&&lastErr&&reel())toast(errs+' opération(s) non faite(s) : '+lastErr);
+  return{done:done.length,errs}}
+function restoreTrash(t){let p=join(t.dir,t.name);if(reel()&&t.tpath)p=N('restaurer',t.tpath,p).chemin;S.trash=S.trash.filter(x=>x!==t);const{deletedAt,tpath,...f}=t;setPath(f,p);S.files.push(f);return f}
+function undoBatch(id){const b=S.journal.find(j=>j.id===id);if(!b||b.undone)return;let errs=0;
+  for(const u of b.undo){try{
+    if(u.op==='rmfile'){const f=S.files.find(x=>x.id===u.id);if(f&&reel())N('supprimerDefinitif',join(f.dir,f.name));S.files=S.files.filter(x=>x.id!==u.id)}
+    else if(u.op==='restore'){const f=S.files.find(x=>x.id===u.id);if(f){if(reel())setPath(f,N('restaurer',join(f.dir,f.name),join(u.dir,u.name)).chemin);else{f.dir=u.dir;f.name=u.name}}}
+    else if(u.op==='untrash'){const t=S.trash.find(x=>x.id===u.id);if(t)restoreTrash(t)}
+    else if(u.op==='rmdir'){if(!S.files.some(f=>f.dir===u.path||f.dir.startsWith(u.path+'/'))){if(reel())N('supprimerDossierVide',u.path);S.folders=S.folders.filter(p=>p!==u.path)}}
+  }catch(e){errs++;lastErr=e.message}}
+  b.undone=true;save();refreshAll();toast(errs?`Annulation partielle (${errs} erreur(s) : ${lastErr})`:"Opération annulée : "+b.label)}
+
+/* ===== Repérage ===== */
+function matchStructure(f,st){const hits=[];const n=norm(f.name),d=norm(f.dir),t=norm(f.text);
+  const seen=new Set();
+  for(const k of st.keys){const kk=norm(k);if(!kk||seen.has(kk))continue;seen.add(kk);
+    if(n.includes(kk))hits.push(['nom',k]);else if(d.includes(kk))hits.push(['dossier',k]);else if(t&&t.includes(kk))hits.push(['contenu',k])}
+  return hits}
+function classify(f){for(const st of S.structures){const h=matchStructure(f,st);if(h.length)return{st:st.name,hits:h}}return null}
+
+/* ===== Données de démonstration ===== */
+function demoData(){const now=Date.now(),day=864e5;let i=0;
+ const F=(dir,name,mb,ageDays,text,hash)=>({id:uid(),dir,name,size:Math.round(mb*1048576),mtime:now-ageDays*day,hash:hash||('h'+(++i)),hk:'sha256',text:text||'',demo:true});
+ return[
+  F('/Download','Bul paie octobre_123544.pdf',.52,40,'CENTRE DE SANTÉ DEI GRACIA BULLETIN DE PAIE Octobre 2026'),
+  F('/Download','Bul paie septembre_123549.pdf',.54,70,'CENTRE DE SANTÉ DEI GRACIA BULLETIN DE PAIE Septembre 2026'),
+  F('/Download','Bul paie novembre_123538.pdf',.51,10,'CENTRE DE SANTÉ DEI GRACIA BULLETIN DE PAIE Novembre 2026'),
+  F('/Download','papier entête GENAK_102441.pdf',.08,80,'GENAK CONSTRUCTION SARL BATIMENTS ET TRAVAUX PUBLICS','hG1'),
+  F('/WhatsApp/Media/WhatsApp Documents','papier entête GENAK_102441.pdf',.08,82,'GENAK CONSTRUCTION SARL','hG1'),
+  F('/Download','PLAN LOC GENAK CORRIGE_010455.pdf',.12,88,'GENAK CONSTRUCTION SARL ICI HOPITAL DEI GRACIA'),
+  F('/Documents','papier entête Fruity.pdf',.09,78,'ETS FRUITY TECHNOLOGY MULTI SERVICES Bertoua'),
+  F('/Download','facture_0917.pdf',.2,85,'ETS FRUITY TECHNOLOGY facture n° 0917'),
+  F('/Download','scan_0042.pdf',1.4,60,'GENAK CONSTRUCTION SARL devis estimatif clôture'),
+  F('/Documents','demande district.docx',.01,56,'Centre de Santé DÉÏ GRACIA À Monsieur le Chef du District de Santé de Soa'),
+  F('/DCIM/Camera','IMG_20261209_111731399.jpg',.7,2,'CENTRE DE SANTE DEIGRACIA'),
+  F('/DCIM/Camera','IMG_20261209_111851828.jpg',.7,2,''),
+  F('/DCIM/Camera','IMG_20261211_082715.jpg',.6,0,'Azithromycine Comprimés USP 500 mg'),
+  F('/DCIM/Camera','VID_20260702_181455.mp4',412,162,''),
+  F('/DCIM/Camera','VID_20260815_093012.mp4',236,118,''),
+  F('/Pictures/Screenshots','Screenshot_20261211-142609.png',.3,0,''),
+  F('/WhatsApp/Media/WhatsApp Images','IMG-20260512-WA0031.jpg',.2,213,'',"hW1"),
+  F('/WhatsApp/Media/WhatsApp Images','IMG-20260512-WA0032.jpg',.2,213,'',"hW1"),
+  F('/WhatsApp/Media/WhatsApp Video','VID-20260403-WA0007.mp4',38,252,''),
+  F('/WhatsApp/Media/WhatsApp Video','VID-20260611-WA0012.mp4',61,183,''),
+  F('/WhatsApp/Media/WhatsApp Audio','AUD-20260901-WA0004.opus',.4,101,''),
+  F('/WhatsApp/Media/WhatsApp Documents','PV réunion APFS novembre.docx',.05,25,'Association des promoteurs de formations sanitaires procès-verbal'),
+  F('/WhatsApp/Media/WhatsApp Documents','Lettre de reférence_123911.jpg',.52,2,'CENTRE DE SANTÉ DEI GRACIA LETTRE DE REFERENCE'),
+  F('/Documents','devis gros oeuvre maison R+1.xlsx',.03,9,'Devis gros œuvre maison 7x10'),
+  F('/Documents','dossier technique Ndoumbi.pdf',2.1,30,'dossier technique immatriculation directe Ndoumbi'),
+  F('/Download','TASSO-caller-essai.apk',18,7,''),
+  F('/Download','TASSO-caller-essai (1).apk',18,6,'','hAPK'),
+  F('/Download','TASSO-caller-essai (2).apk',18,6,'','hAPK'),
+  F('/Download','TENKALA_CARE_SOFTWARE.html',.9,12,'TENKALA CARE SOFTWARE'),
+  F('/Recordings','appel_+237695703049_20261204.m4a',3.2,7,''),
+  F('/Documents','notes diverses.txt',.002,15,'acheter ciment, appeler le district, cotisation APFS'),
+  F('/Download','Arbre généalogique Tasso.html',.4,28,''),
+  F('/Download','notes diverses - copie.txt',.0021,3,'Acheter   ciment ; appeler le District, cotisation APFS'),
+  F('/Documents','PV réunion APFS novembre (version corrigée).txt',.006,20,'Association des promoteurs de formations sanitaires procès-verbal de la réunion du mois de novembre 2026 présents le président le secrétaire le trésorier ordre du jour cotisations organisation de la formation des membres prochaine réunion en décembre décisions adoptées à l unanimité'),
+  F('/Documents','PV réunion APFS novembre.txt',.006,25,'Association des promoteurs de formations sanitaires procès-verbal de la réunion du mois de novembre 2026 présents le président le secrétaire le trésorier ordre du jour cotisations organisation de la formation des membres prochaine réunion en décembre décisions adoptées à la majorité'),
+  F('/WhatsApp/Media/WhatsApp Images','IMG-20261209-WA0003.jpg',.18,2,''),
+ ].map(f=>{if(/\.txt$/i.test(f.name)&&f.text){const s=textSig(f.text);if(s){f.th=s.th;f.mh=s.mh}}
+   if(f.name==='IMG_20261209_111731399.jpg')f.dh='f0e1c3a78f1e3c78';if(f.name==='IMG-20261209-WA0003.jpg')f.dh='f0e1c3a78f1e3d7a';if(f.name==='IMG_20261209_111851828.jpg')f.dh='0f3c78e1c3870e1c';return f})}
+
+/* ===== Fenêtres ===== */
+const WINS={};let zTop=10,winCount=0;
+const VIEWS={};
+function openWin(id){
+  if(WINS[id]){const w=WINS[id];w.el.classList.remove('min');focusWin(w.el);w.render();return}
+  const v=VIEWS[id];if(!v)return;
+  const el=document.createElement('div');el.className='win';el.dataset.id=id;
+  const p=S.ui.wins[id]||{x:20+(winCount%6)*28,y:16+(winCount%6)*24,w:v.w||640,h:v.h||440};winCount++;
+  Object.assign(el.style,{left:p.x+'px',top:p.y+'px',width:p.w+'px',height:p.h+'px'});if(p.max)el.classList.add('max');
+  el.innerHTML=`<div class="wtitle"><span class="t">${esc(T(id))}</span><button class="wbtn" data-w="min" title="Réduire">&#8211;</button><button class="wbtn" data-w="max" title="Agrandir / Restaurer">&#9633;</button><button class="wbtn x" data-w="close" title="Fermer">&#10005;</button></div><div class="wbody"></div>`;
+  $('#desktop').appendChild(el);
+  const w={el,render:()=>v.render($('.wbody',el),w)};WINS[id]=w;
+  el.addEventListener('mousedown',()=>focusWin(el),true);
+  $('.wtitle',el).addEventListener('dblclick',e=>{if(!e.target.closest('.wbtn'))toggleMax(el)});
+  $$('.wbtn',el).forEach(b=>b.onclick=()=>{const a=b.dataset.w;if(a==='min'){el.classList.add('min');taskbar()}else if(a==='max')toggleMax(el);else closeWin(id)});
+  dragWin(el);new ResizeObserver(()=>memWin(el)).observe(el);
+  focusWin(el);w.render();taskbar()}
+function toggleMax(el){el.classList.toggle('max');memWin(el)}
+function memWin(el){if(el.classList.contains('min'))return;const r=el.getBoundingClientRect(),d=$('#desktop').getBoundingClientRect();
+  if(!el.classList.contains('max'))S.ui.wins[el.dataset.id]={x:r.left-d.left,y:r.top-d.top,w:r.width,h:r.height};else S.ui.wins[el.dataset.id]={...(S.ui.wins[el.dataset.id]||{}),max:true};
+  if(!el.classList.contains('max')&&S.ui.wins[el.dataset.id])delete S.ui.wins[el.dataset.id].max;save()}
+function closeWin(id){const w=WINS[id];if(!w)return;w.el.remove();delete WINS[id];taskbar()}
+function focusWin(el){$$('.win').forEach(x=>x.classList.remove('active'));el.classList.add('active');el.style.zIndex=++zTop;taskbar()}
+function dragWin(el){const bar=$('.wtitle',el);let sx,sy,ox,oy,on=false;
+  bar.addEventListener('pointerdown',e=>{if(e.target.closest('.wbtn')||el.classList.contains('max')||innerWidth<=700||document.body.classList.contains('mobile'))return;on=true;sx=e.clientX;sy=e.clientY;ox=el.offsetLeft;oy=el.offsetTop;bar.setPointerCapture(e.pointerId)});
+  bar.addEventListener('pointermove',e=>{if(!on)return;el.style.left=Math.max(-el.offsetWidth+80,ox+e.clientX-sx)+'px';el.style.top=Math.max(0,oy+e.clientY-sy)+'px'});
+  bar.addEventListener('pointerup',()=>{if(on){on=false;memWin(el)}})}
+function taskbar(){const tb=$('#taskbar');$$('#taskbar button').forEach(b=>b.remove());
+  Object.entries(WINS).forEach(([id,w])=>{const b=document.createElement('button');b.textContent=T(id);if(w.el.classList.contains('active')&&!w.el.classList.contains('min'))b.classList.add('on');
+    b.onclick=()=>{if(w.el.classList.contains('min')){w.el.classList.remove('min');focusWin(w.el)}else if(w.el.classList.contains('active')){w.el.classList.add('min');taskbar()}else focusWin(w.el)};tb.insertBefore(b,$('#status'))});status()}
+function status(){const tot=S.files.reduce((a,f)=>a+f.size,0);$('#status').textContent=`v${NATIF?Android.version():T('version')} · ${S.files.length} fichiers · ${fmtSize(tot)} · source : ${S.source}${dirty?' · enregistrement…':' · enregistré'}`}
+function refreshAll(){Object.values(WINS).forEach(w=>w.render());status()}
+function tile(){const ws=Object.values(WINS).filter(w=>!w.el.classList.contains('min'));const d=$('#desktop');const n=ws.length;if(!n)return;
+  const c=Math.ceil(Math.sqrt(n)),r=Math.ceil(n/c),W=d.clientWidth/c,H=d.clientHeight/r;
+  ws.forEach((w,i)=>{w.el.classList.remove('max');Object.assign(w.el.style,{left:(i%c)*W+'px',top:Math.floor(i/c)*H+'px',width:W-4+'px',height:H-4+'px'});memWin(w.el)})}
+
+/* ===== Explorateur ===== */
+let cur='/',selIds=new Set(),clip=null,filterTxt='';
+VIEWS.explorer={w:760,h:480,render(b){
+  const dirs=allFolders();
+  const tree=dirs.map(p=>{const depth=p==='/'?0:p.split('/').length-1;return`<div class="${p===cur?'cur':''}" data-dir="${esc(p)}" style="padding-left:${4+depth*12}px">📁 ${esc(p==='/'?'Stockage interne':base(p))}</div>`}).join('');
+  let items=filesIn(cur);const subs=subdirs(cur);
+  if(filterTxt){const q=norm(filterTxt);items=S.files.filter(f=>norm(f.name+' '+f.text).includes(q))}
+  const rows=(filterTxt?[]:subs.map(p=>`<tr data-open="${esc(p)}"><td></td><td style="white-space:nowrap">📁 <b>${esc(base(p))}</b></td><td class="muted">Dossier</td><td class="num">${S.files.filter(f=>f.dir===p||f.dir.startsWith(p+'/')).length} élém.</td><td></td></tr>`))
+   .concat(items.map(f=>{const c=classify(f);return`<tr data-id="${f.id}" class="${selIds.has(f.id)?'sel':''}"><td><input type="checkbox" ${selIds.has(f.id)?'checked':''}></td><td>${esc(f.name)}${filterTxt?`<div class="muted" style="font-size:.85em">${esc(f.dir)}</div>`:''}${c?` <span class="tag">${esc(c.st)}</span>`:''}${isRes(f)?` <span class="tag r" title="${esc(((S.resources||{})[resKey(f)]||{}).apps||'détectée automatiquement : '+resAuto(f))}">ressource</span>`:inAppDir(f)?' <span class="tag r">application</span>':''}</td><td class="muted">${kind(f.name)}</td><td class="num">${fmtSize(f.size)}</td><td class="num muted">${fmtDate(f.mtime)}</td></tr>`})).join('');
+  b.innerHTML=`<div class="row"><input type="search" id="exSearch" placeholder="Rechercher (nom et contenu)…" value="${esc(filterTxt)}" style="flex:1;min-width:160px">
+   <button class="btn" data-x="up">⬆ Dossier parent</button>${clip?`<span class="tag">${clip.mode==='copy'?'Copié':'Coupé'} : ${clip.ids.length}</span>`:''}</div>
+   <div class="crumbs">${filterTxt?'Résultats de recherche dans tout le stockage':'Emplacement : '+esc(cur)} · ${selIds.size} sélectionné(s)</div>
+   ${S.files.length?'':'<div class="note">Aucun fichier chargé. Utilisez <b>Fichier › Ouvrir un dossier du téléphone</b>, ou <b>Charger les données de démonstration</b>.</div>'}
+   <div class="split" style="height:calc(100% - 80px)"><div class="tree">${tree}</div><div class="list"><table><thead><tr><th style="width:26px"></th><th>Nom</th><th>Type</th><th class="num">Taille</th><th class="num">Modifié</th></tr></thead><tbody>${rows||'<tr><td></td><td class="muted" colspan="4">Dossier vide</td></tr>'}</tbody></table></div></div>`;
+  $$('.tree div',b).forEach(d=>d.onclick=()=>{cur=d.dataset.dir;filterTxt='';selIds.clear();this.render(b)});
+  $$('tr[data-open]',b).forEach(r=>r.ondblclick=r.onclick=()=>{cur=r.dataset.open;selIds.clear();this.render(b)});
+  $$('tr[data-id]',b).forEach(r=>{r.onclick=e=>{const id=r.dataset.id;if(selIds.has(id))selIds.delete(id);else selIds.add(id);this.render(b)};r.ondblclick=()=>ouvrirFichier(S.files.find(x=>x.id===r.dataset.id))});
+  $('[data-x=up]',b).onclick=()=>{cur=parent(cur);filterTxt='';this.render(b)};
+  const s=$('#exSearch',b);s.oninput=()=>{filterTxt=s.value;const pos=s.selectionStart;this.render(b);const n=$('#exSearch',b);n.focus();n.setSelectionRange(pos,pos)};
+}};
+async function actNewFolder(){const n=await prompt2(`Nouveau dossier dans <b>${esc(cur)}</b> :`,'Nouveau dossier');if(!n)return;if(/[\/\\]/.test(n))return toast("Le nom ne doit pas contenir / ou \\");runBatch('Création du dossier '+n,[{op:'mkdir',path:join(cur,n)}])}
+function actClip(mode){if(!selIds.size)return toast("Sélectionnez d'abord des fichiers dans l'Explorateur");clip={mode,ids:[...selIds]};toast((mode==='copy'?'Copié : ':'Coupé : ')+clip.ids.length+' fichier(s)');refreshAll()}
+async function actPaste(){if(!clip)return toast("Rien à coller");const ok=await confirmBox(`${clip.mode==='copy'?'Copier':'Déplacer'} ${clip.ids.length} fichier(s) vers <b>${esc(cur)}</b> ?${clip.mode==='move'?'<p class="muted">Les originaux seront retirés de leur dossier (vérification de la copie avant retrait dans la version Android).</p>':''}`);if(!ok)return;
+  const r=runBatch(`${clip.mode==='copy'?'Copie':'Déplacement'} de ${clip.ids.length} fichier(s) vers ${cur}`,clip.ids.map(id=>({op:clip.mode,id,to:cur,force:true})));if(clip.mode==='move')clip=null;toast(r.done+' fichier(s) traité(s)')}
+async function actDelete(){if(!selIds.size)return toast("Aucun fichier sélectionné");const np=[...selIds].filter(id=>{const f=S.files.find(x=>x.id===id);return f&&isProt(f)}).length;
+  const ok=await confirmBox(`Mettre ${selIds.size} fichier(s) à la corbeille ?<p class="muted">Ils restent récupérables depuis la Corbeille ou le Journal.</p>${np?`<div class="note warn">${np} fichier(s) appartiennent à un dossier d'application : l'application concernée pourrait ne plus les retrouver.</div>`:''}`,"Mettre à la corbeille","danger");if(!ok)return;runBatch(`Suppression de ${selIds.size} fichier(s)`,[...selIds].map(id=>({op:'delete',id,force:true})));selIds.clear()}
+async function actRename(){if(selIds.size!==1)return toast("Sélectionnez un seul fichier");const f=S.files.find(x=>x.id===[...selIds][0]);const n=await prompt2('Nouveau nom :',f.name);if(!n||n===f.name)return;if(isProt(f)&&!await confirmBox(`<b>${esc(f.name)}</b> appartient à un dossier d'application. Le renommer peut gêner cette application. Continuer ?`,'Renommer','danger'))return;runBatch(`Renommage de ${f.name}`,[{op:'rename',id:f.id,name:n,force:true}])}
+
+/* ===== Analyse ===== */
+/* Comparaison du contenu, jamais du seul nom :
+   1) identiques : même taille + empreinte SHA-256 du contenu complet (≤ 64 Mo) ou comparaison octet par octet (> 64 Mo) ;
+   2) même texte : documents texte dont le texte normalisé est identique (mise en forme, espaces, majuscules ignorés) ;
+   3) semblables : textes proches (≥ 80 % en commun) et images visuellement proches (empreinte perceptive). */
+const SEEDS=[...Array(32)].map((_,i)=>(Math.imul(i+1,0x9E3779B1)^0x85EBCA6B)>>>0);
+function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function textSig(raw){const w=norm(raw).replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean);if(w.length<3)return null;
+  const sh=new Set();const k=w.length>=12?3:1;for(let i=0;i+k<=w.length;i++)sh.add(w.slice(i,i+k).join(' '));
+  const mh=SEEDS.map(()=>0xFFFFFFFF);for(const s of sh){const h=fnv(s);for(let j=0;j<32;j++){let x=Math.imul(h^SEEDS[j],0x9E3779B1)>>>0;x^=x>>>15;x=Math.imul(x,0x2C1B3C6D)>>>0;if(x<mh[j])mh[j]=x}}
+  return{th:fnv(w.join(' '))+':'+w.length,mh}}
+const jacc=(a,b)=>{let e=0;for(let i=0;i<32;i++)if(a[i]===b[i])e++;return e/32};
+function hamHex(a,b){let d=0;for(let i=0;i<a.length;i++){let x=parseInt(a[i],16)^parseInt(b[i],16);while(x){d+=x&1;x>>=1}}return d}
+function keepDefault(g){const score=f=>(/\/(Download|WhatsApp)/i.test(f.dir)?1:0)*1e15+f.mtime;return[...g].sort((a,b)=>score(a)-score(b))[0]}
+function keptSet(g,key){let k=S.keep&&S.keep[key];if(typeof k==='string')k=[k];const ids=(k||[]).filter(id=>g.some(f=>f.id===id));return new Set(ids.length?ids:[keepDefault(g).id])}
+const chosen=key=>!!(S.keep&&S.keep[key]);
+function duplicates(){const m={};S.files.forEach(f=>{if(f.hash&&!isProt(f))(m[f.hash]=m[f.hash]||[]).push(f)});return Object.entries(m).filter(([k,g])=>g.length>1).map(([k,g])=>({key:k,g}))}
+function ignoredByApps(){const all={},free={};S.files.forEach(f=>{if(!f.hash)return;all[f.hash]=(all[f.hash]||0)+1;if(!isProt(f))free[f.hash]=(free[f.hash]||0)+1});
+  return Object.keys(all).filter(k=>all[k]>1&&(free[k]||0)<2&&all[k]>(free[k]||0)).length}
+function sameText(){const m={};S.files.forEach(f=>{if(f.th&&!isProt(f))(m[f.th]=m[f.th]||[]).push(f)});
+  return Object.values(m).filter(g=>g.length>1&&new Set(g.map(f=>f.hash||f.id)).size>1)}
+function similars(){const out=[];const T=S.files.filter(f=>f.mh&&!isProt(f)),I=S.files.filter(f=>f.dh&&!isProt(f));
+  for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i],b=T[j];if((a.hash&&a.hash===b.hash)||(a.th&&a.th===b.th))continue;const s=jacc(a.mh,b.mh);if(s>=.8)out.push({a,b,why:`texte commun à environ ${Math.min(99,Math.round(s*100))} %`})}
+  for(let i=0;i<I.length;i++)for(let j=i+1;j<I.length;j++){const a=I[i],b=I[j];if(a.hash&&a.hash===b.hash)continue;const d=hamHex(a.dh,b.dh);if(d<=6)out.push({a,b,why:`image ressemblante à ${Math.round((64-d)/64*100)} %`})}
+  return out}
+const P=f=>esc(join(f.dir,f.name))+(reel()?` <a href="#" class="tag" data-open="${esc(f.id)}">ouvrir</a>`:'');
+VIEWS.analyse={w:760,h:560,render(b){
+  if(!S.files.length){b.innerHTML='<div class="note">Chargez d\'abord des fichiers.</div>';return}
+  S.keep=S.keep||{};
+  const byK={};S.files.forEach(f=>{const k=kind(f.name);byK[k]=byK[k]||{n:0,s:0};byK[k].n++;byK[k].s+=f.size});
+  const tot=S.files.reduce((a,f)=>a+f.size,0),max=Math.max(...Object.values(byK).map(x=>x.s));
+  const big=[...S.files].sort((a,b)=>b.size-a.size).filter(f=>f.size>=S.settings.bigMB*1048576).slice(0,10);
+  const dups=duplicates();const extra=dups.filter(({key,g})=>sameNames(g)||chosen(key)).flatMap(({key,g})=>{const k=keptSet(g,key);return g.filter(f=>!k.has(f.id))});const diffN=dups.filter(({key,g})=>!sameNames(g)&&!chosen(key)).length;
+  const trashed=S.files.filter(f=>/^\.trashed-/i.test(f.name));const dupGain=extra.reduce((a,f)=>a+f.size,0);
+  const st=sameText(),sim=similars();
+  const lim=Date.now()-S.settings.waMonths*30*864e5;const wa=S.files.filter(f=>/\/WhatsApp\/Media\//i.test(f.dir)&&f.mtime<lim);
+  const noHash=S.files.filter(f=>f.hk==='aucune').length;const ign=ignoredByApps(),nProt=S.files.filter(isProt).length;
+  b.innerHTML=`<div class="grid2">
+   <div class="card"><h3>Répartition (${fmtSize(tot)})</h3><table>${Object.entries(byK).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>`<tr><td>${k}</td><td class="num">${v.n}</td><td style="width:40%"><div class="bar" style="width:${Math.max(2,v.s/max*100)}%"></div></td><td class="num">${fmtSize(v.s)}</td></tr>`).join('')}</table></div>
+   <div class="card"><h3>Place récupérable</h3>
+     <p>Doublons identiques : <b>${dups.length}</b> groupe(s), dont <b>${diffN}</b> aux noms différents à vérifier un par un. Récupérable en bloc : <b>${fmtSize(dupGain)}</b>.</p>
+     ${trashed.length?`<p>Fichiers déjà dans la corbeille d'Android (.trashed) : <b>${trashed.length}</b>, ${fmtSize(trashed.reduce((a,f)=>a+f.size,0))}. Ils seront effacés par Android ; ils sont ignorés ici.</p>`:''}
+     <p>Même texte : <b>${st.length}</b> groupe(s) · Semblables à vérifier : <b>${sim.length}</b> paire(s).</p>
+     <p>Médias WhatsApp de plus de ${S.settings.waMonths} mois : <b>${wa.length}</b> (${fmtSize(wa.reduce((a,f)=>a+f.size,0))}). Fichiers de plus de ${S.settings.bigMB} Mo : <b>${big.length}</b>.</p>
+     <div class="row"><button class="btn" data-a="dups2">Supprimer tous les doublons non conservés…</button><button class="btn" data-a="wa">Corbeille : vieux médias WhatsApp…</button></div></div>
+  </div>
+  <div class="note">Comparaison du <b>contenu</b>, pas du nom. Identiques : même taille et même empreinte SHA-256 de tout le contenu (au-delà de 64 Mo : comparaison octet par octet). Même texte : texte identique une fois la mise en forme, les espaces et les majuscules ignorés. Semblables : texte commun à au moins 80 %, ou image visuellement proche. Seuls les <b>identiques</b> peuvent être mis à la corbeille en bloc ; les autres sont à vérifier un par un.<br>Ne sont jamais comptés comme doublons (${nProt} fichier(s)) : les <b>dossiers d'applications</b> (WhatsApp, Android/data, dossiers cachés…), les <b>fichiers cachés</b> et ceux de la corbeille d'Android (.trashed), et les <b>fichiers de structure des projets</b> (package.json, *.yml…), qui appartiennent chacun à leur projet. Listes dans Paramètres. Les <b>ressources d'applications</b> (papier en-tête, logo, cachet, modèle…) apparaissent avec leurs copies : chaque application en garde sa propre copie dans sa base protégée, et un exemplaire est toujours conservé ici.${ign?` <b>${ign}</b> groupe(s) ignoré(s) pour cette raison.`:''}${noHash?`<br>${noHash} fichier(s) n'ont pas pu être lus.`:''}</div>
+  <h3>1. Identiques (contenu octet par octet)</h3>${dups.length?`<div class="row"><span class="muted">Cochez le ou les exemplaires à conserver, puis :</span><button class="btn primary" data-a="dups">Supprimer tous les doublons non conservés…</button></div><table><tr><th>Exemplaires à conserver (cochez-en un ou plusieurs)</th><th class="num">Taille</th></tr>${dups.map(({key,g})=>{const k=keptSet(g,key);const inBulk=sameNames(g)||chosen(key);return`<tr><td>${g.map(f=>`<label style="display:block"><input type="checkbox" data-keepc="${esc(key)}" value="${f.id}" ${k.has(f.id)?'checked':''}> ${P(f)} ${k.has(f.id)?'<span class="tag r">conservé</span>':'<span class="tag c">à supprimer</span>'}</label>`).join('')}${inBulk?'':`<div class="note warn" style="font-size:.9em">Contenu identique mais <b>noms différents</b> : ouvrez-les avant de décider. Ce groupe n'entre dans la suppression générale qu'après que vous avez coché vous-même les exemplaires à conserver.</div>`}<div><button class="btn" data-protd="${esc(JSON.stringify([...new Set(g.map(f=>f.dir+'/'))]))}">Ces fichiers appartiennent à une application : protéger leurs dossiers</button></div>${g.some(isRes)?`<div class="muted" style="font-size:.85em">Ressource d'application${(S.resources||{})[key]?' ('+esc(S.resources[key].apps)+')':''} : l'application en garde sa propre copie dans sa base protégée ; un exemplaire est de toute façon conservé ici.</div>`:''}</td><td class="num">${fmtSize(g[0].size)}</td></tr>`}).join('')}</table>`:'<p class="muted">Aucun fichier identique.</p>'}
+  <h3>2. Même texte, fichiers différents</h3>${st.length?`<table><tr><th>Fichiers</th><th></th></tr>${st.map(g=>`<tr><td>${g.map(f=>`<div>${P(f)} <span class="muted">${fmtSize(f.size)} · ${fmtDate(f.mtime)}</span></div>`).join('')}</td><td>${g.map(f=>`<div><button class="btn" data-del1="${f.id}">Corbeille</button></div>`).join('')}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}
+  <h3>3. Semblables (à vérifier)</h3>${sim.length?`<table><tr><th>Fichier A</th><th>Fichier B</th><th>Ressemblance</th></tr>${sim.map(x=>`<tr><td>${P(x.a)}<br><button class="btn" data-del1="${x.a.id}">Corbeille</button></td><td>${P(x.b)}<br><button class="btn" data-del1="${x.b.id}">Corbeille</button></td><td>${x.why}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}
+  <h3>Plus gros fichiers</h3>${big.length?`<table><tr><th>Fichier</th><th class="num">Taille</th><th class="num">Date</th></tr>${big.map(f=>`<tr><td>${P(f)}</td><td class="num">${fmtSize(f.size)}</td><td class="num">${fmtDate(f.mtime)}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}`;
+  $$('[data-protd]',b).forEach(x=>x.onclick=async()=>{const dirs=JSON.parse(x.dataset.protd);if(!await confirmBox(`Protéger ces dossiers comme dossiers d'applications ?<p>${dirs.map(esc).join('<br>')}</p><p class="muted">Leurs fichiers ne seront plus comptés comme doublons. Modifiable dans Paramètres.</p>`,'Protéger'))return;dirs.forEach(d=>{if(!S.settings.protect.includes(d))S.settings.protect.push(d)});save();refreshAll();toast('Dossier(s) protégé(s)')});
+  $$('[data-keepc]',b).forEach(r=>r.onchange=()=>{const key=r.dataset.keepc;const ids=$$('[data-keepc]',b).filter(x=>x.dataset.keepc===key&&x.checked).map(x=>x.value);
+    if(!ids.length){r.checked=true;return toast("Gardez au moins un exemplaire")}S.keep[key]=ids;save();this.render(b)});
+  $$('[data-del1]',b).forEach(x=>x.onclick=async()=>{const f=S.files.find(y=>y.id===x.dataset.del1);if(f&&await confirmBox(`Mettre à la corbeille <b>${P(f)}</b> ?`,"Mettre à la corbeille","danger"))runBatch('Corbeille : '+f.name,[{op:'delete',id:f.id}])});
+  const dupsBtn=$('[data-a=dups]',b)||document.createElement('button');dupsBtn.onclick=async()=>{if(!extra.length)return toast("Aucune copie identique");if(await confirmBox(`Mettre ${extra.length} doublon(s) à la corbeille (${fmtSize(dupGain)}) ?<p class="muted">Les exemplaires cochés « conservé » restent en place. Les groupes aux noms différents que vous n'avez pas vérifiés ne sont pas touchés.</p><p class="muted">Ensuite, Outils › Corbeille donne la liste des chemins à supprimer dans Files de Google.</p>`,"Mettre à la corbeille","danger"))runBatch('Nettoyage des doublons identiques',extra.map(f=>({op:'delete',id:f.id})))};
+  $('[data-a=dups2]',b).onclick=()=>dupsBtn.click();
+  $('[data-a=wa]',b).onclick=async()=>{if(!wa.length)return toast("Aucun média concerné");if(await confirmBox(`Mettre ${wa.length} média(s) WhatsApp anciens à la corbeille ?`,"Mettre à la corbeille","danger"))runBatch('Nettoyage des médias WhatsApp anciens',wa.map(f=>({op:'delete',id:f.id,force:true})))};
+}};
+
+/* ===== Repérage par structure ===== */
+VIEWS.reperage={w:720,h:500,render(b){
+  const res=S.structures.map(st=>({st,list:S.files.map(f=>({f,h:matchStructure(f,st)})).filter(x=>x.h.length)}));
+  b.innerHTML=`<div class="note">Le repérage se fait sur le téléphone, sans Internet : par le <span class="tag">nom</span>, le <span class="tag">dossier</span> et le <span class="tag c">contenu</span> (texte des documents ; texte des photos et scans par reconnaissance de caractères dans la version Android). Les mots-clés se modifient dans <b>Paramètres</b>.</div>
+  ${res.map(({st,list})=>`<details ${list.length?'open':''}><summary><b>${esc(st.name)}</b> — ${list.length} fichier(s), ${fmtSize(list.reduce((a,x)=>a+x.f.size,0))}</summary>
+   ${list.length?`<table><tr><th>Fichier</th><th>Trouvé par</th></tr>${list.map(x=>`<tr><td>${esc(x.f.name)}<div class="muted" style="font-size:.85em">${esc(x.f.dir)}</div></td><td>${x.h.map(h=>`<span class="tag ${h[0]==='contenu'?'c':''}">${h[0]} : ${esc(h[1])}</span>`).join('')}</td></tr>`).join('')}</table>`:'<p class="muted">Rien trouvé.</p>'}</details>`).join('')}
+  <div class="row" style="margin-top:10px"><button class="btn primary" data-a="go">Proposer un regroupement…</button></div>`;
+  $('[data-a=go]',b).onclick=()=>openWin('regroup');
+}};
+
+/* ===== Regroupement ===== */
+let lastPlan=null;
+function buildLocalPlan(){const st=S.settings,acts=[],seen=new Set();
+  for(const f of S.files){if(f.dir.startsWith(st.root+'/')||f.dir===st.root)continue;const c=classify(f);if(!c)continue;
+    const dest=st.root+'/'+c.st+(st.byType?'/'+kind(f.name):'');if(!seen.has(dest)){seen.add(dest);acts.push({op:'mkdir',path:dest})}
+    const prot=isProt(f);acts.push({op:prot?'copy':st.mode,id:f.id,from:join(f.dir,f.name),to:dest,why:c.hits.map(h=>h[0]+' : '+h[1]).join(', ')+(prot&&st.mode==='move'?' · dossier d\'application : copié, pas déplacé':'')})}
+  return{source:'Règles locales TASSO\' Files',actions:acts}}
+VIEWS.regroup={w:720,h:520,render(b){
+  const st=S.settings;const plan=lastPlan||buildLocalPlan();
+  const moves=plan.actions.filter(a=>a.op!=='mkdir');const dirs=plan.actions.filter(a=>a.op==='mkdir');
+  b.innerHTML=`<div class="row"><label>Dossier de classement <input type="text" id="rgRoot" value="${esc(st.root)}" style="width:160px"></label>
+   <label><select id="rgMode"><option value="copy" ${st.mode==='copy'?'selected':''}>Copier (l'original reste en place)</option><option value="move" ${st.mode==='move'?'selected':''}>Déplacer (l'original est retiré)</option></select></label>
+   <label><input type="checkbox" id="rgType" ${st.byType?'checked':''}> Sous-dossiers par type</label></div>
+   <div class="note">Plan proposé par : <b>${esc(plan.source)}</b>. ${lastPlan?'<button class="btn" data-a="local">Revenir au plan des règles locales</button>':'Pour un classement par thèmes plus fin, exportez l\'index vers Claude (Outils › Échange avec Claude) puis importez son plan.'}</div>
+   <p><b>${dirs.length}</b> dossier(s) à créer, <b>${moves.length}</b> fichier(s) à ${lastPlan?'traiter':(st.mode==='copy'?'copier':'déplacer')}.</p>
+   <table><tr><th>Fichier</th><th>Action</th><th>Destination</th></tr>${moves.map(a=>{const f=a.id?S.files.find(x=>x.id===a.id):findPath(a.from);return`<tr><td>${esc(f?f.name:a.from||a.path)}${a.why?`<div class="muted" style="font-size:.85em">${esc(a.why)}</div>`:''}</td><td>${{copy:'Copier',move:'Déplacer',delete:'Corbeille',rename:'Renommer'}[a.op]||a.op}</td><td>${esc(a.to||a.name||'')}</td></tr>`}).join('')||'<tr><td colspan="3" class="muted">Rien à regrouper.</td></tr>'}</table>
+   <div class="row" style="margin-top:10px"><button class="btn primary" data-a="apply">Appliquer ce plan…</button></div>`;
+  $('#rgRoot',b).onchange=e=>{st.root=e.target.value.replace(/\/+$/,'')||'/Classement';if(!st.root.startsWith('/'))st.root='/'+st.root;save();this.render(b)};
+  $('#rgMode',b).onchange=e=>{st.mode=e.target.value;save();this.render(b)};
+  $('#rgType',b).onchange=e=>{st.byType=e.target.checked;save();this.render(b)};
+  const l=$('[data-a=local]',b);if(l)l.onclick=()=>{lastPlan=null;this.render(b)};
+  $('[data-a=apply]',b).onclick=async()=>{if(!moves.length&&!dirs.length)return toast("Rien à appliquer");
+    if(!await confirmBox(`Appliquer le plan : ${dirs.length} dossier(s) créés, ${moves.length} opération(s) sur des fichiers ?<p class="muted">Tout est inscrit au Journal et peut être annulé.</p>`,"Appliquer"))return;
+    const r=runBatch('Regroupement – '+plan.source,plan.actions);lastPlan=null;toast(`${r.done} opération(s) faite(s)${r.errs?', '+r.errs+' ignorée(s) (fichiers introuvables ou dossiers d\'applications)':''}`)};
+}};
+
+/* ===== Échange avec Claude ===== */
+function buildIndex(){return{format:"tasso-files-index",version:1,date:new Date().toISOString(),appareil:"Motorola edge 2024",
+  structures:S.structures.map(s=>s.name),
+  fichiers:S.files.map(f=>({id:f.id,d:f.dir,n:f.name,t:f.size,m:new Date(f.mtime).toISOString().slice(0,10),h:f.hash,x:f.text?f.text.slice(0,160):undefined}))}}
+async function exportIndex(){if(!S.files.length)return toast("Aucun fichier à indexer");const json=JSON.stringify(buildIndex());
+  let blob=new Blob([json],{type:'application/json'}),name='index-tasso-files.json';
+  if(window.CompressionStream){try{blob=await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob();name+='.gz'}catch(e){}}
+  download(name,blob);toast(`Index exporté : ${fmtSize(blob.size)} pour ${S.files.length} fichiers`)}
+function importPlanText(txt){let p;try{p=JSON.parse(txt)}catch(e){return toast("Fichier illisible (JSON attendu)")}
+  if(!p||!Array.isArray(p.actions))return toast("Ce fichier n'est pas un plan d'actions");
+  const okOps=['mkdir','copy','move','rename','delete'];const acts=p.actions.filter(a=>okOps.includes(a.op));
+  lastPlan={source:p.source||'Plan importé (Claude)',actions:acts};openWin('regroup');WINS.regroup&&WINS.regroup.render();toast(acts.length+' action(s) chargée(s) : vérifiez puis appliquez')}
+VIEWS.claude={w:640,h:470,render(b){
+  const est=JSON.stringify(buildIndex()).length;
+  b.innerHTML=`<h3>1. Envoyer la description, pas les fichiers</h3>
+   <p>L'index contient pour chaque fichier : nom, dossier, taille, date, empreinte et quelques mots de texte extraits. Taille actuelle avant compression : <b>${fmtSize(est)}</b> pour ${S.files.length} fichiers (souvent 5 à 10 fois moins une fois compressé).</p>
+   <div class="row"><button class="btn primary" data-a="exp">Exporter l'index…</button><button class="btn" data-a="copy">Copier l'index (pour le coller dans la conversation)</button></div>
+   <h3>2. Recevoir le plan de Claude</h3>
+   <p>Claude répond par un fichier de plan (JSON). Vous l'importez ici : il s'affiche dans <b>Regroupement</b>, vous vérifiez, puis vous appliquez.</p>
+   <div class="row"><button class="btn" data-a="imp">Importer un fichier de plan…</button></div>
+   <textarea id="planTxt" rows="5" style="width:100%" placeholder="…ou collez ici le plan JSON reçu de Claude"></textarea>
+   <div class="row"><button class="btn" data-a="paste">Charger le plan collé</button></div>
+   <details><summary class="muted">Format du plan</summary><pre style="white-space:pre-wrap;font-size:.85em">{"source":"Claude – classement par thèmes",
+ "actions":[
+  {"op":"mkdir","path":"/Classement/DÉÏ GRACIA/Paie"},
+  {"op":"move","from":"/Download/Bul paie octobre_123544.pdf","to":"/Classement/DÉÏ GRACIA/Paie"},
+  {"op":"copy","from":"/Documents/demande district.docx","to":"/Classement/DÉÏ GRACIA/District"},
+  {"op":"rename","id":"…","name":"Devis maison R+1.xlsx"},
+  {"op":"delete","path":"/Download/TASSO-caller-essai (2).apk"}]}</pre></details>`;
+  $('[data-a=exp]',b).onclick=exportIndex;
+  $('[data-a=copy]',b).onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(buildIndex()));toast("Index copié")}catch(e){toast("Copie impossible ici : utilisez Exporter")}};
+  $('[data-a=imp]',b).onclick=()=>pickJson('plan');
+  $('[data-a=paste]',b).onclick=()=>importPlanText($('#planTxt',b).value);
+}};
+
+async function markRes(){if(!selIds.size)return toast("Sélectionnez d'abord le ou les fichiers dans l'Explorateur");
+  const apps=await prompt2(`Ces ${selIds.size} fichier(s) servent à quelle(s) application(s) ?<p class="muted">Par exemple : TENKALA, skill courriers DÉÏ GRACIA. Elles seront signalées comme ressources partout où elles apparaissent.</p>`,'TENKALA');if(apps===null)return;
+  S.resources=S.resources||{};[...selIds].forEach(id=>{const f=S.files.find(x=>x.id===id);if(f)S.resources[resKey(f)]={name:f.name,apps:apps||'application',at:Date.now()}});save();refreshAll();toast(selIds.size+" ressource(s) protégée(s)")}
+VIEWS.resources={w:680,h:460,render(b){
+  const groups={};S.files.filter(isRes).forEach(f=>{const k=resKey(f);(groups[k]=groups[k]||[]).push(f)});
+  const rows=Object.entries(groups).map(([k,g])=>{const m=(S.resources||{})[k];return`<tr><td><b>${esc(g[0].name)}</b>${g.map(f=>`<div class="muted" style="font-size:.85em">${esc(f.dir)}</div>`).join('')}</td><td>${m?esc(m.apps):'<span class="muted">détectée par le mot-clé « '+esc(resAuto(g[0]))+' »</span>'}</td><td class="num">${g.length}</td></tr>`}).join('');
+  b.innerHTML=`<div class="note">Une ressource d'application est un fichier dont dépend la bonne marche d'une application : papier en-tête chargé dans TENKALA ou dans le skill des courriers, logo, cachet, modèle… Chaque application en garde une copie dans sa propre base protégée ; ici, toutes les copies visibles dans le téléphone sont affichées. Pour en ajouter une : sélectionnez-la dans l'Explorateur, puis <b>Édition › Marquer comme ressource d'application</b>. Les mots-clés de détection automatique se règlent dans Paramètres.</div>
+   ${rows?`<table><tr><th>Ressource et emplacements</th><th>Utilisée par</th><th class="num">Copies</th></tr>${rows}</table>`:'<p class="muted">Aucune ressource pour l\'instant.</p>'}`}};
+
+/* ===== Journal et corbeille ===== */
+VIEWS.journal={w:620,h:420,render(b){
+  b.innerHTML=S.journal.length?`<table><tr><th>Date</th><th>Opération</th><th class="num">Éléments</th><th></th></tr>${S.journal.map(j=>`<tr><td class="muted">${new Date(j.at).toLocaleString('fr-FR')}</td><td>${esc(j.label)}</td><td class="num">${j.count}</td><td>${j.undone?'<span class="tag">annulée</span>':`<button class="btn" data-u="${j.id}">Annuler</button>`}</td></tr>`).join('')}</table>`:'<p class="muted">Aucune opération pour l\'instant.</p>';
+  $$('[data-u]',b).forEach(x=>x.onclick=async()=>{if(await confirmBox("Annuler cette opération et remettre les fichiers comme avant ?","Annuler l'opération"))undoBatch(x.dataset.u)});
+}};
+VIEWS.trash={w:600,h:400,render(b){
+  const tot=S.trash.reduce((a,f)=>a+f.size,0);
+  b.innerHTML=`<div class="row"><span>${S.trash.length} fichier(s), ${fmtSize(tot)}</span><button class="btn" data-a="list">Copier la liste des chemins</button><button class="btn danger" data-a="empty">Vider la corbeille…</button></div>
+   ${reel()?'<div class="note">Ces fichiers sont dans la corbeille de TASSO\' Files (dossier caché « .TASSO-Files-corbeille »). Ils sont récupérables jusqu\'à ce que vous vidiez la corbeille.</div>':'<div class="note warn">Ces fichiers ne sont pas supprimés du téléphone (fichiers chargés depuis le navigateur ou la démonstration). Utilisez cette liste pour les supprimer dans Files de Google, ou analysez le téléphone avec la version Android.</div>'}
+   ${S.trash.length?`<table><tr><th>Fichier</th><th>Supprimé le</th><th></th></tr>${S.trash.map(f=>`<tr><td>${esc(f.name)}<div class="muted" style="font-size:.85em">${esc(f.dir)}</div></td><td class="muted">${fmtDate(f.deletedAt)}</td><td><button class="btn" data-r="${f.id}">Restaurer</button></td></tr>`).join('')}</table>`:'<p class="muted">La corbeille est vide.</p>'}`;
+  $$('[data-r]',b).forEach(x=>x.onclick=()=>{const t=S.trash.find(f=>f.id===x.dataset.r);let f;try{f=restoreTrash(t)}catch(e){return toast('Restauration impossible : '+e.message)}S.journal.unshift({id:uid(),at:Date.now(),label:'Restauration de '+f.name,count:1,actions:[],undo:[],undone:true});save();refreshAll()});
+  $('[data-a=list]',b).onclick=async()=>{const t=S.trash.map(f=>join(f.dir,f.name)).join('\n');try{await navigator.clipboard.writeText(t);toast('Liste copiée')}catch(e){download('liste-a-supprimer.txt',t,'text/plain')}};
+  $('[data-a=empty]',b).onclick=async()=>{if(!S.trash.length)return;if(await confirmBox(`Supprimer définitivement ${S.trash.length} fichier(s) (${fmtSize(tot)}) ?<p><b>Cette action ne peut pas être annulée.</b></p>`,"Supprimer définitivement","danger")){if(reel()){try{N('viderCorbeille')}catch(e){return toast(e.message)}}S.trash=[];save();refreshAll()}};
+}};
+
+/* ===== Paramètres ===== */
+VIEWS.settings={w:640,h:500,render(b){const st=S.settings;
+  b.innerHTML=`<h3>Structures et mots-clés</h3><p class="muted">Un mot-clé par virgule. Majuscules et accents ne comptent pas.</p>
+  ${S.structures.map((s,i)=>`<div class="row"><input type="text" data-n="${i}" value="${esc(s.name)}" style="width:190px"><input type="text" data-k="${i}" value="${esc(s.keys.join(', '))}" style="flex:1;min-width:200px"><button class="btn danger" data-del="${i}" title="Retirer">✕</button></div>`).join('')}
+  <div class="row"><button class="btn" data-a="add">+ Ajouter une structure</button></div>
+  <h3>Dossiers d'applications protégés</h3><p class="muted">Un par ligne. Leurs fichiers ne sont jamais comptés comme doublons, ni déplacés ou supprimés par un plan. Ajoutez par exemple les dossiers de vos logiciels (TCsoftware, Logiciel partition…).</p>
+  <textarea id="sProt" rows="5" style="width:100%">${esc((st.protect||[]).join('\n'))}</textarea>
+  <h3>Fichiers de structure des projets</h3><p class="muted">Un par ligne (nom exact ou *.extension). Jamais comptés comme doublons.</p>
+  <textarea id="sProj" rows="4" style="width:100%">${esc((st.projFiles||[]).join('\n'))}</textarea>
+  <h3>Détection automatique des ressources d'applications</h3><p class="muted">Un mot-clé par ligne, cherché dans le nom du fichier et de son dossier.</p>
+  <textarea id="sRes" rows="5" style="width:100%">${esc((st.resKeys||[]).join('\n'))}</textarea>
+  <h3>Nettoyage</h3><div class="row"><label>Gros fichiers à partir de <input type="text" id="sBig" value="${st.bigMB}" style="width:60px"> Mo</label><label>Médias WhatsApp anciens après <input type="text" id="sWa" value="${st.waMonths}" style="width:50px"> mois</label></div>
+  <h3>Impression</h3><div class="row">Logo du rapport : <input type="file" id="sLogo" accept="image/*">${st.logo?`<img src="${st.logo}" style="height:40px">`:''}${st.logo?'<button class="btn" data-a="nologo">Retirer</button>':''}</div>`;
+  $$('[data-n]',b).forEach(x=>x.onchange=()=>{S.structures[x.dataset.n].name=x.value.trim()||'Sans nom';save();refreshAll()});
+  $$('[data-k]',b).forEach(x=>x.onchange=()=>{S.structures[x.dataset.k].keys=x.value.split(',').map(s=>s.trim()).filter(Boolean);save();refreshAll()});
+  $$('[data-del]',b).forEach(x=>x.onclick=async()=>{if(await confirmBox(`Retirer la structure « ${esc(S.structures[x.dataset.del].name)} » ? (les fichiers ne sont pas touchés)`,"Retirer","danger")){S.structures.splice(x.dataset.del,1);save();refreshAll()}});
+  $('[data-a=add]',b).onclick=()=>{S.structures.push({name:'Nouvelle structure',keys:[]});save();this.render(b)};
+  $('#sProj',b).onchange=e=>{st.projFiles=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
+  $('#sRes',b).onchange=e=>{st.resKeys=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
+  $('#sProt',b).onchange=e=>{st.protect=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
+  $('#sBig',b).onchange=e=>{st.bigMB=Math.max(1,+e.target.value||50);save();refreshAll()};
+  $('#sWa',b).onchange=e=>{st.waMonths=Math.max(1,+e.target.value||6);save();refreshAll()};
+  $('#sLogo',b).onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{st.logo=r.result;save();this.render(b)};r.readAsDataURL(f)};
+  const nl=$('[data-a=nologo]',b);if(nl)nl.onclick=()=>{st.logo='';save();this.render(b)};
+}};
+
+/* ===== Aide ===== */
+VIEWS.guide={w:600,h:440,render(b){b.innerHTML=`<ol>
+ <li><b>Charger</b> : Fichier › Ouvrir un dossier du téléphone, ou Ouvrir des fichiers (sélection multiple) si le choix d'un dossier n'est pas proposé, ou les données de démonstration. ${NATIF?'Dans l\'application Android : Fichier › Ouvrir un dossier du téléphone analyse le stockage (tout, Documents, Download…).':'Rien n\'est modifié sur le téléphone depuis le navigateur.'}</li>
+ <li><b>Analyser</b> : Outils › Analyse du stockage montre doublons, gros fichiers et vieux médias WhatsApp.</li>
+ <li><b>Repérer</b> : Outils › Repérage par structure retrouve tout ce qui concerne DÉÏ GRACIA, GENAK, Fruity…</li>
+ <li><b>Regrouper</b> : choisissez Copier ou Déplacer, vérifiez le plan, appliquez. Tout passe au Journal et peut être annulé.</li>
+ <li><b>Avec Claude</b> : exportez l'index (quelques Ko), envoyez-le dans la conversation, importez le plan reçu.</li></ol>
+ ${NATIF?'<div class="note">Application Android : après l\'analyse du téléphone, les opérations (copier, déplacer, renommer, corbeille) agissent sur les vrais fichiers. Chaque copie est vérifiée avant de retirer l\'original, et la corbeille garde les fichiers jusqu\'à ce que vous la vidiez.</div>':'<div class="note warn">Dans le navigateur, les opérations s\'appliquent à une copie virtuelle : aucun fichier réel n\'est modifié. L\'application Android agit sur les vrais fichiers.</div>'}`}};
+VIEWS.about={w:520,h:420,render(b){b.innerHTML=`<h3>TASSO' Files</h3>
+ <p>Gestion intelligente des fichiers du téléphone, en local.<br>Version ${NATIF?esc(Android.version())+' (Android)':T('version')} – décembre 2026</p>
+ <table>
+  <tr><td>Conçu, vérifié et approuvé par</td><td><b>NKENLIFACK Florent TASSO' NDOMBOU</b></td></tr>
+  <tr><td>Réalisé avec</td><td>Claude (Anthropic), assistant IA, pour l'écriture du code</td></tr>
+  <tr><td>Fabrication et distribution</td><td>GitHub, compte taflo062016-oss : APK fabriqué par GitHub Actions (dépôt TASSO-programmes), installé avec TASSO' Installateur</td></tr>
+  <tr><td>Licence</td><td>À définir</td></tr>
+  <tr><td>Bibliothèques tierces</td><td>Interface : aucune (HTML, CSS et JavaScript). Application Android : AndroidX Core (licence Apache 2.0), pour ouvrir et partager les fichiers.</td></tr>
+ </table>
+ <p class="muted">Fonctionne hors ligne. Données enregistrées sur l'appareil.</p>`}};
+
+/* ===== Barres d'outils ===== */
+const TOOLBARS={
+ main:{name:"Fichiers",items:[["openFolder","open","Ouvrir un dossier du téléphone"],["w:explorer","folder","Explorateur"],["newFolder","newf","Nouveau dossier"],["copy","copy","Copier"],["cut","cut","Couper"],["paste","paste","Coller"],["rename","rename","Renommer"],["del","del","Supprimer (corbeille)"],["undo","undo","Annuler la dernière opération"]]},
+ smart:{name:"Intelligence",items:[["w:analyse","chart","Analyse du stockage"],["w:reperage","search","Repérage par structure"],["w:regroup","group","Regroupement par thème"],["exportIndex","export","Exporter l'index pour Claude"],["importPlan","import","Importer un plan d'actions"],["w:journal","journal","Journal des opérations"],["print","print","Imprimer le rapport"]]}
+};
+function buildToolbars(){$$('.toolbar').forEach(t=>t.remove());
+  for(const[id,tb]of Object.entries(TOOLBARS)){const st=S.ui.tb[id];if(!st.open)continue;
+    const el=document.createElement('div');el.className='toolbar';el.dataset.tb=id;
+    el.innerHTML=`<div class="tgrip" title="Glisser pour déplacer ; double-clic pour remettre en haut"></div><span class="tname">${tb.name}</span>`+tb.items.map(([a,ic,tt])=>`<button class="tb" data-act="${a}" title="${esc(tt)}" aria-label="${esc(tt)}">${svg(ic)}</button>`).join('')+`<button class="tb close" data-close="${id}" title="Fermer la barre" aria-label="Fermer la barre">✕</button>`;
+    if(st.dock==='float'){el.classList.add('floating');el.style.left=(st.x||100)+'px';el.style.top=(st.y||100)+'px';document.body.appendChild(el)}
+    else $('#dock'+st.dock[0].toUpperCase()+st.dock.slice(1)).appendChild(el);
+    tbDrag(el,id)}
+  $$('.toolbar [data-close]').forEach(b=>b.onclick=()=>{S.ui.tb[b.dataset.close].open=false;save();buildToolbars();menuChecks()})}
+function tbDrag(el,id){const g=$('.tgrip',el);let on=false,dx,dy;
+  g.addEventListener('dblclick',()=>{S.ui.tb[id]={dock:'top',open:true};save();buildToolbars()});
+  g.addEventListener('pointerdown',e=>{on=true;const r=el.getBoundingClientRect();dx=e.clientX-r.left;dy=e.clientY-r.top;
+    if(!el.classList.contains('floating')){el.classList.add('floating');document.body.appendChild(el)}
+    el.style.left=r.left+'px';el.style.top=r.top+'px';g.setPointerCapture(e.pointerId)});
+  g.addEventListener('pointermove',e=>{if(!on)return;el.style.left=(e.clientX-dx)+'px';el.style.top=(e.clientY-dy)+'px'});
+  g.addEventListener('pointerup',e=>{if(!on)return;on=false;const W=innerWidth,H=innerHeight,m=50;let dock='float';
+    if(e.clientY<m+40)dock='top';else if(e.clientY>H-m-30)dock='bottom';else if(e.clientX<m)dock='left';else if(e.clientX>W-m)dock='right';
+    S.ui.tb[id]={dock,open:true,x:parseInt(el.style.left),y:parseInt(el.style.top)};save();buildToolbars()})}
+
+/* ===== Barre de menus déplaçable ===== */
+(function(){const g=$('#menuGrip');let on=false;g.addEventListener('pointerdown',e=>{on=true;g.setPointerCapture(e.pointerId)});
+ g.addEventListener('pointerup',e=>{if(!on)return;on=false;S.ui.menubar=e.clientY>innerHeight/2?'bottom':'top';applyUI();save()})})();
+function mbPos(){const r=$('#menubar').getBoundingClientRect();document.body.style.setProperty('--mb-bottom',r.bottom+'px');document.body.style.setProperty('--mb-top',(innerHeight-r.top)+'px')}
+addEventListener('resize',()=>{mbPos();if(S)applyUI()});
+$$('.menu>button').forEach(b=>b.addEventListener('click',e=>{mbPos();const m=b.parentElement;const was=m.classList.contains('open');$$('.menu').forEach(x=>x.classList.remove('open'));if(!was)m.classList.add('open');e.stopPropagation()}));
+document.addEventListener('click',e=>{if(!e.target.closest('.menu'))$$('.menu').forEach(x=>x.classList.remove('open'))});
+
+/* ===== Thèmes, résolution ===== */
+function isPhone(){const m=S.ui.mode||'auto';if(m==='phone')return true;if(m==='desktop')return false;
+  return innerWidth<=700||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches)}
+function fitZoom(){const de=document.documentElement;de.style.zoom='';
+  if(document.body.classList.contains('mobile')&&screen.width&&innerWidth>screen.width*1.3&&(S.ui.mode||'auto')!=='desktop'){de.style.zoom=(innerWidth/screen.width).toFixed(2)}}
+function applyUI(){const c=document.body.classList;c.toggle('mobile',isPhone());setTimeout(fitZoom,0);['theme-dark','theme-blue','res-compact','res-large','menubar-bottom'].forEach(x=>c.remove(x));
+  if(S.ui.theme!=='light')c.add('theme-'+S.ui.theme);if(S.ui.res!=='normal')c.add('res-'+S.ui.res);if(S.ui.menubar==='bottom')c.add('menubar-bottom');menuChecks()}
+function menuChecks(){$$('#viewMenu button').forEach(b=>{const a=b.dataset.act||'';b.classList.toggle('chk',a==='mode:'+(S.ui.mode||'auto')||a==='theme:'+S.ui.theme||a==='res:'+S.ui.res||(a.startsWith('tb:')&&S.ui.tb[a.slice(3)].open))})}
+
+/* ===== Ouverture de fichiers réels ===== */
+let pickMode='';
+function pickJson(mode){pickMode=mode;$('#pickJson').value='';$('#pickJson').click()}
+$('#pickJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;let txt;
+  if(f.name.endsWith('.gz')&&window.DecompressionStream)txt=await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text();else txt=await f.text();
+  if(pickMode==='plan')importPlanText(txt);
+  else{let d;try{d=JSON.parse(txt)}catch(x){return toast("Sauvegarde illisible")}if(!d||!Array.isArray(d.files))return toast("Ce fichier n'est pas une sauvegarde TASSO' Files");
+    if(await confirmBox("Remplacer l'état actuel par cette sauvegarde ?","Restaurer")){S=Object.assign(defaults(),d);save();applyUI();buildToolbars();refreshAll();toast("Sauvegarde restaurée")}}};
+const hex=buf=>[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const BIG=64*1048576,CH=4*1048576;
+async function shaFile(file){return hex(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))}
+async function shaSample(file){const parts=[file.slice(0,CH),file.slice(Math.max(0,file.size/2-CH/2),file.size/2+CH/2),file.slice(Math.max(0,file.size-CH))];
+  const bufs=await Promise.all(parts.map(p=>p.arrayBuffer()));const all=new Uint8Array(bufs.reduce((a,x)=>a+x.byteLength,0));let o=0;for(const x of bufs){all.set(new Uint8Array(x),o);o+=x.byteLength}
+  return hex(await crypto.subtle.digest('SHA-256',all))}
+async function sameBytes(a,b){if(a.size!==b.size)return false;for(let o=0;o<a.size;o+=CH){const[x,y]=await Promise.all([a.slice(o,o+CH).arrayBuffer(),b.slice(o,o+CH).arrayBuffer()]);const u=new Uint8Array(x),v=new Uint8Array(y);for(let i=0;i<u.length;i++)if(u[i]!==v[i])return false}return true}
+async function dHash(file){try{const bm=await createImageBitmap(file);const c=document.createElement('canvas');c.width=9;c.height=8;const g=c.getContext('2d');g.drawImage(bm,0,0,9,8);bm.close&&bm.close();
+  const d=g.getImageData(0,0,9,8).data;let bits='';for(let y=0;y<8;y++)for(let x=0;x<8;x++){const i=(y*9+x)*4,j=i+4;bits+=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)>(d[j]*.3+d[j+1]*.59+d[j+2]*.11)?'1':'0'}
+  let h='';for(let i=0;i<64;i+=4)h+=parseInt(bits.slice(i,i+4),2).toString(16);return h}catch(e){return null}}
+async function loadList(list,label){if(!list.length)return toast("Aucun fichier reçu");
+  if(S.files.length&&!await confirmBox(`Remplacer les ${S.files.length} fichiers actuellement chargés par ce dossier (${list.length} fichiers) ?`,"Remplacer"))return;
+  const out=[],ref=new Map();let n=0;
+  for(const f of list){const rel=f.webkitRelativePath||('Sélection/'+f.name);const dir='/'+rel.split('/').slice(0,-1).join('/');
+    const r={id:uid(),dir:dir==='/'?'/':dir,name:f.name,size:f.size,mtime:f.lastModified,hash:null,hk:'taille unique',text:''};
+    if(f.size<1048576&&/\.(txt|csv|md|json|html?|xml|rtf)$/i.test(f.name)){try{const t=await f.text();r.text=t.slice(0,4000);const s=textSig(t.replace(/<[^>]+>/g,' '));if(s){r.th=s.th;r.mh=s.mh}}catch(x){}}
+    if(f.size<15*1048576&&/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)){r.dh=await dHash(f)||undefined}
+    out.push(r);ref.set(r.id,f);if(++n%25===0)toast(`Lecture… ${n}/${list.length}`)}
+  /* empreintes : seulement pour les fichiers qui ont une taille commune avec au moins un autre */
+  const bySize={};out.forEach(r=>{if(r.size>0)(bySize[r.size]=bySize[r.size]||[]).push(r)});
+  const groups=Object.values(bySize).filter(g=>g.length>1);let done=0,todo=groups.reduce((a,g)=>a+g.length,0);
+  for(const g of groups){
+    for(const r of g){const f=ref.get(r.id);try{if(r.size<=BIG){r.hash=await shaFile(f);r.hk='sha256'}else{r.hash='e:'+await shaSample(f);r.hk='échantillon'}}catch(x){r.hk='aucune';r.hash=null}
+      if(++done%10===0)toast(`Comparaison du contenu… ${done}/${todo}`)}
+    /* gros fichiers : confirmer octet par octet */
+    const bigs=g.filter(r=>r.hk==='échantillon'),seen={};
+    for(const r of bigs){const rep=seen[r.hash];if(!rep){seen[r.hash]=r;continue}
+      if(await sameBytes(ref.get(rep.id),ref.get(r.id))){r.hk=rep.hk='octets'}else{r.hash=r.hash+'#'+r.id}}
+    bigs.filter(r=>r.hk==='échantillon').forEach(r=>{if(!bigs.some(o=>o!==r&&o.hash===r.hash))r.hash=r.hash+'#'+r.id})}
+  S.files=out;S.folders=[];S.trash=[];S.journal=[];S.keep={};S.source='dossier réel (simulation)';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');
+  toast(out.length+" fichiers indexés, contenu comparé")}
+$('#pickFolder').onchange=e=>loadList([...e.target.files]);
+$('#pickFiles').onchange=e=>loadList([...e.target.files]);
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)loadList([...e.dataTransfer.files])});
+
+/* ===== Impression ===== */
+function printReport(){if(IN_FRAME)return toast("Impression indisponible dans cette page : utilisez le fichier HTML");const tot=S.files.reduce((a,f)=>a+f.size,0);const byS=S.structures.map(s=>({n:s.name,c:S.files.filter(f=>matchStructure(f,s).length).length}));const d=duplicates();
+  $('#printArea').innerHTML=`<div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #333;padding-bottom:8px">${S.settings.logo?`<img src="${S.settings.logo}" style="height:50px">`:''}<div><b style="font-size:18px">Rapport d'analyse du stockage</b><br>TASSO' Files – ${new Date().toLocaleDateString('fr-FR')}</div></div>
+  <p>${S.files.length} fichiers, ${fmtSize(tot)}. Doublons : ${d.length} groupe(s).</p><table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left">Structure</th><th style="text-align:right">Fichiers repérés</th></tr>${byS.map(x=>`<tr><td>${esc(x.n)}</td><td style="text-align:right">${x.c}</td></tr>`).join('')}</table>`;
+  if(NATIF){Android.imprimer('<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif;padding:10mm}td,th{border-bottom:1px solid #ccc;padding:4px}</style></head><body>'+$('#printArea').innerHTML+'</body></html>');return}
+  window.print()}
+
+/* ===== Actions ===== */
+async function act(a){
+  if(a.startsWith('w:'))return openWin(a.slice(2));
+  if(a.startsWith('theme:')){S.ui.theme=a.slice(6);applyUI();return save()}
+  if(a.startsWith('res:')){S.ui.res=a.slice(4);applyUI();return save()}
+  if(a.startsWith('mode:')){S.ui.mode=a.slice(5);applyUI();return save()}
+  if(a.startsWith('tb:')){const t=S.ui.tb[a.slice(3)];t.open=!t.open;if(t.open&&t.dock==='float')t.dock='top';save();buildToolbars();return menuChecks()}
+  switch(a){
+   case'openFolder':if(NATIF)return scanTelephone();$('#pickFolder').value='';return $('#pickFolder').click();
+   case'openFile':{if(selIds.size!==1)return toast("Sélectionnez un fichier dans l'Explorateur");const f=S.files.find(x=>x.id===[...selIds][0]);return ouvrirFichier(f)}
+   case'maj':toast('Recherche d\'une mise à jour…');return Android.verifierMaj();
+   case'openFiles':$('#pickFiles').value='';return $('#pickFiles').click();
+   case'demo':if(S.files.length&&!await confirmBox("Remplacer les fichiers chargés par les données de démonstration ?","Remplacer"))return;
+     S.files=demoData();S.folders=[];S.trash=[];S.journal=[];S.source='démonstration';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');return toast("Données de démonstration chargées");
+   case'exportIndex':return exportIndex();
+   case'importPlan':return pickJson('plan');
+   case'exportBackup':return download('sauvegarde-tasso-files.json',JSON.stringify(S));
+   case'importBackup':return pickJson('backup');
+   case'print':return printReport();
+   case'newFolder':return actNewFolder();
+   case'copy':return actClip('copy');case'cut':return actClip('move');case'paste':return actPaste();
+   case'rename':return actRename();case'del':return actDelete();
+   case'selectAll':if(!WINS.explorer)openWin('explorer');filesIn(cur).forEach(f=>selIds.add(f.id));return refreshAll();
+   case'undo':{const j=S.journal.find(x=>!x.undone&&x.undo.length);if(!j)return toast("Rien à annuler");if(await confirmBox(`Annuler « ${esc(j.label)} » ?`,"Annuler l'opération"))undoBatch(j.id);return}
+   case'resetTb':S.ui.tb={main:{dock:'top',open:true},smart:{dock:'top',open:true}};save();buildToolbars();return menuChecks();
+   case'tile':return tile();
+   case'markRes':return markRes();
+   case'unmarkRes':{if(!selIds.size)return toast("Sélectionnez d'abord des fichiers");S.resources=S.resources||{};[...selIds].forEach(id=>{const f=S.files.find(x=>x.id===id);if(f)delete S.resources[resKey(f)]});save();refreshAll();return toast("Marque retirée (les mots-clés automatiques restent actifs)")}
+   case'quit':return quit();
+  }}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;$$('.menu').forEach(x=>x.classList.remove('open'));act(b.dataset.act)});
+document.addEventListener('keydown',e=>{if($('#modal').classList.contains('on'))return;const inField=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);const c=e.ctrlKey||e.metaKey;
+  if(c&&e.key==='o'){e.preventDefault();act('openFolder')}else if(c&&e.key==='p'){e.preventDefault();act('print')}
+  else if(inField)return;else if(c&&e.key==='c')act('copy');else if(c&&e.key==='x')act('cut');else if(c&&e.key==='v')act('paste');else if(c&&e.key==='z'){e.preventDefault();act('undo')}else if(c&&e.key==='a'){e.preventDefault();act('selectAll')}else if(e.key==='Delete')act('del')});
+
+/* ===== Fermeture ===== */
+async function quit(){const open=Object.keys(WINS).length;
+  if((open||dirty||clip)&&!await confirmBox(`Quitter TASSO' Files ?<p>${open?open+' fenêtre(s) encore ouverte(s). ':''}${dirty?'Des modifications sont en cours d\'enregistrement. ':''}${clip?'Des fichiers sont dans le presse-papiers. ':''}</p>`,"Quitter"))return;
+  try{localStorage.setItem(KEY,JSON.stringify(S));dirty=false}catch(e){}
+  Object.keys(WINS).forEach(closeWin);if(NATIF)return Android.quitter();toast("Vous pouvez fermer l'onglet ou l'application.")}
+addEventListener('beforeunload',e=>{if(dirty||Object.keys(WINS).length){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(x){}e.preventDefault();e.returnValue=''}});
+
+/* ===== Analyse du téléphone (application Android) ===== */
+function ouvrirFichier(f){if(!f)return;if(!reel())return toast("Ouverture possible dans l'application Android, après l'analyse du téléphone");Android.ouvrir(join(f.dir,f.name))}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-open]');if(!a)return;e.preventDefault();e.stopPropagation();ouvrirFichier(S.files.find(x=>x.id===a.dataset.open))},true);
+let scanEnCours=false;
+async function scanTelephone(){
+  const et=JSON.parse(Android.etat());
+  if(!et.acces){if(await confirmBox("TASSO' Files a besoin de l'accès à tous les fichiers pour analyser et ranger le stockage.<p>Dans l'écran qui va s'ouvrir, activez <b>Autoriser l'accès pour gérer tous les fichiers</b>, puis revenez ici et relancez <b>Fichier › Ouvrir un dossier du téléphone</b>.</p>","Ouvrir les réglages"))Android.demanderAcces();return}
+  const dos=await ask("<b>Quel dossier analyser ?</b><p class='muted'>Le stockage entier peut prendre plusieurs minutes. Rien n'est modifié pendant l'analyse.</p>",[
+    {label:'Annuler',value:null},{label:'Documents',value:'/Documents'},{label:'Download',value:'/Download'},{label:'Photos (DCIM)',value:'/DCIM'},
+    {label:'WhatsApp',value:'/Android/media/com.whatsapp/WhatsApp/Media'},{label:'Tout le stockage',value:'/',cls:'primary'}]);
+  if(!dos)return;
+  if(S.files.length&&!await confirmBox(`Remplacer les ${S.files.length} fichiers chargés par l'analyse de <b>${esc(dos)}</b> ?<p class="muted">Le journal et la corbeille de la session précédente seront vidés de la liste (les fichiers déjà dans la corbeille restent dans le dossier caché).</p>`,'Analyser'))return;
+  scanEnCours=true;toast('Analyse de '+dos+'…');Android.scanner(dos)}
+function chargerScan(){let arr;try{arr=JSON.parse(Android.resultatScan())}catch(e){return toast('Résultat illisible')}
+  S.files=arr.map(o=>{const r={id:uid(),dir:o.d||'/',name:o.n,size:o.t,mtime:o.m,hash:o.h||null,hk:o.h?'sha256':'taille unique',text:(o.x||'').slice(0,600)};
+    if(o.x){const sg=textSig(o.x);if(sg){r.th=sg.th;r.mh=sg.mh}}if(o.dh)r.dh=o.dh;return r});
+  S.folders=[];S.trash=[];S.journal=[];S.keep={};S.source='téléphone';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');openWin('analyse');
+  toast(S.files.length+' fichiers analysés')}
+window.tassoNatif=e=>{
+  if(e.type==='scan'){if(e.etape==='progression'){const t=$('#toast');t.textContent=e.texte;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',4000)}
+    else if(e.etape==='fini'){scanEnCours=false;chargerScan()}else if(e.etape==='erreur'){scanEnCours=false;toast('Analyse impossible : '+e.message)}else if(e.etape==='annule'){scanEnCours=false;toast('Analyse annulée')}}
+  else if(e.type==='maj'){if(e.etape==='verif'){if(e.erreur)return toast(e.erreur);if(!e.disponible)return toast(`Vous avez la dernière version (${e.actuelle}).`);
+      confirmBox(`Nouvelle version <b>${esc(e.version)}</b> disponible (vous avez ${esc(e.actuelle)}).<p>${esc(e.notes||'')}</p>`,'Installer').then(o=>{if(o)Android.installerMaj()})}
+    else if(e.message)toast(e.message)}
+  else if(e.type==='reprise'){status()}};
+window.tassoRetour=()=>{if($('#modal').classList.contains('on')){$('#modal').classList.remove('on');return'reste'}
+  if($('.menu.open')){$$('.menu').forEach(x=>x.classList.remove('open'));return'reste'}
+  const a=$('.win.active:not(.min)');if(a&&Object.keys(WINS).length>1){closeWin(a.dataset.id);return'reste'}return'sortir'};
+if(NATIF)document.body.classList.add('natif');
+
+/* ===== Démarrage ===== */
+load();applyUI();buildToolbars();taskbar();
+if(!S.files.length){openWin('guide')}else openWin('explorer');
+</script>
+</body>
+</html>
