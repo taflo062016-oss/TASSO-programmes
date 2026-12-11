@@ -102,6 +102,19 @@ input[type=text],input[type=search],select,textarea{font:inherit;color:var(--tex
 .tag{display:inline-block;font-size:.78em;padding:0 6px;border-radius:9px;background:var(--sel);margin:1px 2px;white-space:nowrap}
 .tag.c{background:#f6e2b8;color:#5a3d00}
 .tag.r{background:#d7f0e0;color:#14532d}
+.simg{border:1px solid var(--line);border-radius:var(--radius);margin:0 0 10px;padding:6px;background:var(--panel2)}
+.simh{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-bottom:6px}
+.simt{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.tile{border:2px solid var(--line);border-radius:8px;padding:4px;background:var(--panel);font-size:.85em;min-width:0}
+.tile.keep{border-color:#2e9b5b}.tile.drop{border-color:#d9822b;opacity:.8}
+.tile .thumb{height:104px;border-radius:6px;overflow:hidden;background:var(--sel);display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.tile .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .thumb img:not([src]){opacity:0}
+.tile .ico{font-size:2.4em}
+.tile label{display:flex;align-items:center;gap:4px;margin:4px 0 2px;font-weight:600}
+.tile .tn,.tile .tm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tm{font-size:.85em}
+.bigth{max-width:100%;max-height:60vh;display:block;margin:6px auto;border-radius:8px}
 h3{margin:10px 0 6px;font-size:1.05em}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .card{border:1px solid var(--line);border-radius:var(--radius);padding:8px;background:var(--panel2)}
@@ -245,7 +258,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"1.6",
+  app:"TASSO' Files",version:"1.7",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -561,6 +574,46 @@ function similars0(){const out=[],seen=new Set();const T=S.files.filter(f=>f.mh&
     if((a.hash&&a.hash===b.hash)||!pair(a,b))continue;const d=hamHex(a.dh,b.dh);if(d<=6)out.push({a,b,why:`image ressemblante à ${Math.round((64-d)/64*100)} %`})}});
   return out}
 const P=f=>esc(join(f.dir,f.name))+(reel()?` <a href="#" class="tag" data-open="${esc(f.id)}">ouvrir</a>`:'')+` <a href="#" class="tag" data-ren="${esc(f.id)}">renommer</a>`;
+/* ===== Miniatures (photos, vidéos, 1re page des PDF) ===== */
+let FREF=new Map();const THUMB=new Map();let thQ=[],thRun=false,thObs=null;
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function canThumb(f){return reel()?/\.(jpe?g|png|webp|gif|bmp|heic|heif|mp4|3gp|mkv|webm|mov|avi|pdf)$/i.test(f.name):FREF.has(f.id)&&/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name)}
+function icone(f){const k=kind(f.name);return /image/i.test(k)?'🖼️':/vid/i.test(k)?'🎬':/audio|musique/i.test(k)?'🎵':/pdf/i.test(f.name)?'📕':'📄'}
+async function thumbOf(f,t=160){const k=f.id+'@'+t;if(THUMB.has(k))return THUMB.get(k);let r={data:''};
+  try{if(reel())r=JSON.parse(Android.vignette(join(f.dir,f.name),t))||{data:''};
+    else if(FREF.has(f.id)){const bm=await createImageBitmap(FREF.get(f.id));const z=Math.min(1,t/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.max(1,bm.width*z|0);c.height=Math.max(1,bm.height*z|0);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);r={data:c.toDataURL('image/jpeg',.72),l:bm.width,h:bm.height};if(bm.close)bm.close()}}catch(e){r={data:''}}
+  if(!r.data)r.data='';if(THUMB.size>2000)THUMB.delete(THUMB.keys().next().value);THUMB.set(k,r);return r}
+function fillThumb(i,r){if(r.data){i.src=r.data;if(r.l){const d=i.closest('.tile');const m=d&&d.querySelector('.dim');if(m)m.textContent=r.l+'×'+r.h}}else{const f=S.files.find(x=>x.id===i.dataset.th);const s=document.createElement('span');s.className='ico';s.textContent=f?icone(f):'📄';i.replaceWith(s)}}
+function lazyThumbs(root){if(thObs)thObs.disconnect();thQ=[];
+  thObs=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){thObs.unobserve(e.target);thQ.push(e.target)}});pumpThumbs()},{rootMargin:'400px'});
+  $$('img[data-th]',root).forEach(i=>{const c=THUMB.get(i.dataset.th+'@160');if(c)fillThumb(i,c);else thObs.observe(i)})}
+async function pumpThumbs(){if(thRun)return;thRun=true;try{while(thQ.length){const i=thQ.shift();if(!i.isConnected)continue;const f=S.files.find(x=>x.id===i.dataset.th);if(f)fillThumb(i,await thumbOf(f));await tick()}}finally{thRun=false}}
+async function bigView(f){const p=join(f.dir,f.name);const btns=[{label:'Fermer',value:null,cls:'primary'}];if(reel())btns.unshift({label:'Ouvrir',value:'o'});
+  const pr=ask(`<b>${esc(f.name)}</b><div class="muted" style="font-size:.85em">${esc(f.dir)} · ${fmtSize(f.size)} · ${fmtDate(f.mtime)} <span id="bigDim"></span></div><div id="bigBox"><p class="muted">Chargement…</p></div>`,btns);
+  await tick();const r=canThumb(f)?await thumbOf(f,900):{data:''};const bx=$('#bigBox');if(bx)bx.innerHTML=r.data?`<img class="bigth" src="${r.data}">`:`<p class="ico" style="font-size:3em;text-align:center">${icone(f)}</p><p class="muted">Aperçu impossible pour ce type de fichier${reel()?' : utilisez Ouvrir':''}.</p>`;
+  if(r.l&&$('#bigDim'))$('#bigDim').textContent='· '+r.l+'×'+r.h+' px';
+  if(await pr==='o')ouvrirFichier(f)}
+
+/* Semblables regroupés : chaque groupe réunit les fichiers liés entre eux par une ressemblance */
+let simFilter='tous',simLimit=40;
+function simGroups(){return memo('simg',()=>{const par={},by={},why={};const fd=x=>par[x]===x?x:(par[x]=fd(par[x]));
+  const sim=similars();sim.forEach(({a,b})=>{[a,b].forEach(f=>{if(!par[f.id]){par[f.id]=f.id;by[f.id]=f}});const ra=fd(a.id),rb=fd(b.id);if(ra!==rb)par[ra]=rb});
+  sim.forEach(x=>{const r=fd(x.a.id);(why[r]=why[r]||[]).push(x.why)});
+  const g={};Object.keys(par).forEach(id=>{const r=fd(id);(g[r]=g[r]||[]).push(by[id])});
+  return Object.entries(g).map(([r,fs])=>{fs.sort((x,y)=>(x.dir+x.name).localeCompare(y.dir+y.name));const img=fs.every(f=>f.dh);
+    const pc=why[r].map(w=>+(w.match(/(\d+) %/)||[0,0])[1]),lo=Math.min(...pc),hi=Math.max(...pc);
+    return{key:'s:'+fs.map(f=>f.id).sort().join(','),fs,img,why:(img?'images ressemblantes':'texte commun')+` à ${lo===hi?lo:lo+'–'+hi} %`}})
+   .sort((a,b)=>b.fs.length-a.fs.length||b.fs.reduce((x,f)=>x+f.size,0)-a.fs.reduce((x,f)=>x+f.size,0))})}
+function simKept(G){S.keepSim=S.keepSim||{};const ids=new Set(G.fs.map(f=>f.id));const k=(S.keepSim[G.key]||[]).filter(id=>ids.has(id));if(k.length)return new Set(k);
+  const best=[...G.fs].sort(G.img?(a,b)=>b.size-a.size||a.mtime-b.mtime:(a,b)=>b.mtime-a.mtime)[0];return new Set([best.id])}
+function simFiltered(){const G=simGroups();return simFilter==='images'?G.filter(g=>g.img):simFilter==='textes'?G.filter(g=>!g.img):G}
+function simToDelete(GF){return GF.flatMap(G=>{const k=simKept(G);return G.fs.filter(f=>!k.has(f.id))})}
+function simTile(G,f,k){const keep=k.has(f.id);return`<div class="tile ${keep?'keep':'drop'}"><div class="thumb" data-big="${f.id}">${canThumb(f)?`<img data-th="${f.id}" alt="">`:`<span class="ico">${icone(f)}</span>`}</div>
+  <label><input type="checkbox" data-simk="${esc(G.key)}" value="${f.id}" ${keep?'checked':''}> <span>${keep?'Garder':'Supprimer'}</span></label>
+  <div class="tn" title="${esc(join(f.dir,f.name))}">${esc(f.name)}</div><div class="muted tm">${fmtSize(f.size)} · ${fmtDate(f.mtime)} <span class="dim"></span></div><div class="muted tm" title="${esc(f.dir)}">${esc(f.dir)}</div>
+  <div class="tm"><a href="#" class="tag" data-ren="${esc(f.id)}">renommer</a></div></div>`}
+function simGroupHTML(G,i){const k=simKept(G),all=k.size===G.fs.length;return`<div class="simg" data-simgrp="${esc(G.key)}"><div class="simh"><b>Groupe ${i+1}</b><span class="muted">${G.why} · ${G.fs.length} fichiers</span>${all?'<span class="tag r">tout gardé</span>':''}<span style="flex:1"></span><button class="btn" data-simall="${esc(G.key)}">${all?'Rétablir le choix':'Tout garder'}</button></div><div class="simt">${G.fs.map(f=>simTile(G,f,k)).join('')}</div></div>`}
+
 VIEWS.analyse={w:760,h:560,render(b){
   if(!S.files.length){b.innerHTML='<div class="note">Chargez d\'abord des fichiers.</div>';return}
   S.keep=S.keep||{};
@@ -569,7 +622,7 @@ VIEWS.analyse={w:760,h:560,render(b){
   const big=[...S.files].sort((a,b)=>b.size-a.size).filter(f=>f.size>=S.settings.bigMB*1048576).slice(0,10);
   const dups=duplicates();const extra=dups.filter(({key,g})=>sameNames(g)||chosen(key)).flatMap(({key,g})=>{const k=keptSet(g,key);return g.filter(f=>!k.has(f.id))});const diffN=dups.filter(({key,g})=>!sameNames(g)&&!chosen(key)).length;
   const trashed=S.files.filter(f=>/^\.trashed-/i.test(f.name));const dupGain=extra.reduce((a,f)=>a+f.size,0);
-  const st=sameText(),sim=similars();
+  const st=sameText(),sim=similars(),SG=simGroups(),SF=simFiltered();
   const lim=Date.now()-S.settings.waMonths*30*864e5;const wa=S.files.filter(f=>/\/WhatsApp\/Media\//i.test(f.dir)&&f.mtime<lim);
   const noHash=S.files.filter(f=>f.hk==='aucune').length;const ign=ignoredByApps(),nProt=S.files.filter(isProt).length;
   b.innerHTML=`<div class="grid2">
@@ -577,18 +630,40 @@ VIEWS.analyse={w:760,h:560,render(b){
    <div class="card"><h3>Place récupérable</h3>
      <p>Doublons identiques : <b>${dups.length}</b> groupe(s), dont <b>${diffN}</b> aux noms différents à vérifier un par un. Récupérable en bloc : <b>${fmtSize(dupGain)}</b>.</p>
      ${trashed.length?`<p>Fichiers déjà dans la corbeille d'Android (.trashed) : <b>${trashed.length}</b>, ${fmtSize(trashed.reduce((a,f)=>a+f.size,0))}. Ils seront effacés par Android ; ils sont ignorés ici.</p>`:''}
-     <p>Même texte : <b>${st.length}</b> groupe(s) · Semblables à vérifier : <b>${sim.length}</b> paire(s).</p>
+     <p>Même texte : <b>${st.length}</b> groupe(s) · Semblables à vérifier : <b>${SG.length}</b> groupe(s), ${SG.reduce((a,G)=>a+G.fs.length,0)} fichiers.</p>
      <p>Médias WhatsApp de plus de ${S.settings.waMonths} mois : <b>${wa.length}</b> (${fmtSize(wa.reduce((a,f)=>a+f.size,0))}). Fichiers de plus de ${S.settings.bigMB} Mo : <b>${big.length}</b>.</p>
      <div class="row"><button class="btn" data-a="dups2">Supprimer tous les doublons non conservés…</button><button class="btn" data-a="wa">Corbeille : vieux médias WhatsApp…</button></div></div>
   </div>
   <div class="note">Comparaison du <b>contenu</b>, pas du nom. Identiques : même taille et même empreinte SHA-256 de tout le contenu (au-delà de 64 Mo : comparaison octet par octet). Ce sont de vraies copies, qui occupent chacune leur place : deux chemins qui désignent le même fichier physique (lien) ne sont pas comptés. Même texte : texte identique une fois la mise en forme, les espaces et les majuscules ignorés. Semblables : texte commun à au moins 80 %, ou image visuellement proche. Seuls les <b>identiques</b> peuvent être mis à la corbeille en bloc ; les autres sont à vérifier un par un.<br>Ne sont jamais comptés comme doublons (${nProt} fichier(s)) : les <b>dossiers d'applications</b> (WhatsApp, Android/data, dossiers cachés…), les <b>fichiers cachés</b> et ceux de la corbeille d'Android (.trashed), et les <b>fichiers de structure des projets</b> (package.json, *.yml…), qui appartiennent chacun à leur projet. Listes dans Paramètres. Les <b>ressources d'applications</b> (papier en-tête, logo, cachet, modèle…) apparaissent avec leurs copies : chaque application en garde sa propre copie dans sa base protégée, et un exemplaire est toujours conservé ici.${ign?` <b>${ign}</b> groupe(s) ignoré(s) pour cette raison.`:''}${noHash?`<br>${noHash} fichier(s) n'ont pas pu être lus.`:''}</div>
-  <h3>1. Identiques (contenu octet par octet)</h3>${dups.length?`<div class="row stickybar"><span class="muted">Cochez le ou les exemplaires à conserver, puis :</span><button class="btn primary" data-a="dups">Supprimer tous les doublons non conservés…</button></div><table class="nosticky"><tr><th>Exemplaires à conserver (cochez-en un ou plusieurs)</th><th class="num">Taille</th></tr>${dups.slice(0,anLimit).map(({key,g})=>{const k=keptSet(g,key);const inBulk=sameNames(g)||chosen(key);return`<tr><td>${g.map(f=>`<label style="display:block"><input type="checkbox" data-keepc="${esc(key)}" value="${f.id}" ${k.has(f.id)?'checked':''}> ${P(f)} ${k.has(f.id)?'<span class="tag r">conservé</span>':'<span class="tag c">à supprimer</span>'}</label>`).join('')}${inBulk?'':`<div class="note warn" style="font-size:.9em">Contenu identique mais <b>noms différents</b> : ouvrez-les avant de décider. Il n'est supprimé en bloc que si vous choisissez « Tous les doublons ».</div>`}<div><button class="btn" data-protd="${esc(JSON.stringify([...new Set(g.map(f=>f.dir+'/'))]))}">Ces fichiers appartiennent à une application : protéger leurs dossiers</button></div>${g.some(isRes)?`<div class="muted" style="font-size:.85em">Ressource d'application${(S.resources||{})[key]?' ('+esc(S.resources[key].apps)+')':''} : l'application en garde sa propre copie dans sa base protégée ; un exemplaire est de toute façon conservé ici.</div>`:''}</td><td class="num">${fmtSize(g[0].size)}</td></tr>`}).join('')}</table>`:'<p class="muted">Aucun fichier identique.</p>'}
-  ${dups.length>anLimit||sim.length>anLimit?`<div class="row"><span class="muted">${Math.min(anLimit,dups.length)} groupe(s) sur ${dups.length} affichés${sim.length>anLimit?`, ${anLimit} paires semblables sur ${sim.length}`:''}. La suppression générale traite tous les groupes, affichés ou non.</span><button class="btn" data-a="more">Afficher 60 de plus</button></div>`:''}
+  <div class="sec"><h3>1. Identiques (contenu octet par octet)</h3>${dups.length?`<div class="row stickybar"><span class="muted">Cochez le ou les exemplaires à conserver, puis :</span><button class="btn primary" data-a="dups">Supprimer tous les doublons non conservés…</button></div><table class="nosticky"><tr><th>Exemplaires à conserver (cochez-en un ou plusieurs)</th><th class="num">Taille</th></tr>${dups.slice(0,anLimit).map(({key,g})=>{const k=keptSet(g,key);const inBulk=sameNames(g)||chosen(key);return`<tr><td>${g.map(f=>`<label style="display:block"><input type="checkbox" data-keepc="${esc(key)}" value="${f.id}" ${k.has(f.id)?'checked':''}> ${P(f)} ${k.has(f.id)?'<span class="tag r">conservé</span>':'<span class="tag c">à supprimer</span>'}</label>`).join('')}${inBulk?'':`<div class="note warn" style="font-size:.9em">Contenu identique mais <b>noms différents</b> : ouvrez-les avant de décider. Il n'est supprimé en bloc que si vous choisissez « Tous les doublons ».</div>`}<div><button class="btn" data-protd="${esc(JSON.stringify([...new Set(g.map(f=>f.dir+'/'))]))}">Ces fichiers appartiennent à une application : protéger leurs dossiers</button></div>${g.some(isRes)?`<div class="muted" style="font-size:.85em">Ressource d'application${(S.resources||{})[key]?' ('+esc(S.resources[key].apps)+')':''} : l'application en garde sa propre copie dans sa base protégée ; un exemplaire est de toute façon conservé ici.</div>`:''}</td><td class="num">${fmtSize(g[0].size)}</td></tr>`}).join('')}</table>`:'<p class="muted">Aucun fichier identique.</p>'}</div>
+  ${dups.length>anLimit?`<div class="row"><span class="muted">${Math.min(anLimit,dups.length)} groupe(s) sur ${dups.length} affichés. La suppression générale traite tous les groupes, affichés ou non.</span><button class="btn" data-a="more">Afficher 60 de plus</button></div>`:''}
   <h3>2. Même texte, fichiers différents</h3>${st.length?`<table><tr><th>Fichiers</th><th></th></tr>${st.map(g=>`<tr><td>${g.map(f=>`<div>${P(f)} <span class="muted">${fmtSize(f.size)} · ${fmtDate(f.mtime)}</span></div>`).join('')}</td><td>${g.map(f=>`<div><button class="btn" data-del1="${f.id}">Corbeille</button></div>`).join('')}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}
-  <h3>3. Semblables (à vérifier)</h3>${sim.length?`<table><tr><th>Fichier A</th><th>Fichier B</th><th>Ressemblance</th></tr>${sim.slice(0,anLimit).map(x=>`<tr><td>${P(x.a)}<br><button class="btn" data-del1="${x.a.id}">Corbeille</button></td><td>${P(x.b)}<br><button class="btn" data-del1="${x.b.id}">Corbeille</button></td><td>${x.why}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}
+  <div class="sec"><h3>3. Semblables (à vérifier) : ${SG.length} groupe(s), ${SG.reduce((a,G)=>a+G.fs.length,0)} fichiers</h3>${SG.length?`<div class="row stickybar"><select data-simf><option value="tous">Tous les groupes</option><option value="images">Images seulement</option><option value="textes">Textes seulement</option></select><button class="btn primary" data-a="simdel">Supprimer les non gardés…</button><button class="btn" data-a="simclaude">Faire vérifier par Claude…</button><span class="muted" style="font-size:.85em" data-simsum></span></div>
+   <p class="muted" style="font-size:.9em">Dans chaque groupe, un exemplaire est gardé d'office (pour les images, le plus lourd, souvent le plus net ; pour les textes, le plus récent). Touchez une miniature pour l'agrandir, cochez ce qu'il faut garder, puis supprimez tous les autres d'un coup. « Tout garder » met un groupe de côté.</p>
+   <div data-simlist>${SF.slice(0,simLimit).map(simGroupHTML).join('')}</div>${SF.length>simLimit?`<div class="row"><span class="muted">${simLimit} groupe(s) sur ${SF.length} affichés. La suppression traite tous les groupes du filtre, affichés ou non.</span><button class="btn" data-a="simmore">Afficher 40 de plus</button></div>`:''}`:'<p class="muted">Aucun.</p>'}</div>
   <h3>Plus gros fichiers</h3>${big.length?`<table><tr><th>Fichier</th><th class="num">Taille</th><th class="num">Date</th></tr>${big.map(f=>`<tr><td>${P(f)}</td><td class="num">${fmtSize(f.size)}</td><td class="num">${fmtDate(f.mtime)}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}`;
   $$('[data-protd]',b).forEach(x=>x.onclick=async()=>{const dirs=JSON.parse(x.dataset.protd);if(!await confirmBox(`Protéger ces dossiers comme dossiers d'applications ?<p>${dirs.map(esc).join('<br>')}</p><p class="muted">Leurs fichiers ne seront plus comptés comme doublons. Modifiable dans Paramètres.</p>`,'Protéger'))return;dirs.forEach(d=>{if(!S.settings.protect.includes(d))S.settings.protect.push(d)});save();refreshAll();toast('Dossier(s) protégé(s)')});
   const am=$('[data-a=more]',b);if(am)am.onclick=()=>{anLimit+=60;this.render(b)};
+  /* ----- semblables ----- */
+  const simSum=()=>{const l=simToDelete(simFiltered());const e=$('[data-simsum]',b);if(e)e.textContent=`${l.length} fichier(s) à supprimer · ${fmtSize(l.reduce((a,f)=>a+f.size,0))}`};simSum();
+  const sf=$('[data-simf]',b);if(sf){sf.value=simFilter;sf.onchange=()=>{simFilter=sf.value;this.render(b)}}
+  const smo=$('[data-a=simmore]',b);if(smo)smo.onclick=()=>{simLimit+=40;this.render(b)};
+  const findG=key=>simGroups().find(G=>G.key===key);
+  const onKeep=r=>()=>{const G=findG(r.dataset.simk);if(!G)return;const box=r.closest('.simt');
+    const ids=$$('[data-simk]',box).filter(x=>x.checked).map(x=>x.value);if(!ids.length){r.checked=true;return toast("Gardez au moins un exemplaire")}
+    S.keepSim=S.keepSim||{};S.keepSim[G.key]=ids;save();
+    $$('[data-simk]',box).forEach(x=>{const t=x.closest('.tile');t.classList.toggle('keep',x.checked);t.classList.toggle('drop',!x.checked);x.nextElementSibling.textContent=x.checked?'Garder':'Supprimer'});simSum()};
+  $$('[data-simall]',b).forEach(x=>x.onclick=()=>{const G=findG(x.dataset.simall);if(!G)return;S.keepSim=S.keepSim||{};
+    if(simKept(G).size===G.fs.length)delete S.keepSim[G.key];else S.keepSim[G.key]=G.fs.map(f=>f.id);save();
+    const el=x.closest('.simg');const i=$$('[data-simgrp]',b).indexOf(el);const t=document.createElement('div');t.innerHTML=simGroupHTML(G,i);const n=t.firstElementChild;el.replaceWith(n);wire(n);lazyThumbs(n);simSum()});
+  const wire=root=>{$$('[data-big]',root).forEach(x=>x.onclick=()=>{const f=S.files.find(y=>y.id===x.dataset.big);if(f)bigView(f)});
+    $$('[data-simk]',root).forEach(r=>r.onchange=onKeep(r))};
+  wire(b);lazyThumbs(b);
+  const sd=$('[data-a=simdel]',b);if(sd)sd.onclick=async()=>{const list=simToDelete(simFiltered());if(!list.length)return toast("Rien à supprimer : tout est gardé");
+    const ok=await confirmBox(`<b>Mettre à la corbeille ${list.length} fichier(s) semblable(s) non gardé(s) (${fmtSize(list.reduce((a,f)=>a+f.size,0))}) ?</b><p>Ces fichiers se <b>ressemblent</b> sans être identiques : jetez un œil aux miniatures avant de confirmer. Les fichiers cochés « Garder » restent en place.</p><p class="muted">Tout reste récupérable depuis la Corbeille ou le Journal.</p>`,"Mettre à la corbeille","danger");if(!ok)return;
+    const r=await busy(`Mise à la corbeille de ${list.length} fichier(s)…`,()=>runBatch('Nettoyage des fichiers semblables',list.map(f=>({op:'delete',id:f.id}))));
+    ask(`<b>${r.done} fichier(s) mis à la corbeille.</b>${r.errs?`<p>${r.errs} non traité(s) : ${esc(lastErr||'raison inconnue')}.</p>`:''}`,[{label:'OK',value:1,cls:'primary'}])};
+  const sc=$('[data-a=simclaude]',b);if(sc)sc.onclick=()=>exportSimForClaude(simFiltered());
   $$('[data-keepc]',b).forEach(r=>r.onchange=()=>{const key=r.dataset.keepc;const ids=$$('[data-keepc]',b).filter(x=>x.dataset.keepc===key&&x.checked).map(x=>x.value);
     if(!ids.length){r.checked=true;return toast("Gardez au moins un exemplaire")}S.keep[key]=ids;save();this.render(b)});
   $$('[data-del1]',b).forEach(x=>x.onclick=async()=>{const f=S.files.find(y=>y.id===x.dataset.del1);if(f&&await confirmBox(`Mettre à la corbeille <b>${P(f)}</b> ?`,"Mettre à la corbeille","danger"))runBatch('Corbeille : '+f.name,[{op:'delete',id:f.id}])});
@@ -642,6 +717,18 @@ VIEWS.regroup={w:720,h:520,render(b){
 }};
 
 /* ===== Échange avec Claude ===== */
+async function exportSimForClaude(GF){if(!GF.length)return toast("Aucun groupe à envoyer");
+  const tot=GF.reduce((a,G)=>a+G.fs.length,0);
+  if(!await confirmBox(`Préparer pour Claude les <b>${GF.length}</b> groupe(s) de fichiers semblables (${tot} fichiers) ?<p class="muted">Seules de petites miniatures (photos, vidéos, 1re page des PDF) et les noms, dossiers, tailles et dates sont envoyés, pas les fichiers eux-mêmes. Claude vous répond par un plan de suppression à importer dans <b>Outils › Échange avec Claude</b> ; rien n'est supprimé sans votre accord.</p>`,'Préparer'))return;
+  const o=document.createElement('div');o.id='busy';o.innerHTML='<div>Préparation…</div>';document.body.append(o);
+  const out={format:"tasso-files-semblables",version:1,date:new Date().toISOString(),appareil:"Motorola edge 2024",
+    consigne:"Pour chaque groupe de fichiers semblables, indiquer lesquels garder et lesquels supprimer (photo floue, sombre, ratée, rafale en trop, capture inutile, version moins bonne, fichier abîmé), puis répondre par un plan JSON d'actions delete.",groupes:[]};
+  let n=0;try{for(const G of GF){const k=simKept(G);const g={groupe:out.groupes.length+1,ressemblance:G.why,fichiers:[]};
+    for(const f of G.fs){if(++n%5===0){o.firstChild.textContent=`Préparation des miniatures… ${n}/${tot}`;await tick()}
+      const t=canThumb(f)?await thumbOf(f):{data:''};g.fichiers.push({id:f.id,chemin:join(f.dir,f.name),taille:f.size,date:new Date(f.mtime).toISOString().slice(0,10),dimensions:t.l?t.l+'x'+t.h:undefined,garde_actuellement:k.has(f.id),miniature:t.data||undefined})}
+    out.groupes.push(g)}}finally{o.remove()}
+  download('semblables-pour-Claude.json',JSON.stringify(out))}
+
 function buildIndex(){return{format:"tasso-files-index",version:1,date:new Date().toISOString(),appareil:"Motorola edge 2024",
   structures:S.structures.map(s=>s.name),
   fichiers:S.files.map(f=>({id:f.id,d:f.dir,n:f.name,t:f.size,m:new Date(f.mtime).toISOString().slice(0,10),h:f.hash,x:f.text?f.text.slice(0,160):undefined}))}}
@@ -809,7 +896,7 @@ async function dHash(file){try{const bm=await createImageBitmap(file);const c=do
   let h='';for(let i=0;i<64;i+=4)h+=parseInt(bits.slice(i,i+4),2).toString(16);return h}catch(e){return null}}
 async function loadList(list,label){if(!list.length)return toast("Aucun fichier reçu");
   if(S.files.length&&!await confirmBox(`Remplacer les ${S.files.length} fichiers actuellement chargés par ce dossier (${list.length} fichiers) ?`,"Remplacer"))return;
-  const out=[],ref=new Map();let n=0;
+  const out=[],ref=new Map();FREF=ref;THUMB.clear();let n=0;
   for(const f of list){const rel=f.webkitRelativePath||('Sélection/'+f.name);const dir='/'+rel.split('/').slice(0,-1).join('/');
     const r={id:uid(),dir:dir==='/'?'/':dir,name:f.name,size:f.size,mtime:f.lastModified,hash:null,hk:'taille unique',text:''};
     if(f.size<1048576&&/\.(txt|csv|md|json|html?|xml|rtf)$/i.test(f.name)){try{const t=await f.text();r.text=t.slice(0,4000);const s=textSig(t.replace(/<[^>]+>/g,' '));if(s){r.th=s.th;r.mh=s.mh}}catch(x){}}
@@ -826,7 +913,7 @@ async function loadList(list,label){if(!list.length)return toast("Aucun fichier 
     for(const r of bigs){const rep=seen[r.hash];if(!rep){seen[r.hash]=r;continue}
       if(await sameBytes(ref.get(rep.id),ref.get(r.id))){r.hk=rep.hk='octets'}else{r.hash=r.hash+'#'+r.id}}
     bigs.filter(r=>r.hk==='échantillon').forEach(r=>{if(!bigs.some(o=>o!==r&&o.hash===r.hash))r.hash=r.hash+'#'+r.id})}
-  S.files=out;S.folders=[];S.trash=[];S.journal=[];S.keep={};S.source='dossier réel (simulation)';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');
+  S.files=out;S.folders=[];S.trash=[];S.journal=[];S.keep={};S.keepSim={};S.source='dossier réel (simulation)';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');
   toast(out.length+" fichiers indexés, contenu comparé")}
 $('#pickFolder').onchange=e=>loadList([...e.target.files]);
 $('#pickFiles').onchange=e=>loadList([...e.target.files]);
@@ -899,7 +986,7 @@ async function scanTelephone(){
 function chargerScan(){let arr;try{arr=JSON.parse(Android.resultatScan())}catch(e){return toast('Résultat illisible')}
   S.files=arr.map(o=>{const r={id:uid(),dir:o.d||'/',name:o.n,size:o.t,mtime:o.m,hash:o.h||null,hk:o.h?'sha256':'taille unique',text:(o.x||'').slice(0,600)};
     if(o.x){const sg=textSig(o.x);if(sg){r.th=sg.th;r.mh=sg.mh}}if(o.dh)r.dh=o.dh;if(o.i)r.ino=o.i;return r});
-  S.folders=[];S.trash=[];S.journal=[];S.keep={};S.source='téléphone';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');openWin('analyse');
+  S.folders=[];S.trash=[];S.journal=[];S.keep={};S.keepSim={};S.source='téléphone';cur='/';selIds.clear();lastPlan=null;save();refreshAll();openWin('explorer');openWin('analyse');
   toast(S.files.length+' fichiers analysés')}
 window.tassoNatif=e=>{
   if(e.type==='scan'){if(e.etape==='progression'){const t=$('#toast');t.textContent=e.texte;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',4000)}

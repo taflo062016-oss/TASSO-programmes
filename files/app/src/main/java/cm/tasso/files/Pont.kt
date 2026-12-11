@@ -50,6 +50,8 @@ class Pont(private val a: MainActivity) {
     @JavascriptInterface fun viderCorbeille() = Fichiers.viderCorbeille()
     @JavascriptInterface fun enregistrer(nom: String, contenu: String) = Fichiers.enregistrer(nom, contenu)
 
+    @JavascriptInterface fun vignette(p: String, taille: Int) = Fichiers.vignette(p, taille)
+
     // ---------- Ouvrir, partager, imprimer ----------
     private fun uri(p: String): Uri = FileProvider.getUriForFile(a, "cm.tasso.files.fichiers", Fichiers.f(p))
     private fun mime(p: String): String =

@@ -2,6 +2,15 @@ package cm.tasso.files
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.pdf.PdfRenderer
+import android.media.ExifInterface
+import android.media.ThumbnailUtils
+import android.os.ParcelFileDescriptor
+import android.util.Base64
+import android.util.Size
+import java.io.ByteArrayOutputStream
 import android.os.Environment
 import android.system.Os
 import org.json.JSONArray
@@ -152,6 +161,45 @@ object Fichiers {
         return sb.toString()
     }
     private fun gris(c: Int) = ((c shr 16) and 255) * 0.3 + ((c shr 8) and 255) * 0.59 + (c and 255) * 0.11
+
+    // ---------- Miniatures ----------
+    private val VIDEOS = setOf("mp4", "3gp", "mkv", "webm", "mov", "avi")
+    /** Miniature JPEG (côté le plus long = t pixels) en data URL, avec la taille d'origine. */
+    fun vignette(p: String, t: Int): String = try {
+        val x = f(p); val e = ext(x.name)
+        var l = 0; var h = 0
+        var b: Bitmap? = when {
+            e in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif") -> {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(x.absolutePath, o); l = o.outWidth; h = o.outHeight
+                var s = 1
+                while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= t) s *= 2
+                var bm = BitmapFactory.decodeFile(x.absolutePath, BitmapFactory.Options().apply { inSampleSize = s })
+                if (bm != null && (e == "jpg" || e == "jpeg")) {
+                    val r = when (ExifInterface(x.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f; ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f; else -> 0f }
+                    if (r != 0f) { val m = Matrix().apply { postRotate(r) }; val rb = Bitmap.createBitmap(bm, 0, 0, bm.width, bm.height, m, true); if (rb !== bm) bm.recycle(); bm = rb }
+                }
+                bm
+            }
+            e in VIDEOS -> ThumbnailUtils.createVideoThumbnail(x, Size(t, t), null)
+            e == "pdf" -> ParcelFileDescriptor.open(x, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                PdfRenderer(fd).use { r -> r.openPage(0).use { pg ->
+                    l = pg.width; h = pg.height
+                    val k = t.toFloat() / maxOf(pg.width, pg.height)
+                    val bm = Bitmap.createBitmap(maxOf(1, (pg.width * k).toInt()), maxOf(1, (pg.height * k).toInt()), Bitmap.Config.ARGB_8888)
+                    bm.eraseColor(Color.WHITE); pg.render(bm, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); bm } } }
+            else -> null
+        }
+        if (b == null) JSONObject().put("ok", true).put("data", "").toString() else {
+            val k = t.toFloat() / maxOf(b.width, b.height)
+            if (k < 1f) { val sb = Bitmap.createScaledBitmap(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt()), true); if (sb !== b) b.recycle(); b = sb }
+            val out = ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 72, out); b.recycle()
+            JSONObject().put("ok", true).put("data", "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+                .put("l", l).put("h", h).toString()
+        }
+    } catch (e: Throwable) { echec(e.message ?: "miniature impossible") }
 
     // ---------- Opérations ----------
     private fun ok(chemin: File? = null) = JSONObject().put("ok", true).apply { if (chemin != null) put("chemin", rel(chemin)) }.toString()
