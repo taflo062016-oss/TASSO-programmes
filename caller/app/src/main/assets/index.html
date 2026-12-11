@@ -1795,7 +1795,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.52 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.53 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2143,7 +2143,7 @@ const vOperateurs = c=>{
   c.append(h("div",{class:"rangee",style:"margin-top:8px"},
     h("button",{class:"btn",onclick:()=>ajouterCodePerso(op.id)},"➕ Ajouter un code"),
     h("button",{class:"btn",onclick:()=>chercherMajCodes(true)},"🔄 Rechercher des mises à jour")),
-    h("div",{class:"astuce"},`Liste du ${new Date(L.version).toLocaleDateString("fr-FR")}. ${L.source||""}`));
+    h("div",{class:"astuce"},`Liste du ${new Date(L.version).toLocaleDateString("fr-FR")}. Une liste plus récente est recherchée automatiquement une fois par semaine${etat.codesMajT?` (dernière recherche le ${new Date(etat.codesMajT).toLocaleDateString("fr-FR")})`:""}. ${L.source||""}`));
 };
 /* Confirmation avant de composer ; les champs {Numéro}, {Montant}… sont demandés */
 function confirmerCode(opId, x){
@@ -2189,7 +2189,9 @@ async function chercherMajCodes(manuel){
   try{ const r = await fetch(URL_CODES+"?t="+Date.now(),{cache:"no-store"}); if(!r.ok) throw new Error(r.status); nouv = await r.json(); }
   catch(e){ if(manuel) toast("❌ Pas de connexion au serveur : réessayez plus tard"); return; }
   const act = listeCodes();
+  if(manuel) etat.codesMajT = Date.now();
   if(!nouv.version || nouv.version <= act.version){ if(manuel) toast("✅ La liste des numéros courts est à jour"); return; }
+  if(!manuel && (appel || document.querySelector("#voile.on"))) { etat.codesMajT = 0; return; }   // pas pendant un appel ni par-dessus une autre fenêtre : on réessaiera
   const cles = L=>{ const m=new Map(); L.operateurs.forEach(o=>o.groupes.forEach(g=>g.codes.forEach(x=>m.set(o.id+"|"+x.c, o.nom+" · "+x.d)))); return m; };
   const a=cles(act), n=cles(nouv);
   const ajouts=[...n.keys()].filter(k=>!a.has(k)), retraits=[...a.keys()].filter(k=>!n.has(k)), modifs=[...n.keys()].filter(k=>a.has(k)&&a.get(k)!==n.get(k));
@@ -3180,6 +3182,8 @@ let majManuelle = false;
 /* Proposition automatique des mises à jour, selon le réglage :
    "ouverture" = à chaque ouverture (au plus toutes les 3 h) · "jour" = une fois par jour · "jamais" = seulement par le menu */
 function majAuto(){
+  // numéros courts des opérateurs : recherche d'une liste plus récente une fois par semaine
+  if(!appel && Date.now()-(etat.codesMajT||0) > 7*86400e3){ etat.codesMajT=Date.now(); sauver(); setTimeout(()=>chercherMajCodes(false), 6000); }
   const mode = etat.reglages.majAuto || "ouverture";
   if(mode==="jamais" || appel) return;
   const maint = Date.now(), dernier = etat.majVueT || 0;
