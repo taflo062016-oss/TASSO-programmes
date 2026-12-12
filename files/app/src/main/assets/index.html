@@ -260,7 +260,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"2.3",
+  app:"TASSO' Files",version:"2.4",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Classement automatique",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -292,7 +292,7 @@ let S=null, dirty=false;
    Un nom qui commence par « / » est un dossier à la racine du téléphone ; sinon il est rangé dans le dossier de classement.
    Mots-clés : texte cherché dans le nom, le dossier ou le contenu ; « *.ext » = extension ; « re:… » = expression régulière sur le nom. */
 const STRUCT_V2=[
-  {name:"Famille/Identité, IRCC et DV",keys:["IRCC","passeport","diversity visa","re:^pe-2026","re:^po-2026"]},
+  {name:"Famille/Identité, IRCC et DV",keys:["IRCC","IMM_EE","attestation sur honneur","attestation sur l'honneur","passeport","diversity visa","photo 4x4","lettre de référence","re:^pe-2026","re:^po-2026"]},
   {name:"/Mes applications/TASSO' Files",keys:["TASSO-Files","TASSO Files","index-tasso-files","semblables-pour-Claude","plan-classement","plan-semblables"]},
   {name:"/Mes applications/TASSO' caller",keys:["TASSO-caller","TASSO caller","TASSO-Appels","appel téléphonique"]},
   {name:"/Mes applications/TASSO' Partition",keys:["tasso-partition","Logiciel partition","partition-spider","verovio","Mes Logiciels Crées/Musique"]},
@@ -307,13 +307,17 @@ const STRUCT_V2=[
   {name:"/Mes applications/Autres essais",keys:["Mes Logiciels Crées","jeu_formes_couleurs","re:^sw( \\(\\d+\\))?\\.js$","re:^manifest( \\(\\d+\\))?\\.json$","re:^1? ?index_\\d+\\.html$"]},
   {name:"DÉÏ GRACIA",keys:["DÉÏ GRACIA","DEÏ GRACIA","DEI GRACIA","DEIGRACIA","Dei Gracia","Deï Gracia","CSDG","censadeigracia","centre de santé","bul paie","district"]},
   {name:"GENAK",keys:["GENAK","Genakcons","GENAK CONSTRUCTION"]},
-  {name:"Fruity",keys:["Fruity","FRUITY TECHNOLOGY","fruitytech"]},
+  {name:"Fruity",keys:["Fruity","FRUITY TECHNOLOGY","fruitytech","VRD D3"]},
+  {name:"Justice, tribunal et succession",keys:["EXPEDITION BAF","succession","hérédité","heredite","indivision","tribunal"]},
+  {name:"Entreprises et sociétés",keys:["statuts","PV AGE","ANGE-K","EXPONENTIAL","coleps"]},
+  {name:"Marchés et soumissions",keys:["AAO ","DAO ","lettre commande","appel d'offres"]},
+  {name:"Finances et banque",keys:["Bange","bulletin moness","banque","relevé réel","releve reel","relevé bancaire","releve bancaire","relevé de compte","releve-de-compte","convention ouv cpte"]},
   {name:"Garage AUTO BISMARK",keys:["BISMARK","garage","re:^cas_tasso_"]},
   {name:"Association des promoteurs",keys:["APFS","promoteurs","association des promoteurs"]},
-  {name:"Terrains et immatriculation",keys:["titre foncier","immatriculation","Ndoumbi","dossier technique","bornage"]},
+  {name:"Terrains et immatriculation",keys:["Procuration Alex","titre foncier","immatriculation","Ndoumbi","dossier technique","bornage"]},
   {name:"Maison et construction",keys:["R+1","maison 7x10","gros oeuvre","gros œuvre","plan maison","devis quantitatif"]},
   {name:"Musique et partitions",keys:["partition","free-scores","piano","hanon","gammes","yamaha","tuto piano","style piano","*.mid","*.sty"]},
-  {name:"Logiciels et installateurs",keys:["*.exe","*.msi","*.hta"]}
+  {name:"Logiciels et installateurs",keys:["MICROSOFT Office","*.exe","*.msi","*.hta"]}
 ];
 const STRUCT_V1_NAMES=["DÉÏ GRACIA","GENAK","Fruity","Association des promoteurs","Terrains et immatriculation","Maison R+1","Applications TASSO'"];
 function defaults(){return{
@@ -887,7 +891,7 @@ VIEWS.trash={w:600,h:400,render(b){
 VIEWS.settings={w:640,h:500,render(b){const st=S.settings;
   b.innerHTML=`<h3>Règles de classement (structures et mots-clés)</h3><p class="muted">La première règle qui reconnaît un fichier l'emporte : utilisez ▲ ▼ pour l'ordre. Un mot-clé par virgule ; majuscules et accents ne comptent pas. « *.apk » = extension, « re:… » = expression régulière sur le nom. Un nom de règle qui commence par « / » est un dossier à la racine du téléphone (ex. /Mes applications/TENKALA CARE SOFTWARE) ; sinon il est créé dans le dossier de classement. Un « / » crée des sous-dossiers.</p>
   ${S.structures.map((s,i)=>`<div class="row"><button class="btn" data-up="${i}" title="Monter" ${i?'':'disabled'}>▲</button><button class="btn" data-dn="${i}" title="Descendre" ${i<S.structures.length-1?'':'disabled'}>▼</button><input type="text" data-n="${i}" value="${esc(s.name)}" style="width:230px"><input type="text" data-k="${i}" value="${esc(s.keys.join(', '))}" style="flex:1;min-width:200px"><button class="btn danger" data-del="${i}" title="Retirer">✕</button></div>`).join('')}
-  <div class="row"><button class="btn" data-a="add">+ Ajouter une règle</button><button class="btn" data-a="stdef">Ajouter les règles proposées manquantes</button></div>
+  <div class="row"><button class="btn" data-a="add">+ Ajouter une règle</button><button class="btn" data-a="stdef">Ajouter les règles et mots-clés proposés manquants</button></div>
   <h3>Dossiers jamais classés</h3><p class="muted">Un par ligne. Le classement automatique laisse leurs fichiers en place (dossiers de travail des applications, appareil photo, captures…).</p>
   <textarea id="sNoClass" rows="4" style="width:100%">${esc((st.noClass||[]).join('\n'))}</textarea>
   <label><input type="checkbox" id="sClassProt" ${st.classProt?'checked':''}> Copier aussi dans le classement les fichiers des dossiers d'applications protégés (WhatsApp…) — ils ne sont jamais déplacés</label>
@@ -907,7 +911,10 @@ VIEWS.settings={w:640,h:500,render(b){const st=S.settings;
   $('[data-a=add]',b).onclick=()=>{S.structures.push({name:'Nouvelle règle',keys:[]});save();this.render(b)};
   const mv=(i,j)=>{const a=S.structures;[a[i],a[j]]=[a[j],a[i]];save();refreshAll();this.render(b)};
   $$('[data-up]',b).forEach(x=>x.onclick=()=>mv(+x.dataset.up,+x.dataset.up-1));$$('[data-dn]',b).forEach(x=>x.onclick=()=>mv(+x.dataset.dn,+x.dataset.dn+1));
-  $('[data-a=stdef]',b).onclick=()=>{const names=S.structures.map(x=>x.name);const add=STRUCT_V2.filter(x=>!names.includes(x.name)).map(x=>({...x,keys:[...x.keys]}));if(!add.length)return toast('Toutes les règles proposées sont déjà là');S.structures=[...add.filter(x=>x.name.startsWith('/')),...S.structures,...add.filter(x=>!x.name.startsWith('/'))];save();refreshAll();this.render(b);toast(add.length+' règle(s) ajoutée(s)')};
+  $('[data-a=stdef]',b).onclick=()=>{const names=S.structures.map(x=>x.name);const add=STRUCT_V2.filter(x=>!names.includes(x.name)).map(x=>({...x,keys:[...x.keys]}));
+    /* règles déjà présentes : on leur ajoute seulement les mots-clés proposés qui manquent, sans rien retirer */
+    let nk=0;S.structures.forEach(r=>{const d=STRUCT_V2.find(x=>x.name===r.name);if(!d)return;const have=new Set(r.keys.map(k=>norm(k)));d.keys.forEach(k=>{if(!have.has(norm(k))){r.keys.push(k);nk++}})});
+    if(!add.length&&!nk)return toast('Toutes les règles et mots-clés proposés sont déjà là');S.structures=[...add.filter(x=>x.name.startsWith('/')),...S.structures,...add.filter(x=>!x.name.startsWith('/'))];save();refreshAll();this.render(b);toast(`${add.length} règle(s) et ${nk} mot(s)-clé(s) ajoutés`)};
   $('#sNoClass',b).onchange=e=>{st.noClass=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
   $('#sClassProt',b).onchange=e=>{st.classProt=e.target.checked;save();refreshAll()};
   $('#sMaj',b).value=st.majAuto||'ouverture';$('#sMaj',b).onchange=e=>{st.majAuto=e.target.value;st.majIgnoree=null;save();toast('Réglage des mises à jour enregistré')};

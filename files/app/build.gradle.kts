@@ -11,8 +11,8 @@ android {
         applicationId = "cm.tasso.files"
         minSdk = 30
         targetSdk = 34
-        versionCode = 14
-        versionName = "2.3-fr"
+        versionCode = 15
+        versionName = "2.4-fr"
     }
 
     signingConfigs {
