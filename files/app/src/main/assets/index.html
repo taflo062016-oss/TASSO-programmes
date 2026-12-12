@@ -260,7 +260,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"2.2",
+  app:"TASSO' Files",version:"2.3",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Classement automatique",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -298,17 +298,17 @@ const STRUCT_V2=[
   {name:"/Mes applications/TASSO' Partition",keys:["tasso-partition","Logiciel partition","partition-spider","verovio","Mes Logiciels Crées/Musique"]},
   {name:"/Mes applications/Arbre généalogique",keys:["arbre-tasso","arbre_genealogique","arbre-genealogique","arbre généalogique"]},
   {name:"/Mes applications/TENKALA CARE SOFTWARE",keys:["TENKALA-","TENKALA_","TENKALA CARE","TENKALA 1.","tenkala-index","TCsoftware","deigracia-gestion"]},
-  {name:"/Mes applications/Gestion scolaire",keys:["TASSO SCHOOL","gestion scolaire","gestion des écoles"]},
-  {name:"/Mes applications/Gestion d'association",keys:["GestionAssociation","Gestion association","Gestion d'association"]},
+  {name:"/Mes applications/Gestion scolaire",keys:["TASSO SCHOOL","primary-school","gestion scolaire","gestion des écoles"]},
+  {name:"/Mes applications/Gestion d'association",keys:["TONTINE","GestionAssociation","Gestion association","Gestion d'association"]},
   {name:"/Mes applications/Gestion immobilière",keys:["Gestion immobilière","Gestion-immobiliere"]},
   {name:"/Mes applications/TASSO' TypoScan",keys:["TypoScan"]},
   {name:"/Mes applications/TASSO' PDF",keys:["TASSO-PDF","TASSO PDF"]},
-  {name:"/Mes applications/TASSO' DOC-SCAN",keys:["TASSO-Windows","TASSO-GitHub","TASSO-maj","TASSO-Installateur","tasso-ia","tasso-cachet","tasso-couleur","tasso-serveur","tasso.ico","*.tsig.json","DOC-SCAN","Scanner Tasso"]},
+  {name:"/Mes applications/TASSO' DOC-SCAN",keys:["TASSO-Windows","TASSO-GitHub","TASSO-maj","TASSO-Installateur","tasso-ia","tasso-cachet","tasso-couleur","tasso-serveur","tasso.ico","re:\\.tsig( \\(\\d+\\))?\\.json$","DOC-SCAN","Scanner Tasso"]},
   {name:"/Mes applications/Autres essais",keys:["Mes Logiciels Crées","jeu_formes_couleurs","re:^sw( \\(\\d+\\))?\\.js$","re:^manifest( \\(\\d+\\))?\\.json$","re:^1? ?index_\\d+\\.html$"]},
   {name:"DÉÏ GRACIA",keys:["DÉÏ GRACIA","DEÏ GRACIA","DEI GRACIA","DEIGRACIA","Dei Gracia","Deï Gracia","CSDG","censadeigracia","centre de santé","bul paie","district"]},
   {name:"GENAK",keys:["GENAK","Genakcons","GENAK CONSTRUCTION"]},
   {name:"Fruity",keys:["Fruity","FRUITY TECHNOLOGY","fruitytech"]},
-  {name:"Garage AUTO BISMARK",keys:["BISMARK","garage"]},
+  {name:"Garage AUTO BISMARK",keys:["BISMARK","garage","re:^cas_tasso_"]},
   {name:"Association des promoteurs",keys:["APFS","promoteurs","association des promoteurs"]},
   {name:"Terrains et immatriculation",keys:["titre foncier","immatriculation","Ndoumbi","dossier technique","bornage"]},
   {name:"Maison et construction",keys:["R+1","maison 7x10","gros oeuvre","gros œuvre","plan maison","devis quantitatif"]},
@@ -438,13 +438,15 @@ function undoBatch(id){const b=S.journal.find(j=>j.id===id);if(!b||b.undone)retu
 
 /* ===== Repérage ===== */
 /* un mot-clé correspond-il ? Renvoie [où, mot-clé, dossier trouvé] — le dossier passe avant le nom, pour garder les dossiers entiers ensemble */
+/* tirets, soulignés et espaces comptent pour la même chose : « TASSO_PDF » = « TASSO-PDF » = « TASSO PDF » */
+const sep=x=>x.replace(/[-_\s]+/g,' ');
 function keyHit(f,k,n,d,t){
   if(k.startsWith('*.'))return n.endsWith(norm(k.slice(1)))?['nom',k]:null;
   if(k.startsWith('re:')){try{return new RegExp(k.slice(3),'i').test(n)?['nom',k]:null}catch(e){return null}}
-  const kk=norm(k);if(!kk)return null;
-  if(d.includes(kk)){const segs=f.dir.split('/');let pre='';for(let i=1;i<segs.length;i++){pre+='/'+segs[i];if(norm(pre).includes(kk))return['dossier',k,pre]}}
-  if(n.includes(kk))return['nom',k];
-  if(t&&t.includes(kk))return['contenu',k];return null}
+  const kk=sep(norm(k));if(!kk.trim())return null;
+  if(sep(d).includes(kk)){const segs=f.dir.split('/');let pre='';for(let i=1;i<segs.length;i++){pre+='/'+segs[i];if(sep(norm(pre)).includes(kk))return['dossier',k,pre]}}
+  if(sep(n).includes(kk))return['nom',k];
+  if(t&&sep(t).includes(kk))return['contenu',k];return null}
 function matchStructure(f,st){const hits=[];const n=norm(f.name),d=norm(f.dir),t=norm(f.text);const seen=new Set();
   for(const k of st.keys){const kk=k.startsWith('*.')||k.startsWith('re:')?k:norm(k);if(!kk||seen.has(kk))continue;seen.add(kk);const h=keyHit(f,k,n,d,t);if(h)hits.push(h)}
   hits.sort((a,b)=>(a[0]==='dossier'?0:1)-(b[0]==='dossier'?0:1)||(a[2]||'').length-(b[2]||'').length);
@@ -765,7 +767,7 @@ function buildLocalPlan(){const st=S.settings,acts=[],seen=new Set(),PR=projRoot
     if(under(f.dir,st.root)&&under(D.dest,st.root))continue;   /* déjà classé : on ne le promène pas */
     const pr=PR.find(r=>under(f.dir,r));let force=false;
     if(pr){if(!(D.pre&&under(pr,D.pre))){skip.proj++;continue}force=true}   /* projet : seulement s'il part en entier */
-    else if(isProt(f)){if(isProjFile(f)&&!inAppDir(f)&&D.pre)force=true;else if(!st.classProt){skip.prot++;continue}}
+    else if(isProt(f)){if(isProjFile(f)&&!inAppDir(f))force=true;else if(!st.classProt){skip.prot++;continue}}
     const op=isProt(f)&&!force?'copy':st.mode;
     if(!seen.has(D.dest)){seen.add(D.dest);acts.push({op:'mkdir',path:D.dest,grp:D.tgt})}
     acts.push({op,id:f.id,from:join(f.dir,f.name),to:D.dest,grp:D.tgt,force:force||undefined,size:f.size,
