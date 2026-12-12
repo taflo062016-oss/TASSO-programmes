@@ -259,7 +259,7 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"1.9",
+  app:"TASSO' Files",version:"2.0",
   explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
@@ -572,7 +572,7 @@ function similars0(){const out=[],seen=new Set();const T=S.files.filter(f=>f.mh&
   /* images : 8 morceaux de 8 bits ; deux images à 6 bits près ont au moins deux morceaux identiques */
   const ib={};I.forEach(f=>{for(let b=0;b<8;b++){const k=b+':'+f.dh.substr(b*2,2);(ib[k]=ib[k]||[]).push(f)}});
   Object.values(ib).forEach(g=>{if(g.length<2||g.length>600)return;for(let i=0;i<g.length;i++)for(let j=i+1;j<g.length;j++){const a=g[i],b=g[j];
-    if((a.hash&&a.hash===b.hash)||!pair(a,b))continue;const d=hamHex(a.dh,b.dh);if(d<=6)out.push({a,b,why:`${/\.pdf$/i.test(a.name+b.name)?'aspect':'image'} ressemblant à ${Math.round((64-d)/64*100)} %`})}});
+    if((a.hash&&a.hash===b.hash)||!pair(a,b))continue;const d=hamHex(a.dh,b.dh),pdf=/\.pdf$/i.test(a.name)||/\.pdf$/i.test(b.name);if(d<=(pdf?3:6))out.push({a,b,why:`${/\.pdf$/i.test(a.name+b.name)?'aspect':'image'} ressemblant à ${Math.round((64-d)/64*100)} %`})}});
   return out}
 const P=f=>esc(join(f.dir,f.name))+(reel()?` <a href="#" class="tag" data-open="${esc(f.id)}">ouvrir</a>`:'')+` <a href="#" class="tag" data-ren="${esc(f.id)}">renommer</a>`;
 /* ===== Miniatures (photos, vidéos, 1re page des PDF) ===== */
@@ -597,23 +597,30 @@ async function bigView(f){const p=join(f.dir,f.name);const btns=[{label:'Fermer'
 
 /* Semblables regroupés : chaque groupe réunit les fichiers liés entre eux par une ressemblance */
 let simFilter='tous',simLimit=40,bigLimit=30;const bigSel=new Set();
-function simGroups(){return memo('simg',()=>{const par={},by={},why={};const fd=x=>par[x]===x?x:(par[x]=fd(par[x]));
-  const sim=similars();sim.forEach(({a,b})=>{[a,b].forEach(f=>{if(!par[f.id]){par[f.id]=f.id;by[f.id]=f}});const ra=fd(a.id),rb=fd(b.id);if(ra!==rb)par[ra]=rb});
-  sim.forEach(x=>{const r=fd(x.a.id);(why[r]=why[r]||[]).push(x.why)});
-  const g={};Object.keys(par).forEach(id=>{const r=fd(id);(g[r]=g[r]||[]).push(by[id])});
-  return Object.entries(g).map(([r,fs])=>{fs.sort((x,y)=>(x.dir+x.name).localeCompare(y.dir+y.name));const img=fs.every(f=>f.dh);
-    const pc=why[r].map(w=>+(w.match(/(\d+) %/)||[0,0])[1]),lo=Math.min(...pc),hi=Math.max(...pc);
-    return{key:'s:'+fs.map(f=>f.id).sort().join(','),fs,img,why:(img?(fs.some(f=>/\.pdf$/i.test(f.name))?'documents visuellement proches (photo ou 1re page du PDF)':'images ressemblantes'):'texte commun')+` à ${lo===hi?lo:lo+'–'+hi} %`}})
-   .sort((a,b)=>b.fs.length-a.fs.length||b.fs.reduce((x,f)=>x+f.size,0)-a.fs.reduce((x,f)=>x+f.size,0))})}
+function simGroups(){return memo('simg',()=>{
+  /* regroupement « en étoile » : chaque groupe réunit un fichier et ceux qui lui ressemblent DIRECTEMENT,
+     pour éviter qu'une chaîne A≈B≈C≈… réunisse des documents sans rapport */
+  const adj={},by={};similars().forEach(x=>{[[x.a,x.b],[x.b,x.a]].forEach(([u,v])=>{by[u.id]=u;(adj[u.id]=adj[u.id]||[]).push({f:v,why:x.why})})});
+  const done=new Set(),out=[];
+  Object.keys(adj).sort((u,v)=>adj[v].length-adj[u].length).forEach(id=>{if(done.has(id))return;const nb=adj[id].filter(n=>!done.has(n.f.id));if(!nb.length)return;
+    done.add(id);nb.forEach(n=>done.add(n.f.id));const fs=[by[id],...nb.map(n=>n.f)];
+    fs.sort((x,y)=>(x.dir+x.name).localeCompare(y.dir+y.name));const img=fs.every(f=>f.dh),pdf=fs.some(f=>/\.pdf$/i.test(f.name));
+    const pc=nb.map(n=>+(n.why.match(/(\d+) %/)||[0,0])[1]),lo=Math.min(...pc),hi=Math.max(...pc);
+    const photos=img&&!pdf&&!fs.some(f=>/screenshot|capture/i.test(f.dir+'/'+f.name));
+    out.push({key:'s:'+fs.map(f=>f.id).sort().join(','),fs,img,photos,why:(img?(pdf?'documents d\'aspect proche (photo ou 1re page du PDF)':'images ressemblantes'):'texte commun')+` à ${lo===hi?lo:lo+'–'+hi} %`})});
+  return out.sort((a,b)=>(b.photos-a.photos)||b.fs.length-a.fs.length||b.fs.reduce((x,f)=>x+f.size,0)-a.fs.reduce((x,f)=>x+f.size,0))})}
 function simKept(G){S.keepSim=S.keepSim||{};const ids=new Set(G.fs.map(f=>f.id));const k=(S.keepSim[G.key]||[]).filter(id=>ids.has(id));if(k.length)return new Set(k);
-  const best=[...G.fs].sort(G.img?(a,b)=>b.size-a.size||a.mtime-b.mtime:(a,b)=>b.mtime-a.mtime)[0];return new Set([best.id])}
+  /* seules les rafales de photos ont un tri par défaut ; documents, textes et captures : tout est gardé tant que vous ne décochez pas */
+  if(!G.photos)return new Set(G.fs.map(f=>f.id));
+  const best=[...G.fs].sort((a,b)=>b.size-a.size||a.mtime-b.mtime)[0];return new Set([best.id])}
+function simDefaultAll(G){return !G.photos}
 function simFiltered(){const G=simGroups();return simFilter==='images'?G.filter(g=>g.img):simFilter==='textes'?G.filter(g=>!g.img):G}
 function simToDelete(GF){return GF.flatMap(G=>{const k=simKept(G);return G.fs.filter(f=>!k.has(f.id))})}
 function simTile(G,f,k){const keep=k.has(f.id);return`<div class="tile ${keep?'keep':'drop'}"><div class="thumb" data-big="${f.id}">${canThumb(f)?`<img data-th="${f.id}" alt="">`:`<span class="ico">${icone(f)}</span>`}</div>
   <label><input type="checkbox" data-simk="${esc(G.key)}" value="${f.id}" ${keep?'checked':''}> <span>${keep?'Garder':'Supprimer'}</span></label>
   <div class="tn" title="${esc(join(f.dir,f.name))}">${esc(f.name)}</div><div class="muted tm">${fmtSize(f.size)} · ${fmtDate(f.mtime)} <span class="dim"></span></div><div class="muted tm" title="${esc(f.dir)}">${esc(f.dir)}</div>
   <div class="tm"><a href="#" class="tag" data-ren="${esc(f.id)}">renommer</a></div></div>`}
-function simGroupHTML(G,i){const k=simKept(G),all=k.size===G.fs.length;return`<div class="simg" data-simgrp="${esc(G.key)}"><div class="simh"><b>Groupe ${i+1}</b><span class="muted">${G.why} · ${G.fs.length} fichiers</span>${all?'<span class="tag r">tout gardé</span>':''}<span style="flex:1"></span><button class="btn" data-simall="${esc(G.key)}">${all?'Rétablir le choix':'Tout garder'}</button></div><div class="simt">${G.fs.map(f=>simTile(G,f,k)).join('')}</div></div>`}
+function simGroupHTML(G,i){const k=simKept(G),all=k.size===G.fs.length;return`<div class="simg" data-simgrp="${esc(G.key)}"><div class="simh"><b>Groupe ${i+1}</b><span class="muted">${G.why} · ${G.fs.length} fichiers</span>${all?'<span class="tag r">tout gardé</span>':''}${G.photos?'':'<span class="tag c">à vérifier : décochez ce qui est en trop</span>'}<span style="flex:1"></span>${!all?`<button class="btn" data-simall="${esc(G.key)}">Tout garder</button>`:(G.photos&&(S.keepSim||{})[G.key])?`<button class="btn" data-simall="${esc(G.key)}">Rétablir le choix</button>`:''}</div><div class="simt">${G.fs.map(f=>simTile(G,f,k)).join('')}</div></div>`}
 
 VIEWS.analyse={w:760,h:560,render(b){
   if(!S.files.length){b.innerHTML='<div class="note">Chargez d\'abord des fichiers.</div>';return}
@@ -640,7 +647,7 @@ VIEWS.analyse={w:760,h:560,render(b){
   ${dups.length>anLimit?`<div class="row"><span class="muted">${Math.min(anLimit,dups.length)} groupe(s) sur ${dups.length} affichés. La suppression générale traite tous les groupes, affichés ou non.</span><button class="btn" data-a="more">Afficher 60 de plus</button></div>`:''}
   <h3>2. Même texte, fichiers différents</h3>${st.length?`<table><tr><th>Fichiers</th><th></th></tr>${st.map(g=>`<tr><td>${g.map(f=>`<div>${P(f)} <span class="muted">${fmtSize(f.size)} · ${fmtDate(f.mtime)}</span></div>`).join('')}</td><td>${g.map(f=>`<div><button class="btn" data-del1="${f.id}">Corbeille</button></div>`).join('')}</td></tr>`).join('')}</table>`:'<p class="muted">Aucun.</p>'}
   <div class="sec"><h3>3. Semblables (à vérifier) : ${SG.length} groupe(s), ${SG.reduce((a,G)=>a+G.fs.length,0)} fichiers</h3>${SG.length?`<div class="row stickybar"><select data-simf><option value="tous">Tous les groupes</option><option value="images">Images seulement</option><option value="textes">Textes seulement</option></select><button class="btn primary" data-a="simdel">Supprimer les non gardés…</button><button class="btn" data-a="simclaude">Faire vérifier par Claude…</button><span class="muted" style="font-size:.85em" data-simsum></span></div>
-   <p class="muted" style="font-size:.9em">Dans chaque groupe, un exemplaire est gardé d'office (pour les images, le plus lourd, souvent le plus net ; pour les textes, le plus récent). Touchez une miniature pour l'agrandir, cochez ce qu'il faut garder, puis supprimez tous les autres d'un coup. « Tout garder » met un groupe de côté.</p>
+   <p class="muted" style="font-size:.9em">Rafales de photos : un exemplaire est gardé d'office (le plus lourd, souvent le plus net), les autres sont prêts à supprimer. Documents, PDF, textes et captures d'écran : <b>tout est gardé</b> par défaut, car des documents différents (bulletins de chaque mois, pièces de chaque personne…) peuvent se ressembler ; décochez vous-même ce qui est en trop. Touchez une miniature pour l'agrandir, puis supprimez d'un coup tout ce qui n'est pas gardé.</p>
    <div data-simlist>${SF.slice(0,simLimit).map(simGroupHTML).join('')}</div>${SF.length>simLimit?`<div class="row"><span class="muted">${simLimit} groupe(s) sur ${SF.length} affichés. La suppression traite tous les groupes du filtre, affichés ou non.</span><button class="btn" data-a="simmore">Afficher 40 de plus</button></div>`:''}`:'<p class="muted">Aucun.</p>'}</div>
   <div class="sec"><h3>Plus gros fichiers (${bigAll.length} de plus de ${S.settings.bigMB} Mo, ${fmtSize(bigAll.reduce((a,f)=>a+f.size,0))})</h3>${big.length?`<div class="row stickybar"><button class="btn danger" data-a="bigdel">Mettre la sélection à la corbeille…</button><span class="muted" style="font-size:.85em" data-bigsum>Cochez les fichiers à supprimer, ou utilisez le bouton de chaque ligne.</span></div>
    <table><tr><th></th><th>Fichier</th><th class="num">Taille</th><th></th></tr>${big.map(f=>`<tr><td><input type="checkbox" data-bigc="${f.id}" ${bigSel.has(f.id)?'checked':''}></td><td><div style="display:flex;gap:6px;align-items:center"><div class="bthumb" data-big="${f.id}">${canThumb(f)?`<img data-th="${f.id}" alt="">`:`<span class="ico">${icone(f)}</span>`}</div><div style="min-width:0">${P(f)}<div class="muted" style="font-size:.85em">${fmtDate(f.mtime)}${isProt(f)?' · <span class="tag c">dossier d\'application</span>':''}</div></div></div></td><td class="num">${fmtSize(f.size)}</td><td><button class="btn danger" data-delbig="${f.id}" title="Mettre à la corbeille" aria-label="Mettre à la corbeille">🗑️</button></td></tr>`).join('')}</table>${bigAll.length>bigLimit?`<div class="row"><span class="muted">${bigLimit} sur ${bigAll.length} affichés.</span><button class="btn" data-a="bigmore">Afficher 30 de plus</button></div>`:''}`:'<p class="muted">Aucun.</p>'}</div>`;
