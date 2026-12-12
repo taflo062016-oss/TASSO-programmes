@@ -76,7 +76,7 @@ object Fichiers {
                     }
                     val e = ext(x.name)
                     try { texte(x, e)?.let { if (it.isNotBlank()) o.put("x", it) } } catch (_: Exception) { }
-                    try { if (e in IMAGES && x.length() < 25L * 1048576) dHash(x)?.let { o.put("dh", it) } } catch (_: Exception) { }
+                    try { if ((e in IMAGES || e == "pdf") && x.length() < 50L * 1048576) dHash(x)?.let { o.put("dh", it) } } catch (_: Exception) { }
                     arr.put(o)
                     n++
                     if (n % 25 == 0) progression("Lecture du contenu… $n / ${liste.size}")
@@ -140,14 +140,32 @@ object Fichiers {
         return null
     }
 
-    /** Empreinte visuelle (64 bits) : deux photos proches ont des empreintes proches. */
-    private fun dHash(x: File): String? {
+    /** Image réduite (côté le plus court ≥ t), remise à l'endroit selon l'EXIF ; pour un PDF, sa première page. */
+    private fun bitmapPour(x: File, t: Int): Bitmap? {
+        val e = ext(x.name)
+        if (e == "pdf") return ParcelFileDescriptor.open(x, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+            PdfRenderer(fd).use { r -> if (r.pageCount < 1) null else r.openPage(0).use { pg ->
+                val k = t.toFloat() / minOf(pg.width, pg.height).coerceAtLeast(1)
+                val bm = Bitmap.createBitmap(maxOf(1, (pg.width * k).toInt()), maxOf(1, (pg.height * k).toInt()), Bitmap.Config.ARGB_8888)
+                bm.eraseColor(Color.WHITE); pg.render(bm, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); bm } } }
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(x.absolutePath, o)
         if (o.outWidth <= 0 || o.outHeight <= 0) return null
         var s = 1
-        while (o.outWidth / (s * 2) >= 64 && o.outHeight / (s * 2) >= 64) s *= 2
-        val b = BitmapFactory.decodeFile(x.absolutePath, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        while (o.outWidth / (s * 2) >= t && o.outHeight / (s * 2) >= t) s *= 2
+        var bm = BitmapFactory.decodeFile(x.absolutePath, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        if (e == "jpg" || e == "jpeg") {
+            val r = try { when (ExifInterface(x.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f; ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f; else -> 0f } } catch (_: Exception) { 0f }
+            if (r != 0f) { val m = Matrix().apply { postRotate(r) }; val rb = Bitmap.createBitmap(bm, 0, 0, bm.width, bm.height, m, true); if (rb !== bm) bm.recycle(); bm = rb }
+        }
+        return bm
+    }
+
+    /** Empreinte visuelle (64 bits) : deux photos ou deux pages proches ont des empreintes proches. */
+    private fun dHash(x: File): String? {
+        val b = bitmapPour(x, 64) ?: return null
         val p = Bitmap.createScaledBitmap(b, 9, 8, true)
         val sb = StringBuilder()
         var bits = 0; var k = 0
