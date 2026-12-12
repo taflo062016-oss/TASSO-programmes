@@ -102,6 +102,7 @@ input[type=text],input[type=search],select,textarea{font:inherit;color:var(--tex
 .tag{display:inline-block;font-size:.78em;padding:0 6px;border-radius:9px;background:var(--sel);margin:1px 2px;white-space:nowrap}
 .tag.c{background:#f6e2b8;color:#5a3d00}
 .tag.r{background:#d7f0e0;color:#14532d}
+.rgg{border:1px solid var(--line);border-radius:var(--radius);margin:0 0 6px;background:var(--panel2)}.rgg summary{padding:8px;cursor:pointer;list-style:none}.rgg summary::-webkit-details-marker{display:none}.rgg summary::before{content:'▸ ';color:var(--muted)}.rgg[open] summary::before{content:'▾ '}.rgg table{margin:0 6px 6px}
 .simg{border:1px solid var(--line);border-radius:var(--radius);margin:0 0 10px;padding:6px;background:var(--panel2)}
 .simh{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-bottom:6px}
 .simt{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
@@ -224,7 +225,7 @@ body.mobile td{word-break:break-word}
     <button data-act="w:explorer">Explorateur</button>
     <button data-act="w:analyse">Analyse du stockage</button>
     <button data-act="w:reperage">Repérage par structure</button>
-    <button data-act="w:regroup">Regroupement par thème</button>
+    <button data-act="w:regroup">Classement automatique</button>
     <button data-act="w:claude">Échange avec Claude (index / plan)</button>
     <hr>
     <button data-act="w:resources">Ressources d'applications</button>
@@ -259,8 +260,8 @@ body.mobile td{word-break:break-word}
 "use strict";
 /* ===== Textes (prévu pour la traduction anglaise) ===== */
 const I18N={fr:{resources:"Ressources d'applications",
-  app:"TASSO' Files",version:"2.1",
-  explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Regroupement par thème",
+  app:"TASSO' Files",version:"2.2",
+  explorer:"Explorateur",analyse:"Analyse du stockage",reperage:"Repérage par structure",regroup:"Classement automatique",
   claude:"Échange avec Claude",journal:"Journal des opérations",trash:"Corbeille",settings:"Paramètres",guide:"Guide rapide",about:"À propos"
 }};
 const T=k=>(I18N.fr[k]||k);
@@ -287,24 +288,49 @@ const KEY='tassoFiles.v1';
 /* Dossiers des applications créées pour Florent TASSO' NDOMBOU */
 const APP_DIRS=["TCsoftware","TENKALA","TASSO-","TASSO'","TASSO Files","Logiciel partition","TASSO-PARTITION","TypoScan","Arbre généalogique","Gestion association","Gestion immobilière","Gestion scolaire","DOC-SCAN"];
 let S=null, dirty=false;
+/* Règles de classement automatique (version 2) – l'ordre compte : la première règle qui correspond l'emporte.
+   Un nom qui commence par « / » est un dossier à la racine du téléphone ; sinon il est rangé dans le dossier de classement.
+   Mots-clés : texte cherché dans le nom, le dossier ou le contenu ; « *.ext » = extension ; « re:… » = expression régulière sur le nom. */
+const STRUCT_V2=[
+  {name:"Famille/Identité, IRCC et DV",keys:["IRCC","passeport","diversity visa","re:^pe-2026","re:^po-2026"]},
+  {name:"/Mes applications/TASSO' Files",keys:["TASSO-Files","TASSO Files","index-tasso-files","semblables-pour-Claude","plan-classement","plan-semblables"]},
+  {name:"/Mes applications/TASSO' caller",keys:["TASSO-caller","TASSO caller","TASSO-Appels","appel téléphonique"]},
+  {name:"/Mes applications/TASSO' Partition",keys:["tasso-partition","Logiciel partition","partition-spider","verovio","Mes Logiciels Crées/Musique"]},
+  {name:"/Mes applications/Arbre généalogique",keys:["arbre-tasso","arbre_genealogique","arbre-genealogique","arbre généalogique"]},
+  {name:"/Mes applications/TENKALA CARE SOFTWARE",keys:["TENKALA-","TENKALA_","TENKALA CARE","TENKALA 1.","tenkala-index","TCsoftware","deigracia-gestion"]},
+  {name:"/Mes applications/Gestion scolaire",keys:["TASSO SCHOOL","gestion scolaire","gestion des écoles"]},
+  {name:"/Mes applications/Gestion d'association",keys:["GestionAssociation","Gestion association","Gestion d'association"]},
+  {name:"/Mes applications/Gestion immobilière",keys:["Gestion immobilière","Gestion-immobiliere"]},
+  {name:"/Mes applications/TASSO' TypoScan",keys:["TypoScan"]},
+  {name:"/Mes applications/TASSO' PDF",keys:["TASSO-PDF","TASSO PDF"]},
+  {name:"/Mes applications/TASSO' DOC-SCAN",keys:["TASSO-Windows","TASSO-GitHub","TASSO-maj","TASSO-Installateur","tasso-ia","tasso-cachet","tasso-couleur","tasso-serveur","tasso.ico","*.tsig.json","DOC-SCAN","Scanner Tasso"]},
+  {name:"/Mes applications/Autres essais",keys:["Mes Logiciels Crées","jeu_formes_couleurs","re:^sw( \\(\\d+\\))?\\.js$","re:^manifest( \\(\\d+\\))?\\.json$","re:^1? ?index_\\d+\\.html$"]},
+  {name:"DÉÏ GRACIA",keys:["DÉÏ GRACIA","DEÏ GRACIA","DEI GRACIA","DEIGRACIA","Dei Gracia","Deï Gracia","CSDG","censadeigracia","centre de santé","bul paie","district"]},
+  {name:"GENAK",keys:["GENAK","Genakcons","GENAK CONSTRUCTION"]},
+  {name:"Fruity",keys:["Fruity","FRUITY TECHNOLOGY","fruitytech"]},
+  {name:"Garage AUTO BISMARK",keys:["BISMARK","garage"]},
+  {name:"Association des promoteurs",keys:["APFS","promoteurs","association des promoteurs"]},
+  {name:"Terrains et immatriculation",keys:["titre foncier","immatriculation","Ndoumbi","dossier technique","bornage"]},
+  {name:"Maison et construction",keys:["R+1","maison 7x10","gros oeuvre","gros œuvre","plan maison","devis quantitatif"]},
+  {name:"Musique et partitions",keys:["partition","free-scores","piano","hanon","gammes","yamaha","tuto piano","style piano","*.mid","*.sty"]},
+  {name:"Logiciels et installateurs",keys:["*.exe","*.msi","*.hta"]}
+];
+const STRUCT_V1_NAMES=["DÉÏ GRACIA","GENAK","Fruity","Association des promoteurs","Terrains et immatriculation","Maison R+1","Applications TASSO'"];
 function defaults(){return{
   files:[],folders:[],trash:[],journal:[],source:'aucune',
-  structures:[
-    {name:"DÉÏ GRACIA",keys:["DÉÏ GRACIA","DEÏ GRACIA","DEI GRACIA","DEIGRACIA","Dei Gracia","CSDG","censadeigracia","centre de santé","bul paie","district"]},
-    {name:"GENAK",keys:["GENAK","Genakcons","GENAK CONSTRUCTION"]},
-    {name:"Fruity",keys:["Fruity","FRUITY TECHNOLOGY","fruitytech"]},
-    {name:"Association des promoteurs",keys:["APFS","promoteurs","association des promoteurs"]},
-    {name:"Terrains et immatriculation",keys:["titre foncier","immatriculation","Ndoumbi","dossier technique","bornage"]},
-    {name:"Maison R+1",keys:["R+1","maison 7x10","gros oeuvre","gros œuvre","plan maison"]},
-    {name:"Applications TASSO'",keys:["TASSO","TENKALA","apk"]}
-  ],
-  settings:{root:"/Classement",mode:"copy",byType:true,logo:"",waMonths:6,bigMB:50,protect:["/Android/data/","/Android/media/","/Android/obb/","/WhatsApp/","/Telegram/","/."],protectV:3,projFiles:["package.json","package-lock.json","*.yml","*.yaml","capacitor.config.json","capacitor.config.ts","manifest.json","build.gradle","settings.gradle","gradle.properties","tsconfig.json",".gitignore"],resKeys:["papier entête","papier en-tête","papier entete","entête","en-tête","logo","cachet","tampon","signature","modèle","template","/assets/","/ressources/","/resources/","/fonts/","/polices/"]},
+  structures:STRUCT_V2.map(x=>({...x,keys:[...x.keys]})),
+  settings:{root:"/Documents/Classement",mode:"move",noClass:["/Documents/TASSO caller","/Documents/TASSO-Files","/Android/","/DCIM/Camera","/Pictures/Screenshots","/.TASSO-Files-corbeille","/cache/"],byType:true,logo:"",waMonths:6,bigMB:50,protect:["/Android/data/","/Android/media/","/Android/obb/","/WhatsApp/","/Telegram/","/."],protectV:3,projFiles:["package.json","package-lock.json","*.yml","*.yaml","capacitor.config.json","capacitor.config.ts","manifest.json","build.gradle","settings.gradle","gradle.properties","tsconfig.json",".gitignore"],resKeys:["papier entête","papier en-tête","papier entete","entête","en-tête","logo","cachet","tampon","signature","modèle","template","/assets/","/ressources/","/resources/","/fonts/","/polices/"]},
   ui:{theme:"light",res:"normal",menubar:"top",tb:{main:{dock:"top",open:true},smart:{dock:"top",open:true}},wins:{}}
 }}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
   const d=defaults(); if(!S){S=d}else{for(const k in d)if(S[k]===undefined)S[k]=d[k];const oldV=(S.settings&&S.settings.protectV)||1;S.ui=Object.assign(d.ui,S.ui);S.settings=Object.assign(d.settings,S.settings);
   if(!(S.settings.resKeys&&S.settings.resKeys.length))S.settings.resKeys=d.settings.resKeys;
   if(!S.settings.projFiles)S.settings.projFiles=d.settings.projFiles;
+  if(!S.structV||S.structV<2){const names=(S.structures||[]).map(x=>x.name);
+    if(names.every(n=>STRUCT_V1_NAMES.includes(n)))S.structures=d.structures; /* règles d'origine jamais modifiées : on les remplace */
+    else S.structures=[...d.structures.filter(x=>!names.includes(x.name)&&x.name!=="Maison et construction"),...S.structures];
+    if(S.settings.root==='/Classement')S.settings.root='/Documents/Classement';S.settings.mode='move';S.structV=2}
+  if(!S.settings.noClass)S.settings.noClass=d.settings.noClass;
   if(oldV<3){S.settings.protect=S.settings.protect.filter(a=>!APP_DIRS.includes(a));S.settings.protectV=3}}}
 let saveTimer=null;
 /* Version des données : les calculs lourds (dossiers, doublons, semblables) sont gardés en mémoire tant qu'elle ne change pas */
@@ -411,10 +437,17 @@ function undoBatch(id){const b=S.journal.find(j=>j.id===id);if(!b||b.undone)retu
   b.undone=true;save();refreshAll();toast(errs?`Annulation partielle (${errs} erreur(s) : ${lastErr})`:"Opération annulée : "+b.label)}
 
 /* ===== Repérage ===== */
-function matchStructure(f,st){const hits=[];const n=norm(f.name),d=norm(f.dir),t=norm(f.text);
-  const seen=new Set();
-  for(const k of st.keys){const kk=norm(k);if(!kk||seen.has(kk))continue;seen.add(kk);
-    if(n.includes(kk))hits.push(['nom',k]);else if(d.includes(kk))hits.push(['dossier',k]);else if(t&&t.includes(kk))hits.push(['contenu',k])}
+/* un mot-clé correspond-il ? Renvoie [où, mot-clé, dossier trouvé] — le dossier passe avant le nom, pour garder les dossiers entiers ensemble */
+function keyHit(f,k,n,d,t){
+  if(k.startsWith('*.'))return n.endsWith(norm(k.slice(1)))?['nom',k]:null;
+  if(k.startsWith('re:')){try{return new RegExp(k.slice(3),'i').test(n)?['nom',k]:null}catch(e){return null}}
+  const kk=norm(k);if(!kk)return null;
+  if(d.includes(kk)){const segs=f.dir.split('/');let pre='';for(let i=1;i<segs.length;i++){pre+='/'+segs[i];if(norm(pre).includes(kk))return['dossier',k,pre]}}
+  if(n.includes(kk))return['nom',k];
+  if(t&&t.includes(kk))return['contenu',k];return null}
+function matchStructure(f,st){const hits=[];const n=norm(f.name),d=norm(f.dir),t=norm(f.text);const seen=new Set();
+  for(const k of st.keys){const kk=k.startsWith('*.')||k.startsWith('re:')?k:norm(k);if(!kk||seen.has(kk))continue;seen.add(kk);const h=keyHit(f,k,n,d,t);if(h)hits.push(h)}
+  hits.sort((a,b)=>(a[0]==='dossier'?0:1)-(b[0]==='dossier'?0:1)||(a[2]||'').length-(b[2]||'').length);
   return hits}
 function classify(f){const m=memo('cls',()=>new Map());if(m.has(f.id))return m.get(f.id);const r=classify0(f);m.set(f.id,r);return r}
 function classify0(f){for(const st of S.structures){const h=matchStructure(f,st);if(h.length)return{st:st.name,hits:h}}return null}
@@ -711,28 +744,70 @@ VIEWS.reperage={w:720,h:500,render(b){
 
 /* ===== Regroupement ===== */
 let lastPlan=null;
-function buildLocalPlan(){const st=S.settings,acts=[],seen=new Set();
-  for(const f of S.files){if(f.dir.startsWith(st.root+'/')||f.dir===st.root)continue;const c=classify(f);if(!c)continue;
-    const dest=st.root+'/'+c.st+(st.byType?'/'+kind(f.name):'');if(!seen.has(dest)){seen.add(dest);acts.push({op:'mkdir',path:dest})}
-    const prot=isProt(f);acts.push({op:prot?'copy':st.mode,id:f.id,from:join(f.dir,f.name),to:dest,why:c.hits.map(h=>h[0]+' : '+h[1]).join(', ')+(prot&&st.mode==='move'?' · dossier d\'application : copié, pas déplacé':'')})}
-  return{source:'Règles locales TASSO\' Files',actions:acts}}
-VIEWS.regroup={w:720,h:520,render(b){
+/* dossiers de projets (contenant package.json, build.gradle…) : on ne les découpe jamais */
+const STRONG=['package.json','tsconfig.json','capacitor.config.json','capacitor.config.ts','build.gradle','build.gradle.kts','settings.gradle','settings.gradle.kts','gradlew','pubspec.yaml','cargo.toml','pom.xml'];
+function projRoots(){return memo('proj',()=>{const c={};S.files.forEach(f=>{if(STRONG.includes(f.name.toLowerCase()))c[f.dir]=(c[f.dir]||0)+1});
+  /* un vrai projet a au moins deux fichiers de structure (ex. package.json + tsconfig.json) */
+  return Object.keys(c).filter(d=>c[d]>=2)})}
+const under=(dir,root)=>dir===root||dir.startsWith(root==='/'?'/':root+'/');
+const cleanSeg=p=>p.split('/').map(x=>x.trim()).join('/');
+function ruleTarget(name){return name.startsWith('/')?cleanSeg(name):S.settings.root+'/'+cleanSeg(name)}
+function destOf(f,c){const st=S.settings,tgt=ruleTarget(c.st),h=c.hits[0];
+  if(h[0]==='dossier'&&h[2]){const pre=h[2],seg=base(pre).trim(),rel=cleanSeg(f.dir.slice(pre.length));
+    return{dest:tgt+(norm(seg)===norm(base(tgt))&&!projRoots().includes(pre)?'':'/'+seg)+rel,pre,tgt}}
+  return{dest:tgt+(st.byType&&!c.st.startsWith('/')?'/'+kind(f.name):''),tgt}}
+function buildLocalPlan(){const st=S.settings,acts=[],seen=new Set(),PR=projRoots(),NC=(st.noClass||[]).filter(Boolean);
+  const skip={prot:0,proj:0,nc:0};
+  for(const f of S.files){if(isHidden(f)||/^\.trashed-/i.test(f.name))continue;
+    const dl=(f.dir+'/').toLowerCase();if(NC.some(x=>{x=x.toLowerCase();return x.startsWith('/')&&!x.startsWith('/.')?dl.startsWith(x.endsWith('/')?x:x+'/'):dl.includes(x)})){skip.nc++;continue}
+    const c=classify(f);if(!c)continue;const D=destOf(f,c);
+    if(f.dir===D.dest)continue;
+    if(under(f.dir,st.root)&&under(D.dest,st.root))continue;   /* déjà classé : on ne le promène pas */
+    const pr=PR.find(r=>under(f.dir,r));let force=false;
+    if(pr){if(!(D.pre&&under(pr,D.pre))){skip.proj++;continue}force=true}   /* projet : seulement s'il part en entier */
+    else if(isProt(f)){if(isProjFile(f)&&!inAppDir(f)&&D.pre)force=true;else if(!st.classProt){skip.prot++;continue}}
+    const op=isProt(f)&&!force?'copy':st.mode;
+    if(!seen.has(D.dest)){seen.add(D.dest);acts.push({op:'mkdir',path:D.dest,grp:D.tgt})}
+    acts.push({op,id:f.id,from:join(f.dir,f.name),to:D.dest,grp:D.tgt,force:force||undefined,size:f.size,
+      why:c.hits.slice(0,3).map(h=>h[0]+' : '+h[1]).join(', ')+(op==='copy'&&st.mode==='move'?' · dossier d\'application : copié, pas déplacé':'')})}
+  return{source:'Classement automatique (règles de TASSO\' Files)',actions:acts,skip}}
+/* après un déplacement : retirer les dossiers d'origine devenus vides */
+function cleanEmptyDirs(dirs){const keep=new Set(['/','/Download','/Documents','/DCIM','/Pictures','/Music','/Movies','/Android',S.settings.root]);let n=0;
+  const all=new Set();dirs.forEach(d=>{let p=d;while(p&&!keep.has(p)&&p!=='/'){all.add(p);p=parent(p)}});
+  [...all].sort((a,b)=>b.split('/').length-a.split('/').length).forEach(d=>{if(S.files.some(f=>under(f.dir,d))||S.trash.some(t=>false))return;
+    if(S.folders.some(x=>x!==d&&under(x,d)))return;try{if(reel())N('supprimerDossierVide',d)}catch(e){return}S.folders=S.folders.filter(x=>x!==d);n++});
+  if(n)save();return n}
+let rgOff=new Set();
+VIEWS.regroup={w:720,h:560,render(b){
   const st=S.settings;const plan=lastPlan||buildLocalPlan();
-  const moves=plan.actions.filter(a=>a.op!=='mkdir');const dirs=plan.actions.filter(a=>a.op==='mkdir');
-  b.innerHTML=`${lastPlan?'':`<div class="row"><label>Dossier de classement <input type="text" id="rgRoot" value="${esc(st.root)}" style="width:160px"></label>
-   <label><select id="rgMode"><option value="copy" ${st.mode==='copy'?'selected':''}>Copier (l'original reste en place)</option><option value="move" ${st.mode==='move'?'selected':''}>Déplacer (l'original est retiré)</option></select></label>
-   <label><input type="checkbox" id="rgType" ${st.byType?'checked':''}> Sous-dossiers par type</label></div>`}
-   <div class="note">Plan proposé par : <b>${esc(plan.source)}</b>. ${lastPlan?'<button class="btn" data-a="local">Revenir au plan des règles locales</button>':'Pour un classement par thèmes plus fin, exportez l\'index vers Claude (Outils › Échange avec Claude) puis importez son plan.'}</div>
-   <div class="row stickybar"><span><b>${dirs.length}</b> dossier(s) à créer, <b>${moves.length}</b> fichier(s) à ${lastPlan?'traiter (actions fixées par le plan)':(st.mode==='copy'?'copier':'déplacer')}.</span><button class="btn primary" data-a="apply">Appliquer ce plan…</button></div>
-   <table class="nosticky"><tr><th>Fichier</th><th>Action</th><th>Destination</th></tr>${moves.map(a=>{const f=a.id?S.files.find(x=>x.id===a.id):findPath(a.from);return`<tr><td>${esc(f?f.name:a.from||a.path)}${a.why?`<div class="muted" style="font-size:.85em">${esc(a.why)}</div>`:''}</td><td>${{copy:'Copier',move:'Déplacer',delete:'Corbeille',rename:'Renommer'}[a.op]||a.op}</td><td>${esc(a.to||a.name||'')}</td></tr>`}).join('')||'<tr><td colspan="3" class="muted">Rien à regrouper.</td></tr>'}</table>
-`;
-  if(!lastPlan){$('#rgRoot',b).onchange=e=>{st.root=e.target.value.replace(/\/+$/,'')||'/Classement';if(!st.root.startsWith('/'))st.root='/'+st.root;save();this.render(b)};
+  const grpOf=x=>x.grp||(x.op==='mkdir'?x.path:x.to||x.path||'Autres').split('/').slice(0,4).join('/');
+  const G=new Map();plan.actions.forEach(x=>{const g=grpOf(x);if(!G.has(g))G.set(g,{name:g,dirs:[],ops:[]});(x.op==='mkdir'?G.get(g).dirs:G.get(g).ops).push(x)});
+  const groups=[...G.values()].filter(g=>g.ops.length).sort((x,y)=>x.name.localeCompare(y.name,'fr'));
+  const on=groups.filter(g=>!rgOff.has(g.name)),nOps=on.reduce((a,g)=>a+g.ops.length,0);
+  const fsize=x=>{const f=x.id?S.files.find(y=>y.id===x.id):findPath(x.from||x.path);return f?f.size:0};
+  const opName={copy:'Copier',move:'Déplacer',delete:'Corbeille',rename:'Renommer'};
+  const sk=plan.skip;
+  b.innerHTML=`${lastPlan?'':`<div class="row"><label>Dossier de classement <input type="text" id="rgRoot" value="${esc(st.root)}" style="width:180px"></label>
+   <label><select id="rgMode"><option value="move" ${st.mode==='move'?'selected':''}>Déplacer (réorganiser, sans doubler la place)</option><option value="copy" ${st.mode==='copy'?'selected':''}>Copier (l'original reste en place)</option></select></label>
+   <label><input type="checkbox" id="rgType" ${st.byType?'checked':''}> Sous-dossiers par type</label>
+   <button class="btn" data-a="rules">Modifier les règles…</button></div>`}
+   <div class="note">Plan : <b>${esc(plan.source)}</b>. ${lastPlan?'<button class="btn" data-a="local">Revenir au classement automatique</button>':`Chaque fichier va dans le dossier de la première règle qui le reconnaît (nom, dossier ou contenu). Un dossier reconnu part <b>en entier</b>, avec ses sous-dossiers. Les règles « / » créent un dossier à la racine, par exemple <b>/Mes applications</b>.${sk?` Laissés en place : ${sk.nc} dans les dossiers exclus, ${sk.prot} dans des dossiers d'applications, ${sk.proj} dans des projets en cours.`:''}`}</div>
+   <div class="row stickybar"><span><b>${on.length}</b> dossier(s) de destination, <b>${nOps}</b> fichier(s) à traiter.</span><button class="btn primary" data-a="apply">Appliquer ce plan…</button><button class="btn" data-a="allon">Tout cocher</button><button class="btn" data-a="alloff">Tout décocher</button></div>
+   ${groups.length?groups.map((g,i)=>`<details class="rgg"><summary><input type="checkbox" data-rg="${i}" ${rgOff.has(g.name)?'':'checked'}> <b>${esc(g.name)}</b> <span class="muted">· ${g.ops.length} fichier(s) · ${fmtSize(g.ops.reduce((a,x)=>a+(x.size||fsize(x)),0))}</span></summary>
+     <table class="nosticky"><tr><th>Fichier</th><th>Action</th><th>Vers</th></tr>${g.ops.slice(0,300).map(x=>{const f=x.id?S.files.find(y=>y.id===x.id):findPath(x.from||x.path);return`<tr><td>${esc(f?f.name:x.from||x.path)}<div class="muted" style="font-size:.8em">${esc(f?f.dir:'')}${x.why?' · '+esc(x.why):''}</div></td><td>${opName[x.op]||x.op}</td><td style="font-size:.85em">${esc((x.to||'').slice(g.name.length)||'.')}</td></tr>`}).join('')}</table>${g.ops.length>300?`<p class="muted">… et ${g.ops.length-300} autre(s).</p>`:''}</details>`).join(''):'<p class="muted">Rien à classer : tous les fichiers reconnus sont déjà à leur place.</p>'}`;
+  if(!lastPlan){$('#rgRoot',b).onchange=e=>{st.root=e.target.value.replace(/\/+$/,'')||'/Documents/Classement';if(!st.root.startsWith('/'))st.root='/'+st.root;save();this.render(b)};
   $('#rgMode',b).onchange=e=>{st.mode=e.target.value;save();this.render(b)};
-  $('#rgType',b).onchange=e=>{st.byType=e.target.checked;save();this.render(b)}}
-  const l=$('[data-a=local]',b);if(l)l.onclick=()=>{lastPlan=null;this.render(b)};
-  $('[data-a=apply]',b).onclick=async()=>{if(!moves.length&&!dirs.length)return toast("Rien à appliquer");
-    if(!await confirmBox(`Appliquer le plan : ${dirs.length} dossier(s) créés, ${moves.length} opération(s) sur des fichiers ?<p class="muted">Tout est inscrit au Journal et peut être annulé.</p>`,"Appliquer"))return;
-    const r=await busy('Application du plan…',()=>runBatch('Regroupement – '+plan.source,plan.actions));lastPlan=null;toast(`${r.done} opération(s) faite(s)${r.errs?', '+r.errs+' ignorée(s) (fichiers introuvables ou dossiers d\'applications)':''}`)};
+  $('#rgType',b).onchange=e=>{st.byType=e.target.checked;save();this.render(b)};
+  $('[data-a=rules]',b).onclick=()=>openWin('settings')}
+  $$('[data-rg]',b).forEach(x=>{x.onclick=e=>e.stopPropagation();x.onchange=()=>{const n=groups[x.dataset.rg].name;x.checked?rgOff.delete(n):rgOff.add(n);this.render(b)}});
+  $('[data-a=allon]',b).onclick=()=>{rgOff.clear();this.render(b)};$('[data-a=alloff]',b).onclick=()=>{groups.forEach(g=>rgOff.add(g.name));this.render(b)};
+  const l=$('[data-a=local]',b);if(l)l.onclick=()=>{lastPlan=null;rgOff.clear();this.render(b)};
+  $('[data-a=apply]',b).onclick=async()=>{const acts=plan.actions.filter(x=>!rgOff.has(grpOf(x)));const ops=acts.filter(x=>x.op!=='mkdir');if(!ops.length)return toast("Cochez au moins un dossier de destination");
+    const nm=ops.filter(x=>x.op==='move').length;
+    if(!await confirmBox(`Appliquer le plan sur <b>${ops.length}</b> fichier(s), vers ${on.length} dossier(s) ?${nm?`<p>${nm} fichier(s) seront <b>déplacés</b> : ils quitteront leur dossier actuel. Les dossiers d'origine devenus vides seront retirés.</p>`:''}<p class="muted">Tout est inscrit au Journal et peut être annulé d'un geste.</p>`,"Appliquer"))return;
+    const src=ops.filter(x=>x.op==='move').map(x=>{const f=x.id?S.files.find(y=>y.id===x.id):findPath(x.from);return f?f.dir:null}).filter(Boolean);
+    const r=await busy(`Classement de ${ops.length} fichier(s)…`,()=>runBatch('Classement – '+plan.source,acts));const ne=cleanEmptyDirs([...new Set(src)]);
+    lastPlan=null;rgOff.clear();refreshAll();toast(`${r.done} opération(s) faite(s)${ne?`, ${ne} dossier(s) vide(s) retiré(s)`:''}${r.errs?`, ${r.errs} ignorée(s) (${lastErr||'fichiers introuvables'})`:''}`)};
 }};
 
 /* ===== Échange avec Claude ===== */
@@ -808,9 +883,12 @@ VIEWS.trash={w:600,h:400,render(b){
 
 /* ===== Paramètres ===== */
 VIEWS.settings={w:640,h:500,render(b){const st=S.settings;
-  b.innerHTML=`<h3>Structures et mots-clés</h3><p class="muted">Un mot-clé par virgule. Majuscules et accents ne comptent pas.</p>
-  ${S.structures.map((s,i)=>`<div class="row"><input type="text" data-n="${i}" value="${esc(s.name)}" style="width:190px"><input type="text" data-k="${i}" value="${esc(s.keys.join(', '))}" style="flex:1;min-width:200px"><button class="btn danger" data-del="${i}" title="Retirer">✕</button></div>`).join('')}
-  <div class="row"><button class="btn" data-a="add">+ Ajouter une structure</button></div>
+  b.innerHTML=`<h3>Règles de classement (structures et mots-clés)</h3><p class="muted">La première règle qui reconnaît un fichier l'emporte : utilisez ▲ ▼ pour l'ordre. Un mot-clé par virgule ; majuscules et accents ne comptent pas. « *.apk » = extension, « re:… » = expression régulière sur le nom. Un nom de règle qui commence par « / » est un dossier à la racine du téléphone (ex. /Mes applications/TENKALA CARE SOFTWARE) ; sinon il est créé dans le dossier de classement. Un « / » crée des sous-dossiers.</p>
+  ${S.structures.map((s,i)=>`<div class="row"><button class="btn" data-up="${i}" title="Monter" ${i?'':'disabled'}>▲</button><button class="btn" data-dn="${i}" title="Descendre" ${i<S.structures.length-1?'':'disabled'}>▼</button><input type="text" data-n="${i}" value="${esc(s.name)}" style="width:230px"><input type="text" data-k="${i}" value="${esc(s.keys.join(', '))}" style="flex:1;min-width:200px"><button class="btn danger" data-del="${i}" title="Retirer">✕</button></div>`).join('')}
+  <div class="row"><button class="btn" data-a="add">+ Ajouter une règle</button><button class="btn" data-a="stdef">Ajouter les règles proposées manquantes</button></div>
+  <h3>Dossiers jamais classés</h3><p class="muted">Un par ligne. Le classement automatique laisse leurs fichiers en place (dossiers de travail des applications, appareil photo, captures…).</p>
+  <textarea id="sNoClass" rows="4" style="width:100%">${esc((st.noClass||[]).join('\n'))}</textarea>
+  <label><input type="checkbox" id="sClassProt" ${st.classProt?'checked':''}> Copier aussi dans le classement les fichiers des dossiers d'applications protégés (WhatsApp…) — ils ne sont jamais déplacés</label>
   <h3>Dossiers d'applications protégés</h3><p class="muted">Un par ligne. Leurs fichiers ne sont jamais comptés comme doublons, ni déplacés ou supprimés par un plan. Ajoutez par exemple les dossiers de vos logiciels (TCsoftware, Logiciel partition…).</p>
   <textarea id="sProt" rows="5" style="width:100%">${esc((st.protect||[]).join('\n'))}</textarea>
   <h3>Fichiers de structure des projets</h3><p class="muted">Un par ligne (nom exact ou *.extension). Jamais comptés comme doublons.</p>
@@ -824,7 +902,12 @@ VIEWS.settings={w:640,h:500,render(b){const st=S.settings;
   $$('[data-n]',b).forEach(x=>x.onchange=()=>{S.structures[x.dataset.n].name=x.value.trim()||'Sans nom';save();refreshAll()});
   $$('[data-k]',b).forEach(x=>x.onchange=()=>{S.structures[x.dataset.k].keys=x.value.split(',').map(s=>s.trim()).filter(Boolean);save();refreshAll()});
   $$('[data-del]',b).forEach(x=>x.onclick=async()=>{if(await confirmBox(`Retirer la structure « ${esc(S.structures[x.dataset.del].name)} » ? (les fichiers ne sont pas touchés)`,"Retirer","danger")){S.structures.splice(x.dataset.del,1);save();refreshAll()}});
-  $('[data-a=add]',b).onclick=()=>{S.structures.push({name:'Nouvelle structure',keys:[]});save();this.render(b)};
+  $('[data-a=add]',b).onclick=()=>{S.structures.push({name:'Nouvelle règle',keys:[]});save();this.render(b)};
+  const mv=(i,j)=>{const a=S.structures;[a[i],a[j]]=[a[j],a[i]];save();refreshAll();this.render(b)};
+  $$('[data-up]',b).forEach(x=>x.onclick=()=>mv(+x.dataset.up,+x.dataset.up-1));$$('[data-dn]',b).forEach(x=>x.onclick=()=>mv(+x.dataset.dn,+x.dataset.dn+1));
+  $('[data-a=stdef]',b).onclick=()=>{const names=S.structures.map(x=>x.name);const add=STRUCT_V2.filter(x=>!names.includes(x.name)).map(x=>({...x,keys:[...x.keys]}));if(!add.length)return toast('Toutes les règles proposées sont déjà là');S.structures=[...add.filter(x=>x.name.startsWith('/')),...S.structures,...add.filter(x=>!x.name.startsWith('/'))];save();refreshAll();this.render(b);toast(add.length+' règle(s) ajoutée(s)')};
+  $('#sNoClass',b).onchange=e=>{st.noClass=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
+  $('#sClassProt',b).onchange=e=>{st.classProt=e.target.checked;save();refreshAll()};
   $('#sMaj',b).value=st.majAuto||'ouverture';$('#sMaj',b).onchange=e=>{st.majAuto=e.target.value;st.majIgnoree=null;save();toast('Réglage des mises à jour enregistré')};
   $('[data-a=majnow]',b).onclick=()=>verifierMaj(true);
   $('#sProj',b).onchange=e=>{st.projFiles=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);save();refreshAll()};
@@ -858,7 +941,7 @@ VIEWS.about={w:520,h:420,render(b){b.innerHTML=`<h3>TASSO' Files</h3>
 /* ===== Barres d'outils ===== */
 const TOOLBARS={
  main:{name:"Fichiers",items:[["openFolder","open","Ouvrir un dossier du téléphone"],["w:explorer","folder","Explorateur"],["newFolder","newf","Nouveau dossier"],["copy","copy","Copier"],["cut","cut","Couper"],["paste","paste","Coller"],["rename","rename","Renommer"],["del","del","Supprimer (corbeille)"],["undo","undo","Annuler la dernière opération"]]},
- smart:{name:"Intelligence",items:[["w:analyse","chart","Analyse du stockage"],["w:reperage","search","Repérage par structure"],["w:regroup","group","Regroupement par thème"],["exportIndex","export","Exporter l'index pour Claude"],["importPlan","import","Importer un plan d'actions"],["w:journal","journal","Journal des opérations"],["print","print","Imprimer le rapport"]]}
+ smart:{name:"Intelligence",items:[["w:analyse","chart","Analyse du stockage"],["w:reperage","search","Repérage par structure"],["w:regroup","group","Classement automatique"],["exportIndex","export","Exporter l'index pour Claude"],["importPlan","import","Importer un plan d'actions"],["w:journal","journal","Journal des opérations"],["print","print","Imprimer le rapport"]]}
 };
 function buildToolbars(){$$('.toolbar').forEach(t=>t.remove());
   for(const[id,tb]of Object.entries(TOOLBARS)){const st=S.ui.tb[id];if(!st.open)continue;
