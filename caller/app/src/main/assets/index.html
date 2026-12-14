@@ -325,6 +325,9 @@ input.ecran-num:focus{border-bottom-color:var(--accent)}
 .pastilleFav{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:2px 0;color:var(--texte);min-width:0}
 .rondFav{width:52px;height:52px;border-radius:50%;border:2px solid var(--accent2);background:var(--surface2);overflow:hidden;display:grid;place-items:center;flex:none}
 .rondFav img{width:100%;height:100%;object-fit:cover}
+.pastilleFav .rondFav{position:relative}
+.pastilleFav.charge .rondFav{animation:chargeFav 2s linear forwards}
+@keyframes chargeFav{from{box-shadow:0 0 0 0 #43a047}to{box-shadow:0 0 0 6px #43a047}}
 .pastilleFav.vide .rondFav{border-style:dashed;opacity:.7}
 .plusFav{font-size:24px;color:var(--texte2)}
 .nomFav{font-size:.75em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1480,9 +1483,14 @@ function pastilleFavori(f, i, enReglage){
   else rond.append(h("span",{class:"plusFav"},"+"));
   const nom = f ? (contactParNum(f.num)?.nom || f.nom || f.num) : "Ajouter";
   const b = h("button",{class:"pastilleFav"+(f?"":" vide"),title:f?`${nom} · ${f.num}`:"Définir un favori",
-    onclick:()=>{ if(enReglage || !f) return choisirFavori(i); const k=contactParNum(f.num); demarrerAppel(k?k.id:null, f.num, "sortant"); }},
+    onclick:()=>{ if(enReglage || !f) return choisirFavori(i); toast("Maintenez le doigt 2 secondes sur "+nom+" pour appeler"); }},
     rond, h("span",{class:"nomFav"}, nom));
-  if(!enReglage) appuiLong(b, ()=>reglerFavoris());
+  if(!enReglage && f){
+    // contre les appels accidentels : l'appel ne part qu'après 2 secondes d'appui ; l'anneau se remplit pendant l'attente
+    const go=()=>b.classList.add("charge"), stop=()=>b.classList.remove("charge");
+    b.addEventListener("pointerdown",go); ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,stop));
+    appuiLong(b, ()=>{ stop(); const k=contactParNum(f.num); demarrerAppel(k?k.id:null, f.num, "sortant"); }, 2000);
+  }
   return b;
 }
 function barreFavoris(){
@@ -1524,7 +1532,7 @@ function reglerFavoris(){
       x ? h("button",{class:"btn rouge",title:"Supprimer",onclick:()=>{ f[i]=null; sauver(); dess(); rafraichir("clavier"); }},"🗑️") : "")));
   };
   dess();
-  dialogue(h("h3",{},"⭐ Favoris du clavier"), h("div",{class:"astuce"},"Touchez une pastille du clavier pour appeler ; appui long ou ⋯ pour revenir ici."), z,
+  dialogue(h("h3",{},"⭐ Favoris du clavier"), h("div",{class:"astuce"},"Sur le clavier, maintenez une pastille 2 secondes pour appeler ; ⋯ pour revenir ici."), z,
     h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn p",onclick:fermerDlg},"Fermer")));
 }
 
@@ -2063,7 +2071,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.61 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.62 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
