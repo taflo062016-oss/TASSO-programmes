@@ -165,6 +165,7 @@ body.apk .web-only{display:none!important}
       <div class="mi" data-act="home"><span>🏠 Accueil</span></div>
       <div class="mi" data-act="general"><span>📚 Journal général (toutes les SIM)</span></div>
       <div class="mi" data-act="journal"><span>📒 Journal de la SIM / vue choisie</span></div>
+      <div class="mi" data-act="bilan"><span>⚖️ Bilan des entrées et sorties</span></div>
       <div class="mi" data-act="stats"><span>📊 Résumé mensuel</span></div>
       <div class="mi" data-act="contacts"><span>👥 Correspondants</span></div>
       <div class="mi" data-act="unrec"><span>❓ SMS non reconnus</span></div>
@@ -217,6 +218,7 @@ body.apk .web-only{display:none!important}
   <button class="tb" data-act="addManual" title="Nouvelle opération manuelle">➕</button>
   <span class="tsep"></span>
   <button class="tb" data-act="journal" title="Journal des transactions">📒</button>
+  <button class="tb" data-act="bilan" title="Bilan : entrées, sorties, frais et contrôle du solde réel">⚖️</button>
   <button class="tb" data-act="stats" title="Résumé mensuel">📊</button>
   <button class="tb" data-act="contacts" title="Correspondants">👥</button>
   <button class="tb" data-act="check" title="Vérifier les soldes">🧮</button>
@@ -251,7 +253,7 @@ body.apk .web-only{display:none!important}
    Conçu, vérifié et approuvé par : NKENLIFACK Florent TASSO' NDOMBOU
    Code écrit avec Claude (Anthropic)
    ===================================================================== */
-const APP = {name:"TASSO' MoMo Journal", version:"0.8.0", date:"14/12/2026"};
+const APP = {name:"TASSO' MoMo Journal", version:"0.9.0", date:"14/12/2026"};
 
 /* ---------- textes (préparé pour la version anglaise) ---------- */
 const I18N = {fr:{m_file:"Fichier"}, en:{m_file:"File"}};
@@ -394,7 +396,9 @@ function parseSMS(body, smsDate){
     const dm=inside.match(/^\+?(\d[\d\s]{7,14})\s*(.*)$/);
     if(dm){r.number=normNum(dm[1]);const other=cleanName(dm[2]);
       if(other){const a=noAcc(other),b2=noAcc(name);
-        if(b2.includes(a)||a.includes(b2)){r.party=other;}   // même personne écrite deux fois (ex. « … INASCO »)
+        if(b2.includes(a)||a.includes(b2)){r.party=other;
+          // nom du compte = nom du titulaire + nom de commerce (ex. « … KAMGANG INASCO ») : compte d'agent → dépôt
+          if(b2.length>a.length+2){r.agentHint=true;r.agentShop=cleanName(name.slice(name.toUpperCase().indexOf(other.toUpperCase())+other.length)||name);}}
         else {r.party=other;r.via=name;}}
       else r.party=name;}
     else {r.party=name; r.via=cleanName(inside);}
@@ -411,6 +415,7 @@ function parseSMS(body, smsDate){
     note=`Transfert international${g("OCountry")?" – "+g("OCountry"):""}${g("OAmt")?" – "+g("OAmt")+" "+g("OCurrency"):""}`;
   } else if(msg && msg.trim()) note=msg.trim();
   if(r.ref) note=(note?note+" · ":"")+"Réf. "+r.ref;
+  if(r.agentHint&&r.type==="reception"){r.type="depot";r.dir="in";note=(note?note+" · ":"")+"Dépôt chez l'agent"+(r.agentShop?" ("+r.agentShop+")":"");}
   r.note=note; r.category="";
   r.date=parseDate(core)||smsDate||Date.now();
   return r;
@@ -448,7 +453,15 @@ function splitBenef(x){
   x.grossAmount=A;x.benefFee=A-pick;x.amount=pick;x.fees=fs+x.benefFee;
 }
 function feeSplit(x){const tax=Math.min(x.fees||0,taxOf(x));const b=x.benefFee||0;return {tax,benef:b,op:(x.fees||0)-tax-b};}
+/* Correspondant marqué « agent MoMo » : ce qu'il envoie est un dépôt (réglable dans Correspondants) */
+function applyAgents(){
+  S.agents=S.agents||{};
+  for(const x of TX){if(x.edited||!(x.type==="reception"||x.type==="depot"))continue;
+    const v=S.agents[partyKey(x)];const dep=v===undefined?!!x.agentHint:v;
+    x.type=dep?"depot":"reception";x.dir="in";}
+}
 function computeFees(){
+  applyAgents();
   TX.forEach(splitBenef);
   for(const sim of S.sims){
     const l=TX.filter(x=>x.sim===sim.id).sort((a,b)=>a.date-b.date);let prev=null;
@@ -673,6 +686,7 @@ async function act(a){
     case "import":return winImport();
     case "journal":return winJournal();
     case "stats":return winStats();
+    case "bilan":return winBilan();
     case "contacts":return winContacts();
     case "unrec":return winUnrec();
     case "check":return winCheck();
@@ -692,7 +706,7 @@ async function act(a){
     case "res":S.res=v;applyLook();scheduleSave();return;
     case "tb":S.toolbars[v].open=!S.toolbars[v].open;placeBars();scheduleSave();return;
     case "tbReset":S.menubar="top";S.toolbars=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.toolbars));placeBars();scheduleSave();return;
-    case "per":ui.period=v;ui.from=ui.to="";winJournal();return;
+    case "per":ui.period=v;ui.from=ui.to="";if(WINS.bilan&&!WINS.bilan.el.classList.contains("inactive")){winBilan();return;}winJournal();return;
     case "exportCSV":return exportCSV();
     case "print":return printJournal();
     case "backup":return backup();
@@ -708,7 +722,7 @@ async function act(a){
 /* ---------- accueil ---------- */
 function winHome(){
   openWin("home","🏠 Accueil",b=>{
-    const tot=totals(TX);tot.lastBal=S.sims.reduce((a,s)=>{const b=totals(TX.filter(x=>x.sim===s.id)).lastBal;return b==null?a:(a||0)+b;},null);
+    const tot=totals(TX,true);tot.lastBal=S.sims.reduce((a,s)=>{const b=totals(TX.filter(x=>x.sim===s.id)).lastBal;return b==null?a:(a||0)+b;},null);
     b.innerHTML=`<h2 style="margin:4px 0">TASSO' MoMo Journal</h2>
     <p class="muted">Journal des transactions Mobile Money produit à partir des SMS MoMo.</p>
     <div class="totals">
@@ -722,6 +736,7 @@ function winHome(){
     <div class="home-tiles">
       <div class="tile" data-act="import"><div class="ic">📥</div><b>Importer des SMS</b><div class="muted">Coller ou charger une sauvegarde de SMS</div></div>
       <div class="tile" data-act="journal"><div class="ic">📒</div><b>Journal</b><div class="muted">Toutes les opérations, filtres, totaux</div></div>
+      <div class="tile" data-act="bilan"><div class="ic">⚖️</div><b>Bilan</b><div class="muted">Entrées, sorties, frais, contrôle du solde réel</div></div>
       <div class="tile" data-act="stats"><div class="ic">📊</div><b>Résumé mensuel</b><div class="muted">Entrées, sorties, frais par mois</div></div>
       <div class="tile" data-act="contacts"><div class="ic">👥</div><b>Correspondants</b><div class="muted">Qui m'envoie, à qui j'envoie</div></div>
       <div class="tile" data-act="check"><div class="ic">🧮</div><b>Vérifier les soldes</b><div class="muted">Repérer les SMS manquants</div></div>
@@ -791,10 +806,15 @@ function filtered(){
     if(typeof A==="string"||typeof B==="string")return s*String(A||"").localeCompare(String(B||""));return s*((A||0)-(B||0));});
   return l;
 }
-function totals(l){let i=0,o=0,f=0,tx=0,bf=0,last=null,lastD=0;
-  for(const x of l){if(x.dir==="in")i+=x.amount||0;else if(x.dir==="out")o+=x.amount||0;f+=x.fees||0;tx+=feeSplit(x).tax;bf+=x.benefFee||0;if(x.balance!=null&&x.date>=lastD){last=x.balance;lastD=x.date;}}
-  return {in:i,out:o,fees:f,tax:tx,benef:bf,opFees:f-tx-bf,net:i-o-f,lastBal:last};}
+/* Virement entre mes propres SIM (ou vers un numéro marqué « Moi ») : neutre dans le journal général */
+const myNumbers=()=>new Set([...S.sims.map(s=>normNum(s.number)),...Object.keys(S.mine||{}).filter(k=>S.mine[k])].filter(Boolean));
+function isInternal(x){return ["transfert","reception","depot"].includes(x.type)&&!!x.number&&myNumbers().has(normNum(x.number));}
+function totals(l,excl){let i=0,o=0,f=0,tx=0,bf=0,it=0,last=null,lastD=0;const mine=excl?myNumbers():null;
+  for(const x of l){const internal=excl&&["transfert","reception","depot"].includes(x.type)&&x.number&&mine.has(normNum(x.number));
+    if(internal){it+=x.amount||0;}else if(x.dir==="in")i+=x.amount||0;else if(x.dir==="out")o+=x.amount||0;f+=x.fees||0;tx+=feeSplit(x).tax;bf+=x.benefFee||0;if(x.balance!=null&&x.date>=lastD){last=x.balance;lastD=x.date;}}
+  return {in:i,out:o,fees:f,tax:tx,benef:bf,opFees:f-tx-bf,net:i-o-f,internal:it,lastBal:last};}
 const partyKey=x=>x.number||noAcc(x.party)||"(inconnu)";
+function isAgent(k){const v=(S.agents||{})[k];if(v!==undefined)return v;return TX.some(x=>partyKey(x)===k&&x.agentHint);}
 
 /* =====================================================================
    SIM : un journal par SIM + un journal général
@@ -862,7 +882,7 @@ function partySearch(container,placeholder,onPick,initial=""){
 /* ---------- journal ---------- */
 function winJournal(){
   openWin("journal","📒 Journal des transactions",b=>{
-    const l=filtered(),tot=totals(l),anom=anomalies();
+    const l=filtered(),tot=totals(l,!ui.sim),anom=anomalies();
     WINS.journal.title="📒 "+(ui.sim?"Journal – "+simById(ui.sim).name:"Journal général");WINS.journal.el.querySelector(".ttl").textContent=WINS.journal.title;setTimeout(renderTaskbar);
     const gen=!ui.sim;
     const partyName=ui.party?(parties().find(p=>p.key===ui.party)||{}).name||ui.party:"";
@@ -878,12 +898,12 @@ function winJournal(){
       <div class="card"><div class="k">Entrées</div><div class="v in">${fmt(tot.in)}</div></div>
       <div class="card"><div class="k">Sorties</div><div class="v out">${fmt(tot.out)}</div></div>
       <div class="card"><div class="k">Frais</div><div class="v warn">${fmt(tot.fees)}</div><div class="k">dont taxes État ${fmt(tot.tax)} · opérateur ${fmt(tot.opFees)}${tot.benef?` · retraits payés pour bénéficiaires ${fmt(tot.benef)}`:""}</div></div>
-      <div class="card"><div class="k">Net (entrées − sorties − frais)</div><div class="v">${fmt(tot.net)}</div></div>
+      <div class="card"><div class="k">Net (entrées − sorties − frais)</div><div class="v">${fmt(tot.net)}</div>${tot.internal?`<div class="k">hors virements entre mes SIM : ${fmt(tot.internal)}</div>`:""}</div>
     </div>
     ${gen&&S.sims.length>1?simRecap(l):""}
     <table class="grid"><thead><tr>${gen?"<th>SIM</th>":""}${cols.map(([k,lb])=>`<th data-k="${k}" class="${["in","out","fees","balance"].includes(k)?"num":""}">${lb}${ui.sort===k?(ui.asc?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
     <tbody>${l.map(x=>`<tr data-id="${x.id}" class="${anom.has(x.id)?"anom":""}" style="${ui.selected===x.id?"outline:2px solid var(--accent2)":""}" title="${anom.has(x.id)?"Le solde ne suit pas l'opération précédente : un SMS manque peut-être":"Double-clic pour modifier"}">
-      ${gen?`<td>${simDot(x.sim)}${esc((simById(x.sim)||{}).name||"?")}</td>`:""}<td>${fdate(x.date)}</td><td>${TYPES[x.type].label}</td><td>${esc(x.party)}${x.via?`<br><small class="muted">via ${esc(x.via)}</small>`:""}</td><td>${esc(x.number)}</td>
+      ${gen?`<td>${simDot(x.sim)}${esc((simById(x.sim)||{}).name||"?")}</td>`:""}<td>${fdate(x.date)}</td><td>${isInternal(x)?`<span title="Virement entre vos propres numéros : neutre dans le journal général">↔ ${TYPES[x.type].label}</span>`:TYPES[x.type].label}</td><td>${esc(x.party)}${x.via?`<br><small class="muted">via ${esc(x.via)}</small>`:""}</td><td>${esc(x.number)}</td>
       <td class="num in">${x.dir==="in"?fmt(x.amount):""}</td><td class="num out">${x.dir==="out"?fmt(x.amount):""}${x.dir==="?"?`<span class="warn">${fmt(x.amount)} ?</span>`:""}</td>
       <td class="num">${feeCell(x)}</td><td class="num">${x.balance==null?"":fmt(x.balance)}</td><td>${esc(x.txid)}</td><td>${esc(x.category)}</td><td>${esc(x.note)}</td></tr>`).join("")||`<tr><td colspan="12" class="muted">Aucune opération. Utilisez 📥 Importer.</td></tr>`}</tbody></table>`;
     partySearch($("#jSearch",b),"Correspondant (nom ou numéro)",p=>{ui.party=p?p.key:"";winJournal();},partyName);
@@ -961,7 +981,7 @@ function winCheck(){
 /* ---------- récapitulatif par SIM ---------- */
 function simRecap(list,forPrint){
   const rows=S.sims.map(s=>{const l=list.filter(x=>x.sim===s.id);const t=totals(l);return {s,n:l.length,...t};});
-  const all=totals(list);const sumBal=rows.reduce((a,r)=>r.lastBal==null?a:(a||0)+r.lastBal,null);
+  const all=totals(list,true);const sumBal=rows.reduce((a,r)=>r.lastBal==null?a:(a||0)+r.lastBal,null);
   if(forPrint)return `<table style="margin-bottom:8px"><thead><tr><th>SIM</th><th class="n">Op.</th><th class="n">Entrées</th><th class="n">Sorties</th><th class="n">Frais</th><th class="n">Dernier solde</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${esc(simLabel(r.s.id))}</td><td class="n">${r.n}</td><td class="n">${fmt(r.in)}</td><td class="n">${fmt(r.out)}</td><td class="n">${fmt(r.fees)}</td><td class="n">${r.lastBal==null?"":fmt(r.lastBal)}</td></tr>`).join("")}
     <tr class="tot"><td>ENSEMBLE</td><td class="n">${list.length}</td><td class="n">${fmt(all.in)}</td><td class="n">${fmt(all.out)}</td><td class="n">${fmt(all.fees)}</td><td class="n">${sumBal==null?"":fmt(sumBal)}</td></tr></tbody></table>`;
@@ -1000,10 +1020,78 @@ function winSims(){
   },{w:760,h:380});
 }
 
+/* =====================================================================
+   BILAN : le journal doit retrouver le solde réel au franc près
+   solde de début + entrées − sorties − frais = solde calculé ; comparé au solde réel du dernier SMS
+   ===================================================================== */
+const eff=x=>(x.dir==="in"?x.amount:x.dir==="out"?-x.amount:0)-(x.fees||0);
+function bilanSim(sim,a,z){
+  const L=TX.filter(x=>x.sim===sim.id).sort((p,q)=>p.date-q.date);
+  const P=L.filter(x=>(a==null||x.date>=a)&&(z==null||x.date<=z));
+  const before=a==null?[]:L.filter(x=>x.date<a&&x.balance!=null);
+  let open=null,openSrc="";
+  if(before.length){open=before[before.length-1].balance;openSrc="dernier solde avant la période";}
+  else{const k=P.findIndex(x=>x.balance!=null);if(k>=0){open=P[k].balance-P.slice(0,k+1).reduce((s2,x)=>s2+eff(x),0);openSrc="reconstitué à partir de la première opération";}}
+  let real=null;const lk=P.map(x=>x.balance!=null).lastIndexOf(true);
+  if(lk>=0)real=P[lk].balance+P.slice(lk+1).reduce((s2,x)=>s2+eff(x),0);
+  const t=totals(P,false);const calc=open==null?null:open+t.in-t.out-t.fees;
+  const g=gaps().filter(r=>r.x.sim===sim.id&&(a==null||r.x.date>=a)&&(z==null||r.x.date<=z));
+  const byType={};for(const x of P){const k=(isInternal(x)?"↔ ":"")+TYPES[x.type].label;(byType[k]=byType[k]||{dir:x.dir,n:0,v:0});byType[k].n++;byType[k].v+=x.amount;}
+  return {sim,P,open,openSrc,real,calc,gap:real==null||calc==null?null:real-calc,t,g,byType,internal:P.filter(isInternal)};
+}
+function winBilan(){
+  openWin("bilan","⚖️ Bilan des entrées et sorties",b=>{
+    const [a,z]=periodRange();const sims=ui.sim?[simById(ui.sim)]:S.sims;
+    const B=sims.map(s=>bilanSim(s,a,z)).filter(r=>r.P.length);
+    const per=a||z?`du ${a?fdate(a).slice(0,10):"début"} au ${z?fdate(z).slice(0,10):fdate(Date.now()).slice(0,10)}`:"depuis la première opération";
+    const sum=k=>B.reduce((s2,r)=>r[k]==null||s2==null?null:s2+r[k],0);
+    const gen=!ui.sim;const all=totals(B.flatMap(r=>r.P),gen);
+    const open=sum("open"),real=sum("real"),calc=open==null?null:open+all.in-all.out-all.fees+(gen?B.reduce((s2,r)=>s2+r.internal.reduce((u,x)=>u+(x.dir==="in"?x.amount:-x.amount),0),0):0);
+    const gap=real==null||calc==null?null:real-calc;
+    const nb=B.reduce((s2,r)=>s2+r.g.length,0);
+    const line=(k,v,cls="",bold)=>`<tr${bold?' style="font-weight:700"':""}><td>${k}</td><td class="num ${cls}">${v==null?"—":fmt(v)}</td></tr>`;
+    b.innerHTML=`<div class="row"><select id="blSim">${simOptions(ui.sim)}</select><span class="muted">Période : ${per} (barre « Période » ou dates du journal)</span></div>
+    ${!B.length?'<p class="muted">Aucune opération dans cette période.</p>':`
+    <div class="card" style="margin-bottom:8px;${gap===0?"border-color:var(--in)":"border-color:var(--warn)"}">
+      ${gap===0?`✅ <b>Le journal reflète exactement le compte</b> : le solde calculé est égal au solde réel des SMS.`
+      :gap==null?`ℹ️ Solde réel inconnu : aucun SMS de la période n'indique de solde.`
+      :`⚠️ <b>Écart de ${fmt(Math.abs(gap))} F</b> entre le solde calculé et le solde réel : il manque ${gap>0?"des <b>entrées</b>":"des <b>sorties</b>"} pour ce montant (SMS effacés ou pas encore lus)${nb?`, à ${nb} endroit(s) listé(s) plus bas`:""}.`}
+    </div>
+    <table class="grid" style="max-width:520px"><tbody>
+      ${line("Solde au début",open)}
+      ${line("+ Entrées",all.in,"in")}
+      ${line("− Sorties",all.out,"out")}
+      ${line(`− Frais (taxes État ${fmt(all.tax)}, opérateur ${fmt(all.opFees)}${all.benef?`, retraits bénéficiaires ${fmt(all.benef)}`:""})`,all.fees,"warn")}
+      ${gen&&all.internal?line("↔ Virements entre mes SIM (neutres)",all.internal,"muted"):""}
+      ${line("= Solde calculé",calc,"",true)}
+      ${line("Solde réel (derniers SMS)",real,"",true)}
+      ${line("Écart (opérations manquantes)",gap,gap?"warn":"in",true)}
+    </tbody></table>
+    ${gen&&B.length>1?`<h4 style="margin:10px 0 4px">Par SIM</h4><table class="grid"><thead><tr><th>SIM</th><th class="num">Début</th><th class="num">Entrées</th><th class="num">Sorties</th><th class="num">Frais</th><th class="num">Calculé</th><th class="num">Réel</th><th class="num">Écart</th></tr></thead><tbody>
+      ${B.map(r=>`<tr data-sim="${r.sim.id}" style="cursor:pointer"><td>${simDot(r.sim.id)}${esc(r.sim.name)}</td><td class="num">${r.open==null?"—":fmt(r.open)}</td><td class="num in">${fmt(r.t.in)}</td><td class="num out">${fmt(r.t.out)}</td><td class="num">${fmt(r.t.fees)}</td><td class="num">${r.calc==null?"—":fmt(r.calc)}</td><td class="num">${r.real==null?"—":fmt(r.real)}</td><td class="num ${r.gap?"warn":"in"}">${r.gap==null?"—":r.gap===0?"✓":fmt(r.gap)}</td></tr>`).join("")}</tbody></table>`:""}
+    <h4 style="margin:10px 0 4px">Détail par type d'opération</h4><table class="grid"><thead><tr><th>Type</th><th class="num">Nombre</th><th class="num">Entrées</th><th class="num">Sorties</th></tr></thead><tbody>
+      ${Object.entries(B.reduce((m,r)=>{for(const[k,v]of Object.entries(r.byType)){m[k]=m[k]||{dir:v.dir,n:0,v:0};m[k].n+=v.n;m[k].v+=v.v;}return m;},{})).sort((p,q)=>q[1].v-p[1].v)
+        .map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num in">${v.dir==="in"?fmt(v.v):""}</td><td class="num out">${v.dir==="out"?fmt(v.v):""}</td></tr>`).join("")}</tbody></table>
+    ${nb?`<h4 style="margin:10px 0 4px">Où manquent des SMS</h4><table class="grid"><thead><tr><th>SIM</th><th>Avant l'opération du</th><th>Opération</th><th class="num">Manque</th></tr></thead><tbody>
+      ${B.flatMap(r=>r.g).sort((p,q)=>p.x.date-q.x.date).map(r=>`<tr data-id="${r.x.id}"><td>${esc((simById(r.x.sim)||{}).name||"")}</td><td>${fdate(r.x.date)}</td><td>${TYPES[r.x.type].label} ${fmt(r.x.amount)}</td><td class="num ${r.diff>0?"in":"out"}">${r.diff>0?"entrée de ":"sortie de "}${fmt(Math.abs(r.diff))}</td></tr>`).join("")}</tbody></table>
+      <p class="muted">Ces SMS ont sans doute été effacés du téléphone. Vous pouvez saisir l'opération à la main (➕) : l'écart disparaît.</p>`:""}
+    <div class="row" style="margin-top:8px"><button class="btn" id="blPrint">🖨️ Imprimer le bilan</button></div>`}`;
+    $("#blSim",b).onchange=e=>setSim(e.target.value);
+    b.querySelectorAll("tr[data-id]").forEach(tr=>tr.ondblclick=()=>editTx(tr.dataset.id));
+    const pb=$("#blPrint",b);if(pb)pb.onclick=async()=>{const logo=await DB.get("resources","logo");
+      const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bilan</title><style>@page{size:A4;margin:14mm}body{font-family:Arial;font-size:10pt}table{border-collapse:collapse;width:100%;margin-bottom:8px}td,th{border:1px solid #999;padding:3px 5px}td.num,th.num{text-align:right}.muted{color:#666}.in{color:#1b7f3b}.out{color:#b3261e}.card{border:1px solid #999;padding:6px;margin:6px 0}img{max-height:60px}</style></head><body>
+        ${logo?`<img src="${logo.data}">`:""}<h2 style="margin:4px 0">Bilan des entrées et sorties Mobile Money</h2><div><b>${esc(viewName())}</b> · ${per} · ${esc(S.owner)}</div>
+        ${b.innerHTML.replace(/<select[\s\S]*?<\/select>/,"").replace(/<button[\s\S]*?<\/button>/g,"")}<p class="muted">Édité le ${fdate(Date.now())} avec ${APP.name} ${APP.version}</p></body></html>`;
+      if(window.Android&&Android.imprimer){Android.imprimer(html,"TASSO MoMo – bilan");return;}
+      const f=document.createElement("iframe");f.style.cssText="position:fixed;width:0;height:0;border:0";document.body.appendChild(f);f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();
+      setTimeout(()=>{f.contentWindow.print();setTimeout(()=>f.remove(),2000);},400);};
+  },{w:760,h:600});
+}
+
 /* ---------- résumé mensuel ---------- */
 function winStats(){
   openWin("stats","📊 Résumé mensuel",b=>{
-    const m={};for(const x of bySim(TX)){const d=new Date(x.date);const k=`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;const o=m[k]||(m[k]={in:0,out:0,fees:0,n:0});
+    const m={};for(const x of bySim(TX)){if(!ui.sim&&isInternal(x))continue;const d=new Date(x.date);const k=`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;const o=m[k]||(m[k]={in:0,out:0,fees:0,n:0});
       if(x.dir==="in")o.in+=x.amount;else if(x.dir==="out")o.out+=x.amount;o.fees+=x.fees||0;o.n++;}
     const keys=Object.keys(m).sort();const max=Math.max(1,...keys.map(k=>Math.max(m[k].in,m[k].out)));
     const mois=k=>{const [y,mm]=k.split("-");return ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."][+mm-1]+" "+y;};
@@ -1023,12 +1111,16 @@ function winContacts(){
   openWin("contacts","👥 Correspondants",b=>{
     const ps=parties().sort((a,b)=>(b.in+b.out)-(a.in+a.out));
     b.innerHTML=`<div class="row"><select id="cSim">${simOptions(ui.sim)}</select><span id="cSearch"></span><span class="muted">Choisir un nom ouvre ses opérations dans le journal.</span></div>
-    <table class="grid"><thead><tr><th>Nom</th><th>Numéro</th><th class="num">Op.</th><th class="num">Reçu de lui</th><th class="num">Envoyé à lui</th><th>Dernière</th></tr></thead><tbody>
-    ${ps.map(p=>`<tr data-k="${esc(p.key)}" style="cursor:pointer"><td><span class="av" style="display:inline-flex;vertical-align:middle;margin-right:6px">${esc(initials(p.name))}</span>${esc(p.name||"(sans nom)")}</td><td>${esc(p.number)}</td><td class="num">${p.n}</td><td class="num in">${fmt(p.in)}</td><td class="num out">${fmt(p.out)}</td><td>${fdate(p.last)}</td></tr>`).join("")||'<tr><td colspan="6" class="muted">Aucun correspondant.</td></tr>'}</tbody></table>`;
+    <table class="grid"><thead><tr><th>Nom</th><th>Numéro</th><th title="Cochez si ce correspondant est un agent MoMo : l'argent reçu de lui est un dépôt">Agent</th><th title="Cochez si ce numéro est à vous (autre téléphone, autre SIM) : les virements vers lui sont neutres dans le journal général">Moi</th><th class="num">Op.</th><th class="num">Reçu de lui</th><th class="num">Envoyé à lui</th><th>Dernière</th></tr></thead><tbody>
+    ${ps.map(p=>`<tr data-k="${esc(p.key)}" style="cursor:pointer"><td><span class="av" style="display:inline-flex;vertical-align:middle;margin-right:6px">${esc(initials(p.name))}</span>${esc(p.name||"(sans nom)")}</td><td>${esc(p.number)}</td><td style="text-align:center"><input type="checkbox" data-agent="${esc(p.key)}"${isAgent(p.key)?" checked":""}></td><td style="text-align:center"><input type="checkbox" data-mine="${esc(p.key)}"${myNumbers().has(normNum(p.key))?" checked":""}></td><td class="num">${p.n}</td><td class="num in">${fmt(p.in)}</td><td class="num out">${fmt(p.out)}</td><td>${fdate(p.last)}</td></tr>`).join("")||'<tr><td colspan="6" class="muted">Aucun correspondant.</td></tr>'}</tbody></table>`;
     const go=k=>{Object.assign(ui,{party:k,period:"all",from:"",to:""});winJournal();};
     $("#cSim",b).onchange=e=>setSim(e.target.value);
     partySearch($("#cSearch",b),"Rechercher un correspondant",p=>{if(p)go(p.key);});
-    b.querySelectorAll("tr[data-k]").forEach(tr=>tr.onclick=()=>go(tr.dataset.k));
+    b.querySelectorAll("tr[data-k]").forEach(tr=>tr.onclick=e=>{if(e.target.dataset.agent||e.target.dataset.mine)return;go(tr.dataset.k);});
+    b.querySelectorAll("[data-mine]").forEach(c=>c.onchange=()=>{S.mine=S.mine||{};S.mine[normNum(c.dataset.mine)||c.dataset.mine]=c.checked;scheduleSave();refreshAll();
+      toast(c.checked?"Numéro à vous : virements neutres dans le journal général":"Numéro retiré de vos numéros");});
+    b.querySelectorAll("[data-agent]").forEach(c=>c.onchange=()=>{S.agents=S.agents||{};S.agents[c.dataset.agent]=c.checked;computeFees();scheduleSave();refreshAll();
+      toast(c.checked?"Agent : ses envois comptent comme des dépôts":"Particulier : ses envois comptent comme des réceptions");});
   },{w:700,h:460});
 }
 
@@ -1045,7 +1137,7 @@ function winUnrec(){
 async function reparse(){
   let changed=0;
   for(const x of TX){if(x.source==="manuel")continue;const p=parseSMS(x.body,x.date);if(!p||p.ignore)continue;
-    if(x.edited)continue;delete x.benefChecked;delete x.benefFee;delete x.grossAmount;for(const k of ["type","dir","amount","fees","feesStated","feeSrc","ref","balance","txid","extId","number","party","via","note","date"])x[k]=p[k];x.key=x.txid?("id:"+x.txid):x.key;changed++;}
+    if(x.edited)continue;delete x.benefChecked;delete x.benefFee;delete x.grossAmount;for(const k of ["agentHint","agentShop","type","dir","amount","fees","feesStated","feeSrc","ref","balance","txid","extId","number","party","via","note","date"])x[k]=p[k];x.key=x.txid?("id:"+x.txid):x.key;changed++;}
   const still=[];const rec=[];for(const u of UNREC){const q=parseSMS(u.body,u.date);(q&&!q.ignore?rec:still).push(u);}UNREC=still;
   const r=addParsed(rec,"relu");toast(`${changed} relue(s), ${r.added} récupérée(s) des non reconnus`);
 }
@@ -1061,7 +1153,7 @@ function exportCSV(){
 
 /* ---------- impression ---------- */
 async function printJournal(){
-  const l=filtered().slice().sort((a,b)=>a.date-b.date);const tot=totals(l);
+  const l=filtered().slice().sort((a,b)=>a.date-b.date);const tot=totals(l,!ui.sim);
   const logo=await DB.get("resources","logo");const [a,z]=periodRange();
   const per=a||z?`du ${a?fdate(a).slice(0,10):"début"} au ${z?fdate(z).slice(0,10):fdate(Date.now()).slice(0,10)}`:"toutes les opérations";
   const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(S.printTitle)}</title><style>
@@ -1134,6 +1226,8 @@ function winHelp(){
   <li><b>Journal</b> (📒) : filtrez par période (barre « Période »), type, sens, dates ou correspondant (suggestions dès la 2ᵉ lettre). Cliquez un titre de colonne pour trier. Double-clic sur une ligne pour corriger ou ajouter une catégorie et une note.</li>
   <li><b>Frais</b> : quand le SMS ne les écrit pas (retraits), ils sont déduits de l'écart de solde (marque *), sinon estimés avec la <b>grille tarifaire</b> de l'opérateur et la taxe de l'État (marque ≈), réglables par année dans Outils › Grilles tarifaires.</li>
   <li><b>Transfert « frais de retrait inclus »</b> : MTN écrit le montant + les frais de retrait du bénéficiaire (ex. 25 304 F = 25 000 F + 304 F). L'application garde 25 000 F comme montant envoyé et compte les 304 F dans les frais (marque <sup>R</sup>).</li>
+  <li><b>Dépôts</b> : chez MTN, un dépôt chez un agent arrive comme une réception. Quand le nom du compte est celui du titulaire suivi d'un nom de commerce, l'opération est classée en dépôt. Dans 👥 Correspondants, la case « Agent » permet de corriger pour chaque correspondant.</li>
+  <li><b>Bilan</b> (⚖️) : solde de début + entrées − sorties − frais = solde calculé, comparé au solde réel des SMS. Un écart de 0 F signifie que le journal reflète exactement le compte. Les virements entre vos propres SIM (numéros renseignés dans « Mes SIM », ou cochés « Moi » dans Correspondants) sont neutres dans le journal général.</li>
   <li><b>Vérifier les soldes</b> (🧮) : les lignes orangées signalent un solde qui ne suit pas l'opération précédente, souvent un SMS manquant.</li>
   <li><b>Imprimer</b> (🖨️) ou <b>exporter en CSV</b> (📄, s'ouvre dans Excel) le journal de la période affichée. Le logo se règle dans Outils › Ressources.</li>
   <li>Tout est enregistré automatiquement dans le téléphone ou l'ordinateur, sans Internet. Faites régulièrement 💾 <b>Exporter une sauvegarde</b>.</li></ol>`;},{w:620,h:420});
