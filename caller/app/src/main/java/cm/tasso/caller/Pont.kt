@@ -198,6 +198,11 @@ class Pont(private val a: MainActivity) {
         a.startActivity(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
             .putExtra(ContactsContract.Intents.Insert.PHONE, num))
     }
+    /** Ouvre la fiche du contact dans l'application Contacts du téléphone. */
+    @JavascriptInterface fun voirContact(id: String): String = ui("non") {
+        a.startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong())))
+        "ok"
+    }
     @JavascriptInterface fun modifierContact(id: String) = ui(Unit) {
         a.startActivity(Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong())))
     }

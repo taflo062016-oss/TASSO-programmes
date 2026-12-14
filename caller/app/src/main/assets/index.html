@@ -317,6 +317,8 @@ input.ecran-num:focus{border-bottom-color:var(--accent)}
 .pave{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:auto}
 .pave button{height:calc(var(--btn) + 14px);border-radius:50%;border:0;background:var(--surface2);font-size:1.5em}
 .pave button small{display:block;font-size:.45em;color:var(--texte2)}
+.pave button,.pave button:focus,.pave button:focus-visible,.pave button:active{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.pave button:active{background:var(--bord)}
 .appeler{display:block;margin:14px auto 4px;width:64px;height:64px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:28px}
 
 /* Écran d'appel */
@@ -1415,7 +1417,12 @@ function vClavier(c){
   const garderFocus = e=>{ if(e.type==="mousedown") e.preventDefault(); };   // le curseur reste dans le numéro
   const pave = h("div",{class:"pave"});
   [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]]
-    .forEach(([n,l])=> pave.append(h("button",{onmousedown:garderFocus,onpointerdown:()=>retourTouche(n),onclick:()=>taper(n)}, n, h("small",{},l||" "))));
+    .forEach(([n,l])=>{ const b=h("button",{onmousedown:garderFocus,onpointerdown:()=>retourTouche(n),onclick:()=>taper(n)}, n, h("small",{},l||" "));
+      // appui long : le chiffre se répète tant que le doigt reste dessus
+      let rep=null; const finRep=()=>{ clearInterval(rep); rep=null; };
+      appuiLong(b, ()=>{ taper(n); rep=setInterval(()=>{ taper(n); retourTouche(n); }, 160); }, 450);
+      ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,finRep));
+      pave.append(b); });
   const fav = codesFavoris();
   if(fav.liste.length) c.append(h("div",{class:"codesRecents"},
     h("small",{}, fav.unique ? `Vos numéros courts ${opParId(fav.unique)?.nom||""} les plus utilisés :` : "Vos numéros courts les plus utilisés :"),
@@ -1425,7 +1432,8 @@ function vClavier(c){
         h("small",{}, (!fav.unique && op ? op.nom+" · " : "")+r.d)); }))));
   c.append(ecran, sugg, pave,
     h("div",{class:"rangee",style:"justify-content:center"},
-      h("button",{class:"btn",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer"),
+      (()=>{ const b=h("button",{class:"btn",title:"Effacer (appui long : tout effacer)",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer");
+        appuiLong(b, ()=>{ saisie=""; pos=0; maj(); toast("Numéro effacé"); }); return b; })(),
       h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237"),
       (()=>{ const b=h("button",{class:"btn",title:"Son et vibration des touches"}); const lib=()=>{ b.textContent=MODES_TOUCHES[etat.reglages.toucheRetour||"vibration"][0]; };
         b.onclick=()=>{ const k=Object.keys(MODES_TOUCHES), i=k.indexOf(etat.reglages.toucheRetour||"vibration"); etat.reglages.toucheRetour=k[(i+1)%k.length]; sauver(); lib(); toast("Touches : "+MODES_TOUCHES[etat.reglages.toucheRetour][1]); retourTouche("5"); };
@@ -1444,10 +1452,46 @@ function vClavier(c){
         return;
       }
       // numéro venu du journal : on appelle exactement ce qui est affiché, sans compléter avec un contact
-      if(saisieExacte){ const n=saisie.trim(), kx=contactParNum(n); saisie=""; maj(); return demarrerAppel(kx?kx.id:null, n, "sortant"); }
+      if(saisieExacte){ const n=saisie.trim(), kx=contactParNum(n); const cc=codeTapeConnu(n); if(cc) compterCode(cc.op, cc.x); saisie=""; maj(); return demarrerAppel(kx?kx.id:null, n, "sortant"); }
+      const cc = codeTapeConnu(saisie); if(cc) compterCode(cc.op, cc.x);   // les numéros courts tapés comptent aussi
       const k = etat.contacts.find(x=>x.num.replace(/\D/g,"").includes(saisie.replace(/\D/g,"")) && saisie.replace(/\D/g,"").length>5);
       demarrerAppel(k?k.id:null, k?k.num:saisie, "sortant"); saisie=""; maj(); }},"📞"));
   maj();
+}
+/* Ouvrir un contact : la fiche de l'application Contacts du téléphone (sinon l'éditeur intégré) */
+function ouvrirFicheContact(k){
+  if(NATIF && k.sysId!=null && A.voirContact){ const r=A.voirContact(String(k.sysId)); if(r==="ok") return; }
+  dlgContact(k);
+}
+/* Appui long : fn est appelée après ms ; le clic qui suit est ignoré */
+function appuiLong(el, fn, ms=550){
+  let t=null, x0=0, y0=0;
+  const stop=()=>{ clearTimeout(t); t=null; };
+  el.addEventListener("pointerdown",e=>{ x0=e.clientX; y0=e.clientY; el.dataset.long=""; stop(); t=setTimeout(()=>{ t=null; el.dataset.long="1"; try{ navigator.vibrate?.(30); }catch(x){} fn(e); }, ms); });
+  el.addEventListener("pointermove",e=>{ if(t && Math.hypot(e.clientX-x0,e.clientY-y0)>10) stop(); });
+  ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,stop));
+  el.addEventListener("click",e=>{ if(el.dataset.long){ el.dataset.long=""; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  el.addEventListener("contextmenu",e=>e.preventDefault());
+}
+function copierNumero(num){
+  if(!num) return;
+  try{ if(NATIF && A.copier) A.copier(num); else navigator.clipboard.writeText(num); }catch(e){}
+  toast("📋 Numéro copié : "+num);
+}
+/* Un numéro tapé au clavier correspond-il à un code de la liste des opérateurs ? ({Numéro}… = n'importe quelle valeur) */
+function codeTapeConnu(saisie){
+  const t=(saisie||"").replace(/\s/g,""); if(!t || t.length<3) return null;
+  const court = /^[*#]/.test(t) || /^\d{3,5}$/.test(t);
+  if(!court) return null;
+  for(const o of listeCodes().operateurs) for(const g of o.groupes) for(const x of g.codes){
+    const re = new RegExp("^"+x.c.replace(/\s/g,"").split(/\{[^}]+\}/).map(p=>p.replace(/[.*+?^${}()|[\]\\#]/g,"\\$&")).join("[^*#]+")+"$");
+    if(re.test(t)) return {op:o.id, x};
+  }
+  return null;
+}
+function compterCode(opId, x){
+  const u = etat.codesUsage = etat.codesUsage||{}, k = opId+"|"+x.c;
+  u[k] = {op:opId, c:x.c, d:x.d, n:((u[k]||{}).n||0)+1, t:Date.now()}; sauver();
 }
 /* Icône « regrouper » : quatre flèches qui pointent vers le centre */
 const ICONE_REGROUPER = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1499,7 +1543,7 @@ function rendreGlissable(ligne, surGlisse, surToucher){
     if(!suivi) return; suivi=false;
     ligne.style.transition="transform .2s";
     if(bouge && dx>ligne.offsetWidth*.35){ ligne.style.transform="translateX(110%)"; setTimeout(surGlisse,180); }
-    else { ligne.style.transform=""; ligne.classList.remove("vaSupprimer"); if(!bouge && e.type==="pointerup" && !e.target.closest("button")) surToucher(e); }
+    else { ligne.style.transform=""; ligne.classList.remove("vaSupprimer"); if(ligne.dataset.long){ ligne.dataset.long=""; return; } if(!bouge && e.type==="pointerup" && !e.target.closest("button")) surToucher(e); }
   };
   ligne.addEventListener("pointerup", fin); ligne.addEventListener("pointercancel", fin);
 }
@@ -1588,6 +1632,7 @@ function vJournal(c){
         j.appli ? h("span",{class:"etiq",title:"Appel passé par une autre application"}," "+j.appli) : "")),
       boutonAjoutContact(j.num), boutonAppelDirect(j));
     // photo / avatar : actions ; reste de la ligne : numéro ouvert dans le clavier
+    appuiLong(ligne, e=>{ if(!e.target.closest("button")) copierNumero(j.num); });
     rendreGlissable(ligne, ()=>supprimerAppel(j), ev=>{
       if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vJournal.ouvert = ouvert ? null : j.id; rafraichir("journal"); }
@@ -1650,6 +1695,7 @@ function dessinerCompact(c, groupes, q){
         h("small",{},`${(SENS[j.sens]||["•"])[0]} ${fmtDate(j.date)} · ${g.length} appel${g.length>1?"s":""} (↙️ ${ent} · ↗️ ${sor})${vol?" · "+fmtVolume(vol):""}${g.some(x=>x.enreg)?" · 🎙️":""}`)),
       boutonAjoutContact(j.num),
       h("span",{class:"compteur"}, String(g.length)), boutonAppelDirect(j));
+    appuiLong(ligne, e=>{ if(!e.target.closest("button")) copierNumero(j.num); });
     rendreGlissable(ligne, ()=>supprimerAppels(g), ev=>{
       if(ev && ev.target.closest(".ajoutC")) return dlgContact(null, j.num);
       if(ev && ev.target.closest(".avatar")){ vHistorique.num=j.num; vHistorique.sens="tous"; ouvrir("historique"); rafraichir("historique"); }
@@ -1721,6 +1767,7 @@ function vHistorique(c){
         n ? h("div",{style:"font-style:italic;margin-top:3px"},"📝 "+n.texte) : ""),
       j.enreg ? h("button",{class:"btn",title:"Écouter",onclick:()=>{ const e=etat.enreg.find(x=>x.id===j.enreg); if(e) jouer(e); }},"🎧") : "",
       h("button",{class:"btn",title:"Supprimer cet appel du journal",style:"color:var(--danger);font-weight:700",onclick:()=>supprimerAppel(j)},"✕"));
+    appuiLong(ligne, e=>{ if(!e.target.closest("button")) copierNumero(j.num); });
     rendreGlissable(ligne, ()=>supprimerAppel(j), ()=>{});
     c.append(h("div",{class:"blocAppel"}, h("div",{class:"fondSuppr"},"🗑️ Supprimer"), ligne));
   });
@@ -1734,11 +1781,14 @@ function vContacts(c){
     const q=(vContacts.q||"").trim();
     etat.contacts.filter(k=>trouve(q, k.nom, k.num, k.etiq||""))
       .sort((a,b)=>(correspond(b.nom,q)-correspond(a.nom,q))||(b.fav-a.fav)||a.nom.localeCompare(b.nom,"fr"))
-      .forEach(k=> zone.append(h("div",{class:"ligne"},
+      .forEach(k=>{ const l=h("div",{class:"ligne cliquable",title:"Toucher : ouvrir le contact · appui long : copier le numéro",
+          onclick:e=>{ if(e.target.closest("button")) return; ouvrirFicheContact(k); }},
         avatar(k.num, k.nom),
         h("div",{class:"info"}, h("div",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num), k.etiq?h("span",{class:"etiq"},k.etiq):""),
-        h("button",{class:"btn",title:"Modifier",onclick:()=>dlgContact(k)},"✏️"),
-        h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(k.id,k.num,"sortant")},"📞"))));
+        h("button",{class:"btn",title:"Modifier ici",onclick:()=>dlgContact(k)},"✏️"),
+        h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(k.id,k.num,"sortant")},"📞"));
+        appuiLong(l, e=>{ if(!e.target.closest("button")) copierNumero(k.num); });
+        zone.append(l); });
     if(!zone.children.length) zone.append(h("div",{class:"vide"},"Aucun contact trouvé."));
   }
   liste();
@@ -1943,7 +1993,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.57 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.58 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2333,9 +2383,7 @@ function confirmerCode(opId, x){
 }
 function lancerCode(opId, x, code){
   // statistiques d'usage (modèle d'origine, sans les valeurs saisies)
-  const u = etat.codesUsage = etat.codesUsage||{}, k = opId+"|"+x.c;
-  u[k] = {op:opId, c:x.c, d:x.d, n:((u[k]||{}).n||0)+1, t:Date.now()};
-  sauver();
+  compterCode(opId, x);
   // avec deux SIM : on compose avec la carte de l'opérateur du code
   const sim = simsActives().length>1 ? simDe(opId) : null;
   if(NATIF){
