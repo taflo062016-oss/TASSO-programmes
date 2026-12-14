@@ -317,6 +317,18 @@ input.ecran-num:focus{border-bottom-color:var(--accent)}
 .pave{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:auto}
 .pave button{height:calc(var(--btn) + 14px);border-radius:50%;border:0;background:var(--surface2);font-size:1.5em}
 .pave button small{display:block;font-size:.45em;color:var(--texte2)}
+.barreFav{margin:4px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--bord)}
+.titreFav{display:flex;align-items:center;justify-content:space-between}
+.titreFav small{color:var(--texte2)}
+.troisPoints{padding:0 10px;min-height:28px;height:28px;font-size:18px;line-height:1}
+.rangFav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:2px}
+.pastilleFav{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:2px 0;color:var(--texte);min-width:0}
+.rondFav{width:52px;height:52px;border-radius:50%;border:2px solid var(--accent2);background:var(--surface2);overflow:hidden;display:grid;place-items:center;flex:none}
+.rondFav img{width:100%;height:100%;object-fit:cover}
+.pastilleFav.vide .rondFav{border-style:dashed;opacity:.7}
+.plusFav{font-size:24px;color:var(--texte2)}
+.nomFav{font-size:.75em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ligne .pastilleFav{width:58px;flex:none}
 .pave button,.pave button:focus,.pave button:focus-visible,.pave button:active{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
 .pave button:active{background:var(--bord)}
 .appeler{display:block;margin:14px auto 4px;width:64px;height:64px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:28px}
@@ -1430,6 +1442,7 @@ function vClavier(c){
       return h("button",{class:"btn codeRecent",style:op?`border-left:5px solid ${op.couleur}`:"",title:r.d,onclick:()=>confirmerCode(r.op,{c:r.c,d:r.d})},
         h("span",{class:"hautRecent"}, h("b",{},r.c), h("span",{class:"nbUsage"},"×"+r.n)),
         h("small",{}, (!fav.unique && op ? op.nom+" · " : "")+r.d)); }))));
+  c.append(barreFavoris());
   c.append(ecran, sugg, pave,
     h("div",{class:"rangee",style:"justify-content:center"},
       (()=>{ const b=h("button",{class:"btn",title:"Effacer (appui long : tout effacer)",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer");
@@ -1458,6 +1471,58 @@ function vClavier(c){
       demarrerAppel(k?k.id:null, k?k.num:saisie, "sortant"); saisie=""; maj(); }},"📞"));
   maj();
 }
+/* ===================== Favoris du clavier : 5 pastilles ===================== */
+const NB_FAV = 5;
+const favoris = ()=>{ const f=(etat.favorisClavier=etat.favorisClavier||[]); while(f.length<NB_FAV) f.push(null); return f; };
+function pastilleFavori(f, i, enReglage){
+  const rond = h("div",{class:"rondFav"});
+  if(f){ const a=infoAvatar(f.num); if(a.photo) rond.append(h("img",{src:a.photo,alt:""})); }   // photo, ou cadre vide
+  else rond.append(h("span",{class:"plusFav"},"+"));
+  const nom = f ? (contactParNum(f.num)?.nom || f.nom || f.num) : "Ajouter";
+  const b = h("button",{class:"pastilleFav"+(f?"":" vide"),title:f?`${nom} · ${f.num}`:"Définir un favori",
+    onclick:()=>{ if(enReglage || !f) return choisirFavori(i); const k=contactParNum(f.num); demarrerAppel(k?k.id:null, f.num, "sortant"); }},
+    rond, h("span",{class:"nomFav"}, nom));
+  if(!enReglage) appuiLong(b, ()=>reglerFavoris());
+  return b;
+}
+function barreFavoris(){
+  const f=favoris();
+  return h("div",{class:"barreFav"},
+    h("div",{class:"titreFav"}, h("small",{},"Favoris :"),
+      h("button",{class:"btn troisPoints",title:"Gérer les favoris (choisir, modifier, supprimer, déplacer)",onclick:reglerFavoris},"⋯")),
+    h("div",{class:"rangFav"}, ...f.map((x,i)=>pastilleFavori(x,i))));
+}
+function choisirFavori(i, ensuite){
+  const q=h("input",{placeholder:"🔍 Nom ou numéro…"}); const zone=h("div",{style:"max-height:46vh;overflow:auto"});
+  const dess=()=>{ zone.innerHTML=""; const vus=new Set();
+    etat.contacts.filter(k=>trouve(q.value.trim(),k.nom,k.num)).filter(k=>{ const c=cleNum(k.num); if(vus.has(c)) return false; vus.add(c); return true; })
+      .sort((a,b)=>a.nom.localeCompare(b.nom,"fr")).slice(0,60)
+      .forEach(k=>zone.append(h("div",{class:"ligne cliquable",onclick:()=>{ favoris()[i]={num:k.num,nom:k.nom}; sauver(); fermerDlg(); rafraichir("clavier"); ensuite&&ensuite(); }},
+        avatar(k.num,k.nom), h("div",{class:"info"},h("div",{},k.nom),h("small",{},k.num))))); };
+  q.oninput=dess; dess();
+  const nm=h("input",{placeholder:"Nom (facultatif)"}), nu=h("input",{placeholder:"Numéro",inputmode:"tel"});
+  dialogue(h("h3",{},`⭐ Favori n° ${i+1}`), q, zone,
+    h("details",{}, h("summary",{},"… ou saisir un numéro"), nm, nu,
+      h("button",{class:"btn p",onclick:()=>{ if(chiffres(nu.value).length<3) return toast("Numéro trop court"); favoris()[i]={num:nu.value.trim(),nom:nm.value.trim()}; sauver(); fermerDlg(); rafraichir("clavier"); ensuite&&ensuite(); }},"Enregistrer")),
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:()=>{ fermerDlg(); ensuite&&ensuite(); }},"Annuler")));
+  setTimeout(()=>q.focus(),50);
+}
+function reglerFavoris(){
+  const f=favoris(); const z=h("div");
+  const dess=()=>{ z.innerHTML="";
+    f.forEach((x,i)=>z.append(h("div",{class:"ligne"},
+      pastilleFavori(x,i,true),
+      h("div",{class:"info"}, h("div",{},x?(contactParNum(x.num)?.nom||x.nom||x.num):"(vide)"), x?h("small",{},x.num):""),
+      h("button",{class:"btn",title:"Monter",...(i===0?{disabled:true}:{}),onclick:()=>{ [f[i-1],f[i]]=[f[i],f[i-1]]; sauver(); dess(); rafraichir("clavier"); }},"▲"),
+      h("button",{class:"btn",title:"Descendre",...(i===NB_FAV-1?{disabled:true}:{}),onclick:()=>{ [f[i+1],f[i]]=[f[i],f[i+1]]; sauver(); dess(); rafraichir("clavier"); }},"▼"),
+      h("button",{class:"btn",title:x?"Modifier":"Choisir",onclick:()=>choisirFavori(i, reglerFavoris)}, x?"✏️":"➕"),
+      x ? h("button",{class:"btn rouge",title:"Supprimer",onclick:()=>{ f[i]=null; sauver(); dess(); rafraichir("clavier"); }},"🗑️") : "")));
+  };
+  dess();
+  dialogue(h("h3",{},"⭐ Favoris du clavier"), h("div",{class:"astuce"},"Touchez une pastille du clavier pour appeler ; appui long ou ⋯ pour revenir ici."), z,
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn p",onclick:fermerDlg},"Fermer")));
+}
+
 /* Ouvrir un contact : la fiche de l'application Contacts du téléphone (sinon l'éditeur intégré) */
 function ouvrirFicheContact(k){
   if(NATIF && k.sysId!=null && A.voirContact){ const r=A.voirContact(String(k.sysId)); if(r==="ok") return; }
@@ -1993,7 +2058,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.58 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.59 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
