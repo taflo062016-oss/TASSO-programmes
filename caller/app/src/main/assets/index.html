@@ -1493,19 +1493,24 @@ function barreFavoris(){
     h("div",{class:"rangFav"}, ...f.map((x,i)=>pastilleFavori(x,i))));
 }
 function choisirFavori(i, ensuite){
-  const q=h("input",{placeholder:"🔍 Nom ou numéro…"}); const zone=h("div",{style:"max-height:46vh;overflow:auto"});
+  const zone=h("div",{style:"max-height:46vh;overflow:auto"});
+  let qv="";
+  const prendre=(num,nom)=>{ favoris()[i]={num,nom}; sauver(); fermerDlg(); rafraichir("clavier"); ensuite&&ensuite(); };
+  // même recherche que le journal : suggestions au fil de la frappe, classées
+  const q=champRecherche({id:"rechFavori",placeholder:"🔍 Nom ou numéro…",valeur:"",
+    surSaisie:v=>{ qv=v; dess(); }, surChoix:c=>prendre(c.num, contactParNum(c.num)?.nom || c.nom)});
   const dess=()=>{ zone.innerHTML=""; const vus=new Set();
-    etat.contacts.filter(k=>trouve(q.value.trim(),k.nom,k.num)).filter(k=>{ const c=cleNum(k.num); if(vus.has(c)) return false; vus.add(c); return true; })
+    etat.contacts.filter(k=>trouve(qv.trim(),k.nom,k.num)).filter(k=>{ const c=cleNum(k.num); if(vus.has(c)) return false; vus.add(c); return true; })
       .sort((a,b)=>a.nom.localeCompare(b.nom,"fr")).slice(0,60)
-      .forEach(k=>zone.append(h("div",{class:"ligne cliquable",onclick:()=>{ favoris()[i]={num:k.num,nom:k.nom}; sauver(); fermerDlg(); rafraichir("clavier"); ensuite&&ensuite(); }},
+      .forEach(k=>zone.append(h("div",{class:"ligne cliquable",onclick:()=>prendre(k.num,k.nom)},
         avatar(k.num,k.nom), h("div",{class:"info"},h("div",{},k.nom),h("small",{},k.num))))); };
-  q.oninput=dess; dess();
+  dess();
   const nm=h("input",{placeholder:"Nom (facultatif)"}), nu=h("input",{placeholder:"Numéro",inputmode:"tel"});
   dialogue(h("h3",{},`⭐ Favori n° ${i+1}`), q, zone,
     h("details",{}, h("summary",{},"… ou saisir un numéro"), nm, nu,
       h("button",{class:"btn p",onclick:()=>{ if(chiffres(nu.value).length<3) return toast("Numéro trop court"); favoris()[i]={num:nu.value.trim(),nom:nm.value.trim()}; sauver(); fermerDlg(); rafraichir("clavier"); ensuite&&ensuite(); }},"Enregistrer")),
     h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:()=>{ fermerDlg(); ensuite&&ensuite(); }},"Annuler")));
-  setTimeout(()=>q.focus(),50);
+  setTimeout(()=>q.querySelector("input")?.focus(),50);
 }
 function reglerFavoris(){
   const f=favoris(); const z=h("div");
@@ -2058,7 +2063,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.60 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.61 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
