@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TASSO' MoMo Journal</title>
+<style>
+:root{
+  --bg:#eef1f5;--panel:#ffffff;--panel2:#f6f8fb;--text:#1d2733;--muted:#5d6b7a;--border:#c9d2dc;
+  --accent:#f2b705;--accent2:#1f4e79;--in:#1b7f3b;--out:#b3261e;--warn:#b26a00;--hover:#e3ebf5;
+  --menubar:#1f4e79;--menutext:#fff;--titlebar:#2d5f8f;--titletext:#fff;--search:#fff8dc;
+  --fs:14px;--pad:6px;--btn:32px;--row:28px;
+}
+body.theme-sombre{--bg:#15191e;--panel:#1f252c;--panel2:#262d36;--text:#e6ebf0;--muted:#9aa7b4;--border:#3a4450;
+  --hover:#2f3a46;--menubar:#0f1318;--titlebar:#2b3440;--search:#3a3420;--accent2:#7fb2e5;--in:#5ccf7e;--out:#ff7a70;}
+body.theme-bleu{--bg:#dfe9f5;--panel:#f7fbff;--panel2:#e9f1fa;--text:#0f2740;--muted:#47627f;--border:#9fb8d3;
+  --hover:#cfe0f3;--menubar:#0b3c6e;--titlebar:#13589c;--search:#e6f2ff;--accent2:#0b3c6e;}
+body.res-compact{--fs:12px;--pad:4px;--btn:26px;--row:22px;}
+body.res-grand{--fs:17px;--pad:9px;--btn:40px;--row:36px;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;}
+body{font-family:Segoe UI,Roboto,Arial,sans-serif;font-size:var(--fs);background:var(--bg);color:var(--text);
+  display:flex;flex-direction:column;overflow:hidden;}
+button,input,select,textarea{font:inherit;color:inherit}
+/* ---------- docks ---------- */
+.dock{display:flex;flex-wrap:wrap;gap:2px;background:var(--panel2);}
+#dockTop,#dockBottom{flex-direction:column}
+#dockLeft,#dockRight{flex-direction:row}
+#middle{flex:1;display:flex;min-height:0}
+#desk{flex:1;position:relative;overflow:hidden;min-width:0}
+/* ---------- menubar ---------- */
+#menubar{display:flex;align-items:center;background:var(--menubar);color:var(--menutext);user-select:none;position:relative;z-index:900}
+.handle{cursor:grab;padding:0 6px;opacity:.7;font-size:1.1em;touch-action:none}
+.menu{position:relative}
+.menu>.mtitle{padding:var(--pad) 12px;cursor:default;display:block}
+.menu:hover>.mtitle,.menu.open>.mtitle{background:rgba(255,255,255,.18)}
+.mlist{display:none;position:absolute;left:0;top:100%;min-width:230px;background:var(--panel);color:var(--text);
+  border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:1000;padding:4px 0}
+.menu:hover>.mlist,.menu.open>.mlist{display:block}
+.mlist .mi{padding:var(--pad) 14px;cursor:pointer;white-space:nowrap;display:flex;justify-content:space-between;gap:16px}
+.mlist .mi:hover{background:var(--hover)}
+.mlist .sep{border-top:1px solid var(--border);margin:4px 0}
+.mi .chk{width:1em;display:inline-block}
+.sub{position:relative}
+.sub>.mlist{left:100%;top:-5px}
+.sub:hover>.mlist{display:block}
+#appname{margin-left:auto;padding:0 12px;font-weight:600;color:var(--accent)}
+body.mb-bottom #menubar .mlist{top:auto;bottom:100%}
+/* ---------- toolbars ---------- */
+.toolbar{display:flex;align-items:center;gap:2px;padding:2px 4px;background:var(--panel);border:1px solid var(--border);
+  border-radius:4px;margin:2px;user-select:none;flex-wrap:wrap}
+#dockLeft .toolbar,#dockRight .toolbar{flex-direction:column}
+.toolbar.floating{position:fixed;z-index:800;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.toolbar .tb{min-width:var(--btn);height:var(--btn);border:1px solid transparent;background:none;border-radius:4px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;font-size:1em}
+.toolbar .tb:hover{background:var(--hover);border-color:var(--border)}
+.toolbar .tclose{border:none;background:none;cursor:pointer;color:var(--muted);padding:0 4px}
+.toolbar .tsep{width:1px;height:calc(var(--btn) - 8px);background:var(--border);margin:0 3px}
+.toolbar .lbl{font-size:.85em;color:var(--muted)}
+/* ---------- windows ---------- */
+.win{position:absolute;background:var(--panel);border:1px solid var(--border);border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.22);
+  display:flex;flex-direction:column;resize:both;overflow:hidden;min-width:280px;min-height:160px}
+.win.max{left:0!important;top:0!important;width:100%!important;height:100%!important;resize:none;border-radius:0}
+.win.min{display:none}
+.win .wt{display:flex;align-items:center;background:var(--titlebar);color:var(--titletext);padding:4px 6px;cursor:move;user-select:none;touch-action:none}
+.win.inactive .wt{opacity:.75}
+.win .wt .ttl{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .wt button{background:none;border:none;color:inherit;width:28px;height:24px;cursor:pointer;border-radius:3px}
+.win .wt button:hover{background:rgba(255,255,255,.2)}
+.win .wt button.x:hover{background:#c42b1c}
+.win .wb{flex:1;overflow:auto;padding:var(--pad)}
+#taskbar{display:flex;gap:4px;padding:3px;background:var(--panel2);border-top:1px solid var(--border);min-height:calc(var(--btn) + 6px);overflow-x:auto}
+#taskbar button{border:1px solid var(--border);background:var(--panel);border-radius:4px;padding:2px 10px;cursor:pointer;white-space:nowrap}
+#taskbar button.act{border-color:var(--accent2);font-weight:600}
+#taskbar .home{background:var(--accent);color:#222;border:none;font-weight:600}
+/* ---------- contents ---------- */
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.btn{border:1px solid var(--border);background:var(--panel2);border-radius:4px;padding:4px 10px;cursor:pointer;min-height:var(--row)}
+.btn:hover{background:var(--hover)}
+.btn.pri{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:3px 6px;min-height:var(--row)}
+textarea{width:100%;min-height:160px;font-family:Consolas,monospace;font-size:.92em}
+table.grid{border-collapse:collapse;width:100%;font-size:.95em}
+table.grid th,table.grid td{border-bottom:1px solid var(--border);padding:3px 6px;text-align:left;white-space:nowrap}
+table.grid th{position:sticky;top:0;background:var(--panel2);cursor:pointer;z-index:1}
+table.grid tr:hover td{background:var(--hover)}
+table.grid td.num,table.grid th.num{text-align:right;font-variant-numeric:tabular-nums}
+.in{color:var(--in);font-weight:600}.out{color:var(--out);font-weight:600}.warn{color:var(--warn)}
+.anom td{background:rgba(255,170,0,.12)}
+.totals{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.card{flex:1;min-width:130px;border:1px solid var(--border);border-radius:6px;padding:6px 10px;background:var(--panel2)}
+.card .k{font-size:.8em;color:var(--muted)}.card .v{font-size:1.25em;font-weight:700}
+.muted{color:var(--muted)}
+.home-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.tile{border:1px solid var(--border);border-radius:8px;padding:14px;background:var(--panel2);cursor:pointer}
+.tile:hover{background:var(--hover)}
+.tile .ic{font-size:1.8em}
+.sms{font-family:Consolas,monospace;font-size:.88em;background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:6px;white-space:pre-wrap}
+/* search with suggestions */
+.sbox{position:relative;display:inline-flex;align-items:center;background:var(--search);border:2px solid var(--accent2);border-radius:18px;padding:0 4px 0 10px;min-width:220px}
+.sbox input{border:none!important;background:transparent!important;outline:none;flex:1;min-width:120px}
+.sbox .clr{border:none;background:none;cursor:pointer;color:var(--muted);font-size:1.1em}
+.sugg{position:absolute;left:0;right:0;top:100%;margin-top:2px;background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:50;max-height:280px;overflow:auto;display:none}
+.sugg .it{display:flex;align-items:center;gap:8px;padding:5px 8px;cursor:pointer}
+.sugg .it:hover,.sugg .it.sel{background:var(--hover)}
+.av{width:28px;height:28px;border-radius:50%;background:var(--accent2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8em;flex:none}
+.sugg mark{background:var(--accent);color:#000;padding:0}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:2000;display:flex;align-items:center;justify-content:center}
+.modal{background:var(--panel);border-radius:8px;padding:16px;max-width:92vw;width:420px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.modal h3{margin:0 0 8px}
+.form{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.bars{display:flex;align-items:flex-end;gap:10px;height:200px;border-bottom:1px solid var(--border);padding:4px;overflow-x:auto}
+.bars .g{display:flex;flex-direction:column;align-items:center;min-width:54px}
+.bars .pair{display:flex;align-items:flex-end;gap:3px;height:170px}
+.bars .b{width:20px;border-radius:3px 3px 0 0}
+.toast{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:6px;z-index:3000;opacity:.95}
+@media (max-width:700px){
+  .win{left:0!important;top:0!important;width:100%!important;height:100%!important;resize:none;border-radius:0}
+  .mlist{min-width:200px}
+  #appname{display:none}
+}
+@media print{body *{visibility:hidden}}
+.apk-only{display:none!important}
+body.apk .apk-only{display:flex!important}
+body.apk .web-only{display:none!important}
+</style>
+</head>
+<body class="theme-clair res-normal">
+<div id="dockTop" class="dock"></div>
+<div id="middle">
+  <div id="dockLeft" class="dock"></div>
+  <div id="desk"></div>
+  <div id="dockRight" class="dock"></div>
+</div>
+<div id="dockBottom" class="dock"></div>
+<div id="taskbar"></div>
+
+<!-- ================= MENU BAR ================= -->
+<div id="menubar">
+  <span class="handle" data-drag="menubar" title="Déplacer la barre de menus (haut / bas)">⠿</span>
+  <div class="menu"><span class="mtitle" data-i18n="m_file">Fichier</span>
+    <div class="mlist">
+      <div class="mi apk-only" data-act="syncPhone"><span>🔄 Relire les SMS du téléphone</span></div>
+      <div class="mi" data-act="import"><span>📥 Importer des SMS…</span><span class="muted">Ctrl+I</span></div>
+      <div class="mi" data-act="addManual"><span>➕ Nouvelle opération manuelle</span></div>
+      <div class="sep"></div>
+      <div class="mi" data-act="exportCSV"><span>📄 Exporter le journal (CSV/Excel)</span></div>
+      <div class="mi" data-act="print"><span>🖨️ Imprimer le journal</span><span class="muted">Ctrl+P</span></div>
+      <div class="sep"></div>
+      <div class="mi" data-act="backup"><span>💾 Exporter une sauvegarde (JSON)</span></div>
+      <div class="mi" data-act="restore"><span>♻️ Importer une sauvegarde</span></div>
+      <div class="sep"></div>
+      <div class="mi" data-act="quit"><span>⏻ Quitter</span></div>
+    </div></div>
+  <div class="menu"><span class="mtitle">Édition</span>
+    <div class="mlist">
+      <div class="mi" data-act="editSel"><span>✏️ Modifier l'opération choisie</span></div>
+      <div class="mi" data-act="delSel"><span>🗑️ Supprimer l'opération choisie</span></div>
+      <div class="sep"></div>
+      <div class="mi" data-act="clearAll"><span>⚠️ Vider tout le journal…</span></div>
+    </div></div>
+  <div class="menu"><span class="mtitle">Affichage</span>
+    <div class="mlist">
+      <div class="mi" data-act="home"><span>🏠 Accueil</span></div>
+      <div class="mi" data-act="general"><span>📚 Journal général (toutes les SIM)</span></div>
+      <div class="mi" data-act="journal"><span>📒 Journal de la SIM / vue choisie</span></div>
+      <div class="mi" data-act="stats"><span>📊 Résumé mensuel</span></div>
+      <div class="mi" data-act="contacts"><span>👥 Correspondants</span></div>
+      <div class="mi" data-act="unrec"><span>❓ SMS non reconnus</span></div>
+      <div class="sep"></div>
+      <div class="sub mi"><span>🎨 Thème</span><span>▸</span>
+        <div class="mlist">
+          <div class="mi" data-act="theme:clair"><span><span class="chk" data-chk="theme:clair"></span>Clair</span></div>
+          <div class="mi" data-act="theme:sombre"><span><span class="chk" data-chk="theme:sombre"></span>Sombre</span></div>
+          <div class="mi" data-act="theme:bleu"><span><span class="chk" data-chk="theme:bleu"></span>Bleu professionnel</span></div>
+        </div></div>
+      <div class="sub mi"><span>🔍 Résolution</span><span>▸</span>
+        <div class="mlist">
+          <div class="mi" data-act="res:compact"><span><span class="chk" data-chk="res:compact"></span>Compact</span></div>
+          <div class="mi" data-act="res:normal"><span><span class="chk" data-chk="res:normal"></span>Normal</span></div>
+          <div class="mi" data-act="res:grand"><span><span class="chk" data-chk="res:grand"></span>Grand</span></div>
+        </div></div>
+      <div class="sub mi"><span>🧰 Barres d'outils</span><span>▸</span>
+        <div class="mlist">
+          <div class="mi" data-act="tb:tbMain"><span><span class="chk" data-chk="tb:tbMain"></span>Principale</span></div>
+          <div class="mi" data-act="tb:tbJournal"><span><span class="chk" data-chk="tb:tbJournal"></span>Journal (périodes)</span></div>
+          <div class="mi" data-act="tbReset"><span>Rétablir les positions</span></div>
+        </div></div>
+    </div></div>
+  <div class="menu"><span class="mtitle">Outils</span>
+    <div class="mlist">
+      <div class="mi" data-act="check"><span>🧮 Vérifier les soldes (SMS manquants)</span></div>
+      <div class="mi" data-act="reparse"><span>🔁 Relire tous les SMS (nouvelles règles)</span></div>
+      <div class="sep"></div>
+      <div class="mi" data-act="resources"><span>🗂️ Ressources (logo, en-tête)</span></div>
+      <div class="mi" data-act="sims"><span>📱 Mes SIM</span></div>
+      <div class="mi" data-act="grids"><span>💱 Grilles tarifaires (frais + taxe)</span></div>
+      <div class="mi" data-act="settings"><span>⚙️ Paramètres</span></div>
+    </div></div>
+  <div class="menu"><span class="mtitle">Aide</span>
+    <div class="mlist">
+      <div class="mi" data-act="help"><span>❔ Mode d'emploi</span></div>
+      <div class="mi apk-only" data-act="majCheck"><span>⬇️ Rechercher une mise à jour</span></div>
+      <div class="mi apk-only" data-act="perms"><span>🔐 Autorisations du téléphone</span></div>
+      <div class="mi" data-act="about"><span>ℹ️ À propos</span></div>
+    </div></div>
+  <span id="appname">TASSO' MoMo Journal</span>
+</div>
+
+<!-- ================= TOOLBARS ================= -->
+<div class="toolbar" id="tbMain">
+  <span class="handle" data-drag="tbMain" title="Déplacer la barre d'outils">⠿</span>
+  <button class="tb" data-act="home" title="Accueil">🏠</button>
+  <button class="tb apk-only" data-act="syncPhone" title="Relire les SMS du téléphone">🔄</button>
+  <button class="tb" data-act="import" title="Importer des SMS MoMo">📥</button>
+  <button class="tb" data-act="addManual" title="Nouvelle opération manuelle">➕</button>
+  <span class="tsep"></span>
+  <button class="tb" data-act="journal" title="Journal des transactions">📒</button>
+  <button class="tb" data-act="stats" title="Résumé mensuel">📊</button>
+  <button class="tb" data-act="contacts" title="Correspondants">👥</button>
+  <button class="tb" data-act="check" title="Vérifier les soldes">🧮</button>
+  <button class="tb" data-act="sims" title="Mes SIM">📱</button>
+  <span class="tsep"></span>
+  <button class="tb" data-act="print" title="Imprimer le journal">🖨️</button>
+  <button class="tb" data-act="exportCSV" title="Exporter en CSV (Excel)">📄</button>
+  <button class="tb" data-act="backup" title="Sauvegarde JSON">💾</button>
+  <button class="tclose" data-close="tbMain" title="Fermer cette barre">✕</button>
+</div>
+<div class="toolbar" id="tbJournal">
+  <span class="handle" data-drag="tbJournal" title="Déplacer la barre d'outils">⠿</span>
+  <span class="lbl">Journal :</span><select id="tbSim" title="Choisir la SIM ou le journal général" style="max-width:230px"></select>
+  <span class="tsep"></span><span class="lbl">Période :</span>
+  <button class="tb" data-act="per:today" title="Aujourd'hui">Jour</button>
+  <button class="tb" data-act="per:week" title="7 derniers jours">Semaine</button>
+  <button class="tb" data-act="per:month" title="Mois en cours">Mois</button>
+  <button class="tb" data-act="per:lastmonth" title="Mois précédent">Mois -1</button>
+  <button class="tb" data-act="per:year" title="Année en cours">Année</button>
+  <button class="tb" data-act="per:all" title="Tout">Tout</button>
+  <button class="tclose" data-close="tbJournal" title="Fermer cette barre">✕</button>
+</div>
+
+<input type="file" id="fileSms" accept=".xml,.txt,.csv,.json" multiple hidden>
+<input type="file" id="fileBackup" accept=".json" hidden>
+<input type="file" id="fileRes" accept="image/*" hidden>
+
+<script>
+"use strict";
+/* =====================================================================
+   TASSO' MoMo Journal — version de test 0.1.0
+   Conçu, vérifié et approuvé par : NKENLIFACK Florent TASSO' NDOMBOU
+   Code écrit avec Claude (Anthropic)
+   ===================================================================== */
+const APP = {name:"TASSO' MoMo Journal", version:"0.8.0", date:"14/12/2026"};
+
+/* ---------- textes (préparé pour la version anglaise) ---------- */
+const I18N = {fr:{m_file:"Fichier"}, en:{m_file:"File"}};
+let LANG = "fr";
+const t = k => (I18N[LANG]&&I18N[LANG][k]) || I18N.fr[k] || k;
+
+/* ---------- stockage IndexedDB (fonctionne hors ligne) ---------- */
+const DB = {
+  db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open("TASSO_MoMo",1);
+    r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("kv");d.createObjectStore("resources");};
+    r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error);});},
+  get(store,k){return new Promise(res=>{const q=this.db.transaction(store).objectStore(store).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined);});},
+  put(store,k,v){return new Promise(res=>{const tx=this.db.transaction(store,"readwrite");tx.objectStore(store).put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>res();});},
+  del(store,k){return new Promise(res=>{const tx=this.db.transaction(store,"readwrite");tx.objectStore(store).delete(k);tx.oncomplete=()=>res();});},
+  all(store){return new Promise(res=>{const out={};const c=this.db.transaction(store).objectStore(store).openCursor();
+    c.onsuccess=e=>{const cur=e.target.result;if(cur){out[cur.key]=cur.value;cur.continue();}else res(out);};});}
+};
+
+/* ---------- état ---------- */
+const DEFAULT_SETTINGS = {
+  theme:"clair", res:"normal", menubar:"top",
+  toolbars:{tbMain:{dock:"top",open:true},tbJournal:{dock:"top",open:true}},
+  senders:"MobileMoney, MoMo, MTN MoMo, MTNMoMo, MTN MOMO, 8155",
+  owner:"NKENLIFACK Florent TASSO' NDOMBOU", ownerNumber:"",
+  printTitle:"Journal des transactions Mobile Money", lang:"fr",
+  sims:[{id:"sim1",name:"SIM 1 – MoMo",operator:"MTN",number:"",subId:"",color:"#f2b705"}],
+  // frais opérateur (tranches) — l'État est à part, dans « taxes »
+  // « ttc » = montant total, taxes de l'État déjà comprises
+  grids:[
+    {year:2026,operator:"MTN",type:"transfert",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026)",tranches:[{min:1,max:1000000,fee:0}]},
+    {year:2026,operator:"MTN",type:"retrait",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026)",tranches:[{min:100,max:4166,fee:54,ttc:true},{min:4167,max:333332,fee:"1%"},{min:333333,max:500000,fee:4004,ttc:true}]},
+    {year:2026,operator:"MTN",type:"paiement",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026) : paiement marchand gratuit pour le client",tranches:[{min:0,max:"",fee:0}]}
+  ],
+  // taxes de l'État sur les transferts et retraits (lois de finances) : modifiables, par année d'entrée en vigueur
+  taxes:[{year:2022,rate:0.2,fixed:0,types:"transfert,retrait",note:"Loi de finances 2022 : 0,2 %"},
+         {year:2025,rate:0.2,fixed:4,types:"transfert,retrait",note:"Loi de finances 2025 : + 4 F par transaction"}]
+};
+let S = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+let TX = [];        // transactions
+let UNREC = [];     // SMS non reconnus
+let dirty=false, saveTimer=null;
+const ui = {sim:"", period:"all", from:"", to:"", type:"", dir:"", party:"", text:"", sort:"date", asc:false, selected:null};
+
+function scheduleSave(){dirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,400);}
+async function saveNow(){await DB.put("kv","settings",S);await DB.put("kv","tx",TX);await DB.put("kv","unrec",UNREC);dirty=false;}
+
+/* ---------- utilitaires ---------- */
+const $ = (s,r=document)=>r.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const noAcc = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
+const fmt = n => (n==null||isNaN(n))?"":Math.round(n).toLocaleString("fr-FR").replace(/ | /g," ");
+const pad2 = n => String(n).padStart(2,"0");
+const fdate = ms => {if(!ms)return"";const d=new Date(ms);return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;};
+const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+function toast(m,ms=2500){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),ms);}
+function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36);}
+async function sha256(buf){try{const d=await crypto.subtle.digest("SHA-256",buf);return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");}catch(e){return "indisponible";}}
+function download(name,content,type){
+  if(window.Android&&Android.enregistrerFichier){toast(Android.enregistrerFichier(name,String(content),type||"text/plain"),4500);return;}const b=new Blob([content],{type});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function stamp(){const d=new Date();return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`;}
+
+function dialog(title,html,buttons){return new Promise(res=>{
+  const bg=document.createElement("div");bg.className="modal-bg";
+  bg.innerHTML=`<div class="modal"><h3>${esc(title)}</h3><div>${html}</div><div class="row" style="justify-content:flex-end;margin-top:12px"></div></div>`;
+  const row=bg.querySelector(".row:last-child");
+  buttons.forEach((b,i)=>{const e=document.createElement("button");e.className="btn"+(b.pri?" pri":"");e.textContent=b.label;e.onclick=()=>{bg.remove();res(b.value);};row.appendChild(e);});
+  document.body.appendChild(bg);});}
+const confirmBox=(title,msg)=>dialog(title,`<p>${msg}</p>`,[{label:"Annuler",value:false},{label:"Confirmer",value:true,pri:true}]);
+
+/* =====================================================================
+   LECTURE DES SMS MoMo  (règles à affiner avec de vrais SMS)
+   ===================================================================== */
+const TYPES = {
+  reception:{label:"Réception",dir:"in"}, depot:{label:"Dépôt",dir:"in"}, rembourse:{label:"Remboursement / annulation",dir:"in"},
+  transfert:{label:"Transfert envoyé",dir:"out"}, retrait:{label:"Retrait",dir:"out"}, paiement:{label:"Paiement marchand",dir:"out"},
+  facture:{label:"Facture",dir:"out"}, credit:{label:"Crédit / forfait",dir:"out"}, autre:{label:"Autre",dir:"?"}
+};
+const RULES = [ // ordre important ; testé sur la partie utile du SMS, sans la pub ni le message de l'expéditeur
+  ["rembourse",/(annul|rembours|refund|cancel|revers)/],
+  ["reception",/(vous avez recu|you have received|received from|transfert recu)/],
+  ["retrait",/(retrait|retire|withdraw|cash ?out)/],
+  ["depot",/(depot|deposit|cash ?in)/],
+  ["facture",/(facture|\bbill\b|eneo|camwater|canal ?\+|dstv|startimes)/],
+  ["credit",/(bundle|forfait|credit de communication|airtime|recharge)/],
+  ["transfert",/(vous avez transfere|vous avez envoye|you have (sent|transferred)|transfer of .* to |^transfert de .* effectue)/],
+  ["paiement",/(paiement|payment|vous avez paye|you have paid|achat|marchand|merchant|destinataire du debit|effectuee par)/]
+];
+const AMT = "(\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d{1,2})?";
+const CUR = "(?:F\\s?CFA|FCFA|XAF|CFA)";
+// début de la partie utile du SMS (tout ce qui précède est de la publicité MTN)
+const CORE_START = /(Vous avez|Une transaction de|You have|Votre (?:paiement|transfert|retrait|depot|dépôt)|Retrait de|D[ée]p[ôo]t de|Transfert de|Paiement de)/i;
+// publicités MTN placées APRÈS l'opération : on coupe le SMS à cet endroit
+const PROMO_END = /(Prix Cass|Emprunte jusqu|Fais une transaction|Re[çc]ois 1 ?Go|1 ?Go Njoh|T[ée]l[ée]charge|Tape \*126|Disponible sur la MoMo|Profite d)/i;
+// avis de service (Canal+…) : ce n'est pas une opération MoMo, le débit arrive dans un SMS MoMo séparé
+const SERVICE_NOTICE = /(has been successfully activated|a (?:bien )?[ée]t[ée] activ[ée]|pack .* activated|r[ée]abonnement .* (?:effectu|activ))/i;
+function num(s){if(s==null)return null;s=String(s).replace(/[\s  ]/g,"");s=s.replace(/[.,]\d{1,2}$/,"");s=s.replace(/[.,]/g,"");const n=parseInt(s,10);return isNaN(n)?null:n;}
+function amountAfter(txt,keyRe){
+  const re=new RegExp("(?:"+keyRe+")[^0-9]{0,40}?("+AMT+")","i");const m=txt.match(re);return m?num(m[1]):null;}
+function parseDate(txt){
+  let m=txt.match(/(\d{4})-(\d{2})-(\d{2})[ T,]*(?:a |à |at )?(\d{1,2})[:h](\d{2})(?::(\d{2}))?/);
+  if(m)return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)).getTime();
+  m=txt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})[ ,]*(?:a |à |at |le )?(\d{1,2})[:h](\d{2})(?::(\d{2}))?/);
+  if(m){let y=+m[3];if(y<100)y+=2000;return new Date(y,m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0)).getTime();}
+  m=txt.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  if(m)return new Date(+m[3],m[2]-1,+m[1],12,0).getTime();
+  return null;
+}
+const normNum = s => {s=String(s||"").replace(/\D/g,"");return s.length===12&&s.startsWith("237")?s.slice(3):s;};
+const cleanName = s => String(s||"").replace(/[_]+/g," ").replace(/\s+/g," ").replace(/^[\s,.:-]+|[\s,.:-]+$/g,"").trim();
+function parseSMS(body, smsDate){
+  const raw=String(body||"").replace(/\s+/g," ").trim();
+  if(SERVICE_NOTICE.test(raw) && !/solde|balance/i.test(raw)) return {ignore:"Avis de service (ex. Canal+) : pas une opération MoMo. Le paiement est compté par le SMS MoMo de débit correspondant."};
+  const st=raw.search(CORE_START); let core=st>=0?raw.slice(st):raw;
+  const pe=core.slice(10).search(PROMO_END); if(pe>=0) core=core.slice(0,pe+10).trim();
+  const r={body:raw, core};
+  // montant principal : premier montant suivi de FCFA / XAF dans la partie utile
+  const mm=core.match(new RegExp(AMT+"\\s*"+CUR,"i")) || core.match(new RegExp(CUR+"\\s*"+AMT,"i"));
+  if(!mm) return null;
+  r.amount=num(mm[1]);
+  // message de l'expéditeur / du destinataire
+  const msg=(core.match(/Message(?: de l'exp[ée]diteur| du destinataire du d[ée]bit)?\s*:\s*(.*?)\.?\s*(?=Votre nouveau solde|Votre solde|Nouveau solde|Transaction I|$)/i)||[])[1]||"";
+  const coreNoMsg=msg?core.replace(msg,""):core;
+  const n=noAcc(coreNoMsg);
+  let type="autre"; for(const [k,re] of RULES){ if(re.test(n)){type=k;break;} }
+  r.type=type; r.dir=TYPES[type].dir;
+  const fv=amountAfter(core,"frais(?! de fid)|fees?|commission");
+  r.feesStated=fv!=null; r.fees=fv||0; r.feeSrc=r.feesStated?"sms":"";
+  r.ref=((core.match(/R[ée]f[ée]rence\s*:\s*([^.\s]+)/i)||[])[1])||"";
+  r.balance=amountAfter(core,"nouveau solde|solde actuel|votre solde|new balance|balance is|solde");
+  // identifiants
+  const idm=core.match(/(?:Identifiant de transaction financi[eè]re|Financial Transaction Id|Transaction I[dD]|ID de (?:la )?transaction(?! externe)|Trans\.? ?ID|R[ée]f[ée]rence)\s*:?\s*([A-Za-z0-9_\-]{5,})/i);
+  r.txid=idm?idm[1]:"";
+  r.extId=((core.match(/ID de transaction externe\s*:\s*([A-Za-z0-9_\-]+)/i)||[])[1])||"";
+  // correspondant : « de / par / chez / à NOM (numéro AUTRE NOM) »
+  r.party="";r.number="";r.via="";
+  const pm=core.slice(core.indexOf(mm[0])+mm[0].length).match(/\b(?:de|par|chez|à|a|vers|to|from|aupr[eè]s de(?: l'agent)?)\s+([^()]{1,60}?)\s*\(([^)]*)\)/i);
+  if(pm){
+    const name=cleanName(pm[1]), inside=pm[2].trim();
+    const dm=inside.match(/^\+?(\d[\d\s]{7,14})\s*(.*)$/);
+    if(dm){r.number=normNum(dm[1]);const other=cleanName(dm[2]);
+      if(other){const a=noAcc(other),b2=noAcc(name);
+        if(b2.includes(a)||a.includes(b2)){r.party=other;}   // même personne écrite deux fois (ex. « … INASCO »)
+        else {r.party=other;r.via=name;}}
+      else r.party=name;}
+    else {r.party=name; r.via=cleanName(inside);}
+  } else {
+    const ph=core.match(/(?<!\d)(?:\+?237\s?)?(6(?:\s?\d){8})(?!\d)/); if(ph)r.number=normNum(ph[1]);
+    const nm=core.match(/\b(?:de|from|à|a|to|vers|chez|aupr[eè]s de(?: l'agent)?)\s+([A-ZÀ-Ý][A-ZÀ-Ý'\-]+(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'\-]+){0,4})\b/);
+    if(nm) r.party=cleanName(nm[1]);
+  }
+  // transfert international (Thunes…) : pays, montant d'origine, nom du payeur
+  let note="";
+  if(/OCountry|PyrName/i.test(msg)){
+    const g=k=>((msg.match(new RegExp(k+"\\s*:\\s*([^,]+)","i"))||[])[1]||"").trim();
+    const pyr=g("PyrName"); if(pyr){r.via=r.via||r.party; r.party=pyr;}
+    note=`Transfert international${g("OCountry")?" – "+g("OCountry"):""}${g("OAmt")?" – "+g("OAmt")+" "+g("OCurrency"):""}`;
+  } else if(msg && msg.trim()) note=msg.trim();
+  if(r.ref) note=(note?note+" · ":"")+"Réf. "+r.ref;
+  r.note=note; r.category="";
+  r.date=parseDate(core)||smsDate||Date.now();
+  return r;
+}
+
+/* =====================================================================
+   FRAIS NON ÉCRITS DANS LE SMS (ex. retrait : frais inclus)
+   1) déduits de l'écart de solde avec l'opération précédente de la même SIM
+   2) sinon estimés avec la grille tarifaire de l'opérateur (+ taxe de l'État)
+   ===================================================================== */
+function gridFor(op,type,year){
+  const g=(S.grids||[]).filter(g=>g.operator===op&&g.type===type&&+g.year<=year).sort((a,b)=>b.year-a.year);return g[0]||null;}
+function taxRule(type,year){
+  return (S.taxes||[]).filter(t=>+t.year<=year&&String(t.types).split(",").map(x=>x.trim()).includes(type)).sort((a,b)=>b.year-a.year)[0]||null;}
+function taxOf(x){const t=taxRule(x.type,new Date(x.date).getFullYear());return t?Math.round(x.amount*(+t.rate||0)/100)+(+t.fixed||0):0;}
+function gridFee(op,type,amount,year){ // frais opérateur selon la grille + taxe de l'État
+  const g=gridFor(op,type,year);if(!g)return null;
+  const t=(g.tranches||[]).find(t=>amount>=+t.min&&(t.max===""||t.max==null||amount<=+t.max));
+  const base=t?(String(t.fee).includes("%")?amount*parseFloat(String(t.fee).replace(",","."))/100:+t.fee):0;
+  if(t&&t.ttc) return Math.round(base);
+  return Math.round(base)+taxOf({type,amount,date:new Date(year,6,1).getTime()});
+}
+/* Transfert « frais de retrait inclus » : MTN écrit le montant envoyé + les frais de retrait du bénéficiaire
+   (ex. « Transfert de 25304 FCFA … FRAIS 54 » = 25 000 F envoyés + 304 F de frais de retrait ; 54 F = taxe sur 25 000).
+   On garde 25 000 F comme montant et on compte 54 + 304 = 358 F de frais : le solde reste juste. */
+function splitBenef(x){
+  if(x.type!=="transfert"||x.benefChecked||x.edited)return;x.benefChecked=true;
+  const A=x.amount,yr=new Date(x.date).getFullYear(),op=(simById(x.sim)||{}).operator||"MTN";
+  const fs=x.fees||0;if(!gridFor(op,"retrait",yr))return;
+  const ok=X=>{const f=gridFee(op,"retrait",X,yr);return f!=null&&X+f===A&&Math.abs(taxOf({type:"transfert",amount:X,date:x.date})-fs)<=1;};
+  const cands=[];for(let X=Math.floor(A/1.013)-60;X<A;X++)if(X>0&&ok(X))cands.push(X);
+  if(!cands.length)return;
+  const pick=cands.find(X=>X%50===0)??(Math.abs(taxOf(x)-fs)>1?cands[0]:null);
+  if(pick==null)return;
+  x.grossAmount=A;x.benefFee=A-pick;x.amount=pick;x.fees=fs+x.benefFee;
+}
+function feeSplit(x){const tax=Math.min(x.fees||0,taxOf(x));const b=x.benefFee||0;return {tax,benef:b,op:(x.fees||0)-tax-b};}
+function computeFees(){
+  TX.forEach(splitBenef);
+  for(const sim of S.sims){
+    const l=TX.filter(x=>x.sim===sim.id).sort((a,b)=>a.date-b.date);let prev=null;
+    for(const x of l){
+      if(!x.feesStated&&!x.edited&&x.dir==="out"&&x.source!=="manuel"){
+        x.fees=0;x.feeSrc="";
+        if(prev&&prev.balance!=null&&x.balance!=null){const d=prev.balance-x.amount-x.balance;
+          if(d>0&&d<=x.amount*0.05+500){x.fees=d;x.feeSrc="solde";}}
+        if(!x.feeSrc){const f=gridFee(sim.operator,x.type,x.amount,new Date(x.date).getFullYear());if(f){x.fees=f;x.feeSrc="grille";}}
+      }
+      if(x.balance!=null)prev=x;
+    }
+  }
+}
+const feeCell=x=>{if(!x.fees)return "";const sp=feeSplit(x);
+  const det=sp.tax||sp.benef?` — dont taxe de l'État ${fmt(sp.tax)} F${sp.benef?`, frais de retrait payés pour le bénéficiaire ${fmt(sp.benef)} F`:""}${sp.op?`, frais opérateur ${fmt(sp.op)} F`:""}`:"";
+  if(sp.benef)return `<span title="Le SMS indique ${fmt(x.grossAmount)} F envoyés : ${fmt(x.amount)} F pour le bénéficiaire + ${fmt(sp.benef)} F pour ses frais de retrait${det}">${fmt(x.fees)}<sup>R</sup></span>`;
+  return x.feeSrc==="solde"?`<span title="Frais non écrits dans le SMS : déduits de l'écart de solde${det}">${fmt(x.fees)}*</span>`
+  :x.feeSrc==="grille"?`<span title="Frais estimés avec la grille tarifaire${det}" class="muted">≈ ${fmt(x.fees)}</span>`:`<span title="Frais écrits dans le SMS${det}">${fmt(x.fees)}</span>`;};
+
+/* ---------- grilles tarifaires (paramètres modifiables par année) ---------- */
+const GRID_TYPES=["transfert","retrait","paiement","facture","credit","depot"];
+let gridSel={year:new Date().getFullYear(),operator:"MTN",type:"retrait"};
+function winGrids(){
+  openWin("grids","💱 Grilles tarifaires",b=>{
+    S.grids=S.grids||[];
+    let g=S.grids.find(g=>+g.year===+gridSel.year&&g.operator===gridSel.operator&&g.type===gridSel.type);
+    const obs=TX.filter(x=>x.type===gridSel.type&&x.fees&&(simById(x.sim)||{}).operator===gridSel.operator&&x.feeSrc!=="grille")
+      .sort((a,b)=>a.amount-b.amount);
+    b.innerHTML=`<p class="muted">Frais payés = frais de l'opérateur (grille par tranches) + taxe de l'État. Ces valeurs changent : elles se règlent <b>par année</b>. Elles servent à estimer les frais quand le SMS ne les écrit pas et que l'écart de solde ne permet pas de les déduire.</p>
+    <div class="row">Année <input type="number" id="gY" value="${gridSel.year}" style="width:80px">
+      Opérateur <select id="gO">${["MTN","Orange"].map(o=>`<option${o===gridSel.operator?" selected":""}>${o}</option>`).join("")}</select>
+      Opération <select id="gT">${GRID_TYPES.map(t=>`<option value="${t}"${t===gridSel.type?" selected":""}>${TYPES[t].label}</option>`).join("")}</select></div>
+    <h4 style="margin:6px 0 2px">🏛️ Taxes de l'État (toutes opérateurs)</h4>
+    <p class="muted" style="margin:0 0 4px">Ajoutées aux frais de l'opérateur. Une ligne par loi de finances : elle s'applique à partir de son année.</p>
+    <table class="grid" id="taxT"><thead><tr><th>À partir de</th><th>Taux %</th><th>Fixe (F)</th><th>Opérations</th><th>Note</th><th></th></tr></thead><tbody>
+    ${S.taxes.map((t,i)=>`<tr data-t="${i}"><td><input type="number" data-k="year" value="${t.year}" style="width:70px"></td><td><input type="number" step="0.01" data-k="rate" value="${t.rate}" style="width:60px"></td><td><input type="number" data-k="fixed" value="${t.fixed}" style="width:55px"></td><td><input type="text" data-k="types" value="${esc(t.types)}" style="width:130px" title="ex. transfert,retrait"></td><td><input type="text" data-k="note" value="${esc(t.note||"")}"></td><td><button class="btn" data-trm="${i}">✕</button></td></tr>`).join("")}</tbody></table>
+    <div class="row" style="margin-top:4px"><button class="btn" id="tAdd">➕ Nouvelle loi de finances</button><button class="btn pri" id="tSave">Enregistrer les taxes et recalculer</button></div>
+    <h4 style="margin:10px 0 2px">📶 Frais de l'opérateur</h4>
+    ${g?`${g.source?`<p class="muted" style="margin:0 0 4px">Source : ${esc(g.source)}</p>`:""}
+    <table class="grid"><thead><tr><th>De (FCFA)</th><th>À (FCFA)</th><th>Frais opérateur (FCFA, ou « 1% »)</th><th title="Cochez si le montant comprend déjà les taxes de l'État">Taxes incluses</th><th></th></tr></thead><tbody>
+    ${(g.tranches||[]).map((t,i)=>`<tr data-i="${i}"><td><input type="number" data-f="min" value="${t.min}" style="width:110px"></td><td><input type="number" data-f="max" value="${t.max??""}" placeholder="et plus" style="width:110px"></td><td><input type="text" data-f="fee" value="${esc(t.fee)}" style="width:110px"></td><td style="text-align:center"><input type="checkbox" data-f="ttc"${t.ttc?" checked":""}></td><td><button class="btn" data-rm="${i}">✕</button></td></tr>`).join("")}</tbody></table>
+    <div class="row" style="margin-top:6px"><button class="btn" id="gAdd">➕ Tranche</button><button class="btn" id="gDel">Supprimer cette grille</button><span style="flex:1"></span><button class="btn pri" id="gSave">Enregistrer et recalculer</button></div>`
+    :`<div class="row"><button class="btn pri" id="gNew">Créer la grille ${TYPES[gridSel.type].label} ${gridSel.operator} ${gridSel.year}</button>
+      ${S.grids.some(x=>x.operator===gridSel.operator&&x.type===gridSel.type)?'<button class="btn" id="gCopy">Copier la grille de l\'année la plus proche</button>':""}</div>`}
+    <h4 style="margin-bottom:4px">Frais constatés dans vos opérations (${obs.length})</h4>
+    <p class="muted" style="margin-top:0">Aide pour remplir la grille : la colonne « Opérateur » est ce qui reste une fois la taxe de l'État retirée. * = déduit de l'écart de solde.</p>
+    <table class="grid"><thead><tr><th>Date</th><th class="num">Montant</th><th class="num">Frais total</th><th class="num">Taxe État</th><th class="num">Opérateur</th></tr></thead><tbody>
+    ${obs.map(x=>{const sp=feeSplit(x);return `<tr><td>${fdate(x.date)}</td><td class="num">${fmt(x.amount)}</td><td class="num">${feeCell(x)}</td><td class="num">${fmt(sp.tax)}</td><td class="num"><b>${fmt(sp.op)}</b></td></tr>`;}).join("")||'<tr><td colspan="5" class="muted">Aucun pour l\'instant.</td></tr>'}</tbody></table>`;
+    const tcollect=()=>b.querySelectorAll("tr[data-t]").forEach(tr=>{const t=S.taxes[+tr.dataset.t];tr.querySelectorAll("[data-k]").forEach(i=>t[i.dataset.k]=["year","rate","fixed"].includes(i.dataset.k)?(+i.value||0):i.value.trim());});
+    $("#tAdd",b).onclick=()=>{tcollect();S.taxes.push({year:new Date().getFullYear(),rate:0.2,fixed:4,types:"transfert,retrait",note:""});winGrids();};
+    b.querySelectorAll("[data-trm]").forEach(x=>x.onclick=()=>{tcollect();S.taxes.splice(+x.dataset.trm,1);winGrids();});
+    $("#tSave",b).onclick=()=>{tcollect();computeFees();scheduleSave();refreshAll();toast("Taxes enregistrées, frais recalculés");};
+    const sel=()=>{gridSel={year:+$("#gY",b).value||gridSel.year,operator:$("#gO",b).value,type:$("#gT",b).value};winGrids();};
+    ["#gY","#gO","#gT"].forEach(id=>$(id,b).onchange=sel);
+    const collect=()=>{if(!g)return;b.querySelectorAll("tr[data-i]").forEach(tr=>{const t=g.tranches[+tr.dataset.i];tr.querySelectorAll("[data-f]").forEach(i=>t[i.dataset.f]=i.dataset.f==="ttc"?i.checked:i.dataset.f==="fee"?i.value.trim():(i.value===""?"":+i.value));});};
+    if(g){
+      $("#gAdd",b).onclick=()=>{collect();const last=g.tranches[g.tranches.length-1];g.tranches.push({min:last&&last.max!==""?+last.max+1:0,max:"",fee:0});winGrids();};
+      b.querySelectorAll("[data-rm]").forEach(x=>x.onclick=()=>{collect();g.tranches.splice(+x.dataset.rm,1);winGrids();});
+      $("#gSave",b).onclick=()=>{collect();computeFees();scheduleSave();refreshAll();toast("Grille enregistrée, frais recalculés");};
+      $("#gDel",b).onclick=async()=>{if(await confirmBox("Supprimer","Supprimer cette grille ?")){S.grids=S.grids.filter(x=>x!==g);computeFees();scheduleSave();refreshAll();winGrids();}};
+    } else {
+      $("#gNew",b).onclick=()=>{S.grids.push({...gridSel,tranches:[{min:0,max:"",fee:0}]});scheduleSave();winGrids();};
+      const c=$("#gCopy",b);if(c)c.onclick=()=>{const src=S.grids.filter(x=>x.operator===gridSel.operator&&x.type===gridSel.type).sort((a,b2)=>Math.abs(a.year-gridSel.year)-Math.abs(b2.year-gridSel.year))[0];
+        S.grids.push(JSON.parse(JSON.stringify({...src,year:gridSel.year})));scheduleSave();winGrids();toast("Grille "+src.year+" copiée : vérifiez les montants");};
+    }
+  },{w:720,h:620});
+}
+
+/* ---------- ajout avec dédoublonnage ---------- */
+function addParsed(list, source, simChoice){
+  let added=0,dup=0,bad=0;NEW_SIMS=[];
+  const keys=new Set(TX.map(x=>x.key));
+  for(const it of list){
+    const p=parseSMS(it.body,it.date);
+    const sim=simFor(it,simChoice);
+    if(!p||p.ignore){ if(it.body && !UNREC.some(u=>u.body===it.body)){UNREC.push({body:it.body,date:it.date||null,from:it.from||"",sim,reason:p?p.ignore:""});} bad++; continue;}
+    p.key=p.txid?("id:"+p.txid):("h:"+hash(p.body));
+    if(keys.has(p.key)){dup++;continue;}
+    keys.add(p.key); p.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7); p.source=source; p.from=it.from||""; p.sim=sim;
+    TX.push(p); added++;
+  }
+  computeFees(); scheduleSave(); refreshAll();
+  syncSimBar();
+  return {added,dup,bad,newSims:NEW_SIMS.slice()};
+}
+function splitPasted(text, mode){
+  text=text.replace(/\r/g,"");
+  const MARK=/^\s*(?:\(?SMS\s*\d+\)?\s*:|\(?\d{1,3}\)\s|\d{1,3}[.-]\s)/i;   // « (SMS1): », « SMS 5: », « 2) », « 3. »
+  const clean=b=>b.replace(MARK,"").replace(/\n/g," ").trim();
+  if(mode==="line") return text.split("\n").map(clean).filter(Boolean).map(b=>({body:b}));
+  const hasAmt=l=>/\d\s*(?:F\s?CFA|FCFA|XAF)/i.test(l);
+  let out=[];
+  for(const block of text.split(/\n\s*\n/)){
+    const lines=block.split("\n").filter(l=>l.trim());
+    // plusieurs lignes : on coupe à chaque marque « (SMS1): » / « 2) », ou à chaque ligne qui a son propre montant
+    if(lines.length>1&&(lines.filter(l=>MARK.test(l)).length>=1&&lines.filter(hasAmt).length>1||lines.filter(hasAmt).length===lines.length)){
+      let cur="";for(const l of lines){if(cur&&(MARK.test(l)||hasAmt(l)&&hasAmt(cur))){out.push(cur);cur=l;}else cur=cur?cur+" "+l:l;}if(cur)out.push(cur);
+    } else out.push(block);
+  }
+  return out.map(clean).filter(Boolean).map(b=>({body:b}));
+}
+function senderOK(addr){
+  const list=S.senders.split(",").map(s=>noAcc(s).replace(/\s/g,"")).filter(Boolean);
+  const a=noAcc(addr).replace(/\s/g,"");
+  return list.some(s=>a===s||a.includes(s));
+}
+async function readSmsFile(file, onlyMomo){
+  const txt=await file.text(); const out=[];
+  if(/\.xml$/i.test(file.name) || txt.trim().startsWith("<?xml") || txt.includes("<smses")){
+    const doc=new DOMParser().parseFromString(txt,"text/xml");
+    doc.querySelectorAll("sms").forEach(e=>{const addr=e.getAttribute("address")||"";const body=e.getAttribute("body")||"";
+      if(onlyMomo && !senderOK(addr)) return;
+      out.push({body,date:+e.getAttribute("date")||null,from:addr,subId:e.getAttribute("sub_id")??e.getAttribute("sim_slot")??e.getAttribute("sim_imsi")??""});});
+  } else if(/\.json$/i.test(file.name)){
+    try{const j=JSON.parse(txt);(Array.isArray(j)?j:j.sms||[]).forEach(o=>{const addr=o.address||o.from||"";if(onlyMomo&&!senderOK(addr))return;out.push({body:o.body||o.text||"",date:+o.date||null,from:addr});});}catch(e){toast("Fichier JSON illisible");}
+  } else if(/\.csv$/i.test(file.name)){
+    txt.split(/\r?\n/).forEach(l=>{if(/FCFA|XAF/i.test(l))out.push({body:l.replace(/^"|"$/g,"").replace(/""/g,'"')});});
+  } else out.push(...splitPasted(txt,"block"));
+  return out;
+}
+
+/* =====================================================================
+   FENÊTRES
+   ===================================================================== */
+const WINS={}; let zTop=10, cascade=0;
+function openWin(id,title,render,opt={}){
+  if(WINS[id]){const w=WINS[id];w.el.classList.remove("min");focusWin(id);if(opt.refresh!==false)w.render(w.body);return w;}
+  const el=document.createElement("div");el.className="win";el.id="win_"+id;
+  const desk=$("#desk");const W=opt.w||Math.min(820,desk.clientWidth-20),H=opt.h||Math.min(520,desk.clientHeight-20);
+  el.style.width=W+"px";el.style.height=H+"px";
+  el.style.left=Math.max(0,10+cascade*24)+"px";el.style.top=Math.max(0,10+cascade*24)+"px";cascade=(cascade+1)%6;
+  el.innerHTML=`<div class="wt"><span class="ttl">${esc(title)}</span><button title="Réduire" data-w="min">▁</button><button title="Agrandir / Restaurer" data-w="max">☐</button><button class="x" title="Fermer" data-w="close">✕</button></div><div class="wb"></div>`;
+  desk.appendChild(el);
+  const w={id,title,el,body:el.querySelector(".wb"),render};WINS[id]=w;
+  el.addEventListener("pointerdown",()=>focusWin(id));
+  el.querySelector('[data-w=min]').onclick=e=>{e.stopPropagation();el.classList.add("min");renderTaskbar();};
+  el.querySelector('[data-w=max]').onclick=e=>{e.stopPropagation();el.classList.toggle("max");};
+  el.querySelector('[data-w=close]').onclick=e=>{e.stopPropagation();closeWin(id);};
+  el.querySelector(".wt").addEventListener("dblclick",()=>el.classList.toggle("max"));
+  dragMove(el.querySelector(".wt"),el);
+  render(w.body); focusWin(id); renderTaskbar(); return w;
+}
+function closeWin(id){const w=WINS[id];if(!w)return;w.el.remove();delete WINS[id];renderTaskbar();}
+function focusWin(id){Object.values(WINS).forEach(w=>w.el.classList.add("inactive"));const w=WINS[id];if(!w)return;w.el.classList.remove("inactive");w.el.style.zIndex=++zTop;renderTaskbar();}
+function dragMove(handle,el){
+  handle.addEventListener("pointerdown",e=>{if(e.target.tagName==="BUTTON"||el.classList.contains("max"))return;
+    const sx=e.clientX,sy=e.clientY,ox=el.offsetLeft,oy=el.offsetTop;handle.setPointerCapture(e.pointerId);
+    const mv=ev=>{el.style.left=Math.max(-el.offsetWidth+60,ox+ev.clientX-sx)+"px";el.style.top=Math.max(0,oy+ev.clientY-sy)+"px";};
+    const up=()=>{handle.removeEventListener("pointermove",mv);handle.removeEventListener("pointerup",up);};
+    handle.addEventListener("pointermove",mv);handle.addEventListener("pointerup",up);});
+}
+function renderTaskbar(){
+  const tb=$("#taskbar");tb.innerHTML="";
+  const h=document.createElement("button");h.className="home";h.textContent="🏠";h.title="Accueil";h.onclick=()=>act("home");tb.appendChild(h);
+  Object.values(WINS).forEach(w=>{const b=document.createElement("button");b.textContent=w.title;
+    if(!w.el.classList.contains("min")&&!w.el.classList.contains("inactive"))b.className="act";
+    b.onclick=()=>{if(w.el.classList.contains("min")){w.el.classList.remove("min");focusWin(w.id);}
+      else if(!w.el.classList.contains("inactive")){w.el.classList.add("min");renderTaskbar();} else focusWin(w.id);};
+    tb.appendChild(b);});
+}
+function refreshAll(){Object.values(WINS).forEach(w=>{if(w.id!=="import"&&w.id!=="settings")w.render(w.body);});}
+
+/* =====================================================================
+   BARRES DE MENUS ET D'OUTILS (déplaçables, fermables, mémorisées)
+   ===================================================================== */
+function placeBars(){
+  const mb=$("#menubar");
+  if(S.menubar==="bottom"){$("#dockBottom").appendChild(mb);document.body.classList.add("mb-bottom");}
+  else {$("#dockTop").prepend(mb);document.body.classList.remove("mb-bottom");}
+  for(const id of ["tbMain","tbJournal"]){
+    const cfg=S.toolbars[id]||{dock:"top",open:true};const el=document.getElementById(id);
+    el.style.display=cfg.open?"":"none";el.classList.remove("floating");el.style.left=el.style.top="";
+    if(cfg.dock==="float"){document.body.appendChild(el);el.classList.add("floating");el.style.left=(cfg.x||100)+"px";el.style.top=(cfg.y||100)+"px";}
+    else $("#dock"+cfg.dock[0].toUpperCase()+cfg.dock.slice(1)).appendChild(el);
+  }
+  updateChecks();
+}
+function initBarDrag(){
+  document.querySelectorAll("[data-drag]").forEach(h=>{
+    h.addEventListener("pointerdown",e=>{
+      e.preventDefault();const id=h.dataset.drag;h.setPointerCapture(e.pointerId);
+      const ghost=document.createElement("div");ghost.style.cssText="position:fixed;border:2px dashed var(--accent2);pointer-events:none;z-index:5000;width:140px;height:34px;border-radius:4px";document.body.appendChild(ghost);
+      const mv=ev=>{ghost.style.left=(ev.clientX-10)+"px";ghost.style.top=(ev.clientY-10)+"px";};mv(e);
+      const up=ev=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);ghost.remove();
+        const W=innerWidth,H=innerHeight,x=ev.clientX,y=ev.clientY,m=70;
+        if(id==="menubar"){S.menubar=(y>H/2)?"bottom":"top";}
+        else{let d="float";if(y<m)d="top";else if(y>H-m)d="bottom";else if(x<m)d="left";else if(x>W-m)d="right";
+          S.toolbars[id]={...S.toolbars[id],dock:d,x:Math.max(0,x-20),y:Math.max(0,y-10),open:true};}
+        placeBars();scheduleSave();};
+      h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up);
+    });
+  });
+  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{S.toolbars[b.dataset.close].open=false;placeBars();scheduleSave();toast("Rouvrir : Affichage › Barres d'outils");});
+}
+function updateChecks(){
+  document.querySelectorAll("[data-chk]").forEach(c=>{const [k,v]=c.dataset.chk.split(":");let on=false;
+    if(k==="theme")on=S.theme===v;else if(k==="res")on=S.res===v;else if(k==="tb")on=S.toolbars[v]&&S.toolbars[v].open;
+    c.textContent=on?"✓":"";});
+}
+function applyLook(){
+  document.body.className=document.body.className.replace(/theme-\w+|res-\w+/g,"").trim()+` theme-${S.theme} res-${S.res}`;
+  if(S.menubar==="bottom")document.body.classList.add("mb-bottom");updateChecks();
+}
+/* menus : survol à la souris, toucher sur écran tactile */
+function initMenus(){
+  document.querySelectorAll("#menubar .menu>.mtitle").forEach(t=>t.addEventListener("click",e=>{
+    const m=t.parentElement;const was=m.classList.contains("open");document.querySelectorAll(".menu.open").forEach(x=>x.classList.remove("open"));if(!was)m.classList.add("open");e.stopPropagation();}));
+  document.addEventListener("click",e=>{const mi=e.target.closest("[data-act]");
+    if(mi&&!mi.classList.contains("sub")){act(mi.dataset.act);document.querySelectorAll(".menu.open").forEach(x=>x.classList.remove("open"));
+      document.querySelectorAll("#menubar .mlist").forEach(l=>{l.style.display="none";setTimeout(()=>l.style.display="",50);});}
+    else if(!e.target.closest(".menu"))document.querySelectorAll(".menu.open").forEach(x=>x.classList.remove("open"));});
+}
+
+/* =====================================================================
+   ACTIONS
+   ===================================================================== */
+async function act(a){
+  const [k,v]=a.split(":");
+  switch(k){
+    case "home":return winHome();
+    case "import":return winImport();
+    case "journal":return winJournal();
+    case "stats":return winStats();
+    case "contacts":return winContacts();
+    case "unrec":return winUnrec();
+    case "check":return winCheck();
+    case "settings":return winSettings();
+    case "sims":return winSims();
+    case "grids":return winGrids();
+    case "general":ui.sim="";ui.party="";syncSimBar();return winJournal();
+    case "resources":return winResources();
+    case "about":return winAbout();
+    case "help":return winHelp();
+    case "addManual":return editTx(null);
+    case "editSel":if(ui.selected)return editTx(ui.selected);return toast("Choisissez d'abord une ligne du journal");
+    case "delSel":if(!ui.selected)return toast("Choisissez d'abord une ligne du journal");
+      if(await confirmBox("Supprimer","Supprimer cette opération du journal ?")){TX=TX.filter(x=>x.id!==ui.selected);ui.selected=null;scheduleSave();refreshAll();}return;
+    case "clearAll":if(await confirmBox("Vider le journal",`Supprimer les ${TX.length} opérations et ${UNREC.length} SMS non reconnus ? Faites d'abord une sauvegarde.`)){TX=[];UNREC=[];scheduleSave();refreshAll();}return;
+    case "theme":S.theme=v;applyLook();scheduleSave();return;
+    case "res":S.res=v;applyLook();scheduleSave();return;
+    case "tb":S.toolbars[v].open=!S.toolbars[v].open;placeBars();scheduleSave();return;
+    case "tbReset":S.menubar="top";S.toolbars=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.toolbars));placeBars();scheduleSave();return;
+    case "per":ui.period=v;ui.from=ui.to="";winJournal();return;
+    case "exportCSV":return exportCSV();
+    case "print":return printJournal();
+    case "backup":return backup();
+    case "restore":return $("#fileBackup").click();
+    case "reparse":return reparse();
+    case "quit":return quit();
+    case "syncPhone":return syncPhone(false,true);
+    case "majCheck":toast("Recherche d'une mise à jour…");return Android.verifierMaj();
+    case "perms":return winPerms();
+  }
+}
+
+/* ---------- accueil ---------- */
+function winHome(){
+  openWin("home","🏠 Accueil",b=>{
+    const tot=totals(TX);tot.lastBal=S.sims.reduce((a,s)=>{const b=totals(TX.filter(x=>x.sim===s.id)).lastBal;return b==null?a:(a||0)+b;},null);
+    b.innerHTML=`<h2 style="margin:4px 0">TASSO' MoMo Journal</h2>
+    <p class="muted">Journal des transactions Mobile Money produit à partir des SMS MoMo.</p>
+    <div class="totals">
+      <div class="card"><div class="k">Opérations</div><div class="v">${TX.length}</div></div>
+      <div class="card"><div class="k">Total entrées</div><div class="v in">${fmt(tot.in)}</div></div>
+      <div class="card"><div class="k">Total sorties</div><div class="v out">${fmt(tot.out)}</div></div>
+      <div class="card"><div class="k">Frais payés</div><div class="v warn">${fmt(tot.fees)}</div></div>
+      <div class="card"><div class="k">Soldes cumulés des SIM</div><div class="v">${tot.lastBal==null?"—":fmt(tot.lastBal)}</div></div>
+    </div>
+    ${simRecap(TX)}
+    <div class="home-tiles">
+      <div class="tile" data-act="import"><div class="ic">📥</div><b>Importer des SMS</b><div class="muted">Coller ou charger une sauvegarde de SMS</div></div>
+      <div class="tile" data-act="journal"><div class="ic">📒</div><b>Journal</b><div class="muted">Toutes les opérations, filtres, totaux</div></div>
+      <div class="tile" data-act="stats"><div class="ic">📊</div><b>Résumé mensuel</b><div class="muted">Entrées, sorties, frais par mois</div></div>
+      <div class="tile" data-act="contacts"><div class="ic">👥</div><b>Correspondants</b><div class="muted">Qui m'envoie, à qui j'envoie</div></div>
+      <div class="tile" data-act="check"><div class="ic">🧮</div><b>Vérifier les soldes</b><div class="muted">Repérer les SMS manquants</div></div>
+      <div class="tile" data-act="sims"><div class="ic">📱</div><b>Mes SIM (${S.sims.length})</b><div class="muted">Un journal par SIM + le journal général</div></div>
+      <div class="tile" data-act="unrec"><div class="ic">❓</div><b>Non reconnus (${UNREC.length})</b><div class="muted">SMS que l'application n'a pas compris</div></div>
+    </div>`;
+  },{w:760,h:480});
+}
+
+/* ---------- import ---------- */
+const DEMO=`(SMS1): Reçois 1 Go GRATUIT dès ta 1ère Connexion avec TOP DEALS+, EXCLUSIVEMENT sur NewMoMoApp. Vous avez recu 499887 XAF de THUNES INTERNATIONAL_ International Remittance (237683490950) sur votre compte mobile money à 2026-12-10 12:14:43. Message de l'expéditeur: OCountry:USA,OAmt:826.38,OCurrency:USD,PyrName:Paul Exemple. Votre nouveau solde: 503618 XAF. FRAIS: FCFA 0. Financial Transaction Id: 20000000001.
+(SMS2): Fais une transaction MoMo d'au moins 5 237 F et tente de gagner GROS ! Une transaction de 1000 XAF effectuee par SWICTHN Online Payment  (237682736308) sur votre compte d'argent mobile s'est terminee avec succes a 2026-12-10 16:40:05. Le montant faisait l'objet d'une remise de 0 et de bons de reduction d'une valeur de 0. Message du destinataire du debit : Top up. Votre nouveau solde : 502618 XAF. Les frais s'elevaient a 0 XAF, les frais de fidelite a 0 et la recompense de fidelite a 0. Identifiant de transaction financiere : 20000000002. ID de transaction externe : pr_19458154.
+(SMS3): Vous avez recu 1000 XAF de SWITCHN -7 (237672500940 JEAN EXEMPLE N A) sur votre compte Mobile Money 2026-12-10 18:10:37. Message de l'expediteur:. Votre nouveau solde est de 503618 FCFA. Frais: 0 XAF. Transaction ID: 20000000003.
+(SMS4): Une transaction de 100 XAF effectuee par MTNC BUNDLES_FORFAITS   (MTN_Bundles) sur votre compte d'argent mobile s'est terminee avec succes a 2026-12-11 09:02:54. Message du destinataire du debit : . Votre nouveau solde : 503518 XAF. Les frais s'elevaient a 0 XAF, les frais de fidelite a 0 et la recompense de fidelite a 0. Identifiant de transaction financiere : 20000000004. ID de transaction externe : 2145052186184332732.
+(SMS5): Vous avez effectue avec succes le retrait de 500000 FCFA de votre compte mobile money  chez  le 2026-12-12 10:56:13. Votre nouveau solde est de:3518 FCFA. Transaction Id: 20000000005.`;
+function winImport(){
+  openWin("import","📥 Importer des SMS MoMo",b=>{
+    b.innerHTML=`<div class="card apk-only" style="margin-bottom:6px;flex-direction:column;align-items:flex-start">📱 Sur ce téléphone, les SMS MoMo sont lus <b>automatiquement</b> (à l'ouverture et à chaque nouveau SMS). Ce formulaire sert pour des SMS venant d'un autre téléphone.
+      <button class="btn" data-act="syncPhone" style="margin-top:4px">🔄 Relire les SMS du téléphone maintenant</button></div>
+    <p class="muted">Deux façons : <b>1)</b> copiez les SMS MoMo depuis l'application Messages et collez-les ci-dessous (laissez une ligne vide entre deux SMS) ;
+    <b>2)</b> chargez un fichier de sauvegarde de SMS (<b>.xml</b> de « SMS Backup &amp; Restore », .txt, .csv ou .json). Les doublons sont ignorés automatiquement.</p>
+    <textarea id="imText" placeholder="Collez ici un ou plusieurs SMS MoMo…"></textarea>
+    <div class="row" style="margin-top:6px">
+      <label><input type="radio" name="imMode" value="block" checked> Une ligne vide ou « (SMS1): » sépare les SMS</label>
+      <label><input type="radio" name="imMode" value="line"> Un SMS par ligne</label>
+    </div>
+    <div class="row">
+      <button class="btn pri" id="imGo">Lire les SMS collés</button>
+      <button class="btn" id="imFile">📂 Charger un fichier de SMS…</button>
+      </div><div class="row"><b>Ces SMS viennent de :</b> <select id="imSim">${simOptions(ui.sim||S.sims[0].id,false,true)}</select>
+      <button class="btn" data-act="sims" title="Ajouter ou renommer une SIM">📱 Mes SIM…</button></div><div class="row">
+      <label><input type="checkbox" id="imOnly" checked> Seulement les expéditeurs MoMo (voir Paramètres)</label>
+      <button class="btn" id="imDemo" title="Insère 4 SMS d'exemple pour essayer">Exemple</button>
+    </div>
+    <div id="imRes"></div>`;
+    const show=r=>{$("#imRes",b).innerHTML=`<div class="card" style="margin-top:6px">${r.newSims&&r.newSims.length?`📱 Nouvelle(s) SIM trouvée(s) dans le fichier : <b>${r.newSims.map(esc).join(", ")}</b> — donnez-leur un nom dans « Mes SIM ».<br>`:""}✅ <b>${r.added}</b> opération(s) ajoutée(s) · ↩️ ${r.dup} doublon(s) ignoré(s) · ❓ ${r.bad} SMS non reconnu(s)
+      <div class="row" style="margin-top:6px"><button class="btn" data-act="journal">Ouvrir le journal</button>${r.bad?'<button class="btn" data-act="unrec">Voir les non reconnus</button>':""}</div></div>`;};
+    $("#imGo",b).onclick=()=>{const txt=$("#imText",b).value;if(!txt.trim())return toast("Rien à lire");
+      const mode=b.querySelector('[name=imMode]:checked').value;show(addParsed(splitPasted(txt,mode),"collé",$("#imSim",b).value));$("#imText",b).value="";};
+    $("#imDemo",b).onclick=()=>{$("#imText",b).value=DEMO;};
+    $("#imFile",b).onclick=()=>{const f=$("#fileSms");f.onchange=async()=>{let all=[];for(const file of f.files)all=all.concat(await readSmsFile(file,$("#imOnly",b).checked));
+      show(addParsed(all,"fichier",$("#imSim",b).value));f.value="";};f.click();};
+  },{w:720,h:520,refresh:false});
+}
+
+/* ---------- filtres et totaux ---------- */
+function periodRange(){
+  const now=new Date();let a=null,z=null;
+  const sod=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  switch(ui.period){
+    case "today":a=sod(now);break;
+    case "week":a=sod(now)-6*864e5;break;
+    case "month":a=new Date(now.getFullYear(),now.getMonth(),1).getTime();break;
+    case "lastmonth":a=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();z=new Date(now.getFullYear(),now.getMonth(),1).getTime()-1;break;
+    case "year":a=new Date(now.getFullYear(),0,1).getTime();break;
+  }
+  if(ui.from)a=new Date(ui.from+"T00:00").getTime();
+  if(ui.to)z=new Date(ui.to+"T23:59:59").getTime();
+  return [a,z];
+}
+function filtered(){
+  const [a,z]=periodRange();const q=noAcc(ui.text);
+  let l=TX.filter(x=>(!ui.sim||x.sim===ui.sim)&&(a==null||x.date>=a)&&(z==null||x.date<=z)&&(!ui.type||x.type===ui.type)&&(!ui.dir||x.dir===ui.dir)
+    &&(!ui.party||partyKey(x)===ui.party)&&(!q||noAcc(x.party+" "+(x.via||"")+" "+x.number+" "+x.txid+" "+x.note+" "+x.category+" "+x.body).includes(q)));
+  const k=ui.sort,s=ui.asc?1:-1;
+  l.sort((p,r)=>{let A=p[k],B=r[k];if(k==="type"){A=TYPES[A].label;B=TYPES[B].label;}
+    if(typeof A==="string"||typeof B==="string")return s*String(A||"").localeCompare(String(B||""));return s*((A||0)-(B||0));});
+  return l;
+}
+function totals(l){let i=0,o=0,f=0,tx=0,bf=0,last=null,lastD=0;
+  for(const x of l){if(x.dir==="in")i+=x.amount||0;else if(x.dir==="out")o+=x.amount||0;f+=x.fees||0;tx+=feeSplit(x).tax;bf+=x.benefFee||0;if(x.balance!=null&&x.date>=lastD){last=x.balance;lastD=x.date;}}
+  return {in:i,out:o,fees:f,tax:tx,benef:bf,opFees:f-tx-bf,net:i-o-f,lastBal:last};}
+const partyKey=x=>x.number||noAcc(x.party)||"(inconnu)";
+
+/* =====================================================================
+   SIM : un journal par SIM + un journal général
+   ===================================================================== */
+const simById=id=>S.sims.find(s=>s.id===id);
+const simLabel=id=>{const s=simById(id);return s?s.name+(s.number?" ("+s.number+")":""):"SIM inconnue";};
+const simDot=id=>{const s=simById(id);return `<span title="${esc(simLabel(id))}" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${s?s.color:"#999"};margin-right:4px"></span>`;};
+const viewName=()=>ui.sim?simLabel(ui.sim):"Journal général (toutes les SIM)";
+const bySim=l=>ui.sim?l.filter(x=>x.sim===ui.sim):l;
+function simOptions(sel,withAll=true,withAuto=false){
+  return (withAll?`<option value=""${sel===""?" selected":""}>📚 Journal général (toutes les SIM)</option>`:"")+
+    (withAuto?`<option value="auto"${sel==="auto"?" selected":""}>🔎 Automatique (d'après la SIM indiquée dans le fichier .xml)</option>`:"")+
+    S.sims.map(s=>`<option value="${s.id}"${sel===s.id?" selected":""}>📱 ${esc(s.name)}${s.number?" – "+esc(s.number):""} (${esc(s.operator)})</option>`).join("");}
+function setSim(v){ui.sim=v;ui.party="";syncSimBar();refreshAll();}
+function syncSimBar(){const e=document.getElementById("tbSim");if(e){e.innerHTML=simOptions(ui.sim);e.value=ui.sim;}}
+function simFor(it,choice){
+  if(choice&&choice!=="auto")return choice;
+  const sub=it.subId!=null&&it.subId!==""?String(it.subId):"";
+  if(sub){let s=S.sims.find(x=>String(x.subId)===sub);
+    if(!s){s={id:"sim"+Date.now().toString(36)+S.sims.length,name:"SIM "+sub,operator:/orange/i.test(it.from||"")?"Orange":"MTN",number:"",subId:sub,color:freeColor()};S.sims.push(s);NEW_SIMS.push(s.name);}
+    return s.id;}
+  return (ui.sim||S.sims[0].id);
+}
+let NEW_SIMS=[];
+const freeColor=()=>["#1b7f3b","#b3261e","#6a3fb5","#0b7fa5","#e07b00","#c2185b","#455a64"].find(c=>!S.sims.some(s=>s.color===c))||"#777";
+
+/* ---------- recherche de correspondants avec suggestions ---------- */
+function parties(){const m={};for(const x of bySim(TX)){const k=partyKey(x);if(k==="(inconnu)")continue;
+  const p=m[k]||(m[k]={key:k,name:x.party||"",number:x.number||"",n:0,in:0,out:0,fees:0,last:0});
+  if(!p.name&&x.party)p.name=x.party;p.n++;if(x.dir==="in")p.in+=x.amount||0;else if(x.dir==="out")p.out+=x.amount||0;p.fees+=x.fees||0;p.last=Math.max(p.last,x.date);}
+  return Object.values(m);}
+function rankParty(p,q){
+  const name=noAcc(p.name),qq=noAcc(q).trim();const digits=q.replace(/\D/g,"");
+  if(digits.length>=3&&p.number.includes(digits))return 1;
+  if(qq.length<2)return 0;
+  if(name.startsWith(qq))return 1;
+  if(name.startsWith(qq.slice(0,2)))return 2;
+  if(name.split(/\s+/).some(w=>w.startsWith(qq)))return 3;
+  if(name.includes(qq))return 4;
+  for(let i=0;i<qq.length-1;i++){if(name.includes(qq.slice(i,i+2)))return 5;}
+  return 0;
+}
+function hl(s,q){const n=noAcc(s),qq=noAcc(q).trim();const i=qq?n.indexOf(qq):-1;if(i<0)return esc(s);return esc(s.slice(0,i))+"<mark>"+esc(s.slice(i,i+qq.length))+"</mark>"+esc(s.slice(i+qq.length));}
+function initials(s){return (s||"?").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";}
+function partySearch(container,placeholder,onPick,initial=""){
+  container.innerHTML=`<div class="sbox"><span>🔎</span><input type="text" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(initial)}"><button class="clr" title="Vider">✕</button><div class="sugg"></div></div>`;
+  const inp=container.querySelector("input"),sg=container.querySelector(".sugg");let sel=-1,items=[];
+  const draw=()=>{const q=inp.value;const digits=q.replace(/\D/g,"");
+    if(noAcc(q).trim().length<2&&digits.length<3){sg.style.display="none";return;}
+    items=parties().map(p=>({p,r:rankParty(p,q)})).filter(o=>o.r>0).sort((a,b)=>a.r-b.r||b.p.n-a.p.n).slice(0,12).map(o=>o.p);
+    sg.innerHTML=items.length?items.map((p,i)=>`<div class="it${i===sel?" sel":""}" data-i="${i}"><span class="av">${esc(initials(p.name))}</span><span><b>${hl(p.name||"(sans nom)",q)}</b><br><span class="muted">${digits.length>=3?hl(p.number,digits):esc(p.number)} · ${p.n} op.</span></span></div>`).join(""):'<div class="it muted">Aucun correspondant</div>';
+    sg.style.display="block";};
+  inp.addEventListener("input",()=>{sel=-1;draw();});
+  inp.addEventListener("keydown",e=>{if(sg.style.display!=="block")return;
+    if(e.key==="ArrowDown"){sel=Math.min(items.length-1,sel+1);draw();e.preventDefault();}
+    else if(e.key==="ArrowUp"){sel=Math.max(0,sel-1);draw();e.preventDefault();}
+    else if(e.key==="Enter"&&items[sel<0?0:sel]){pick(items[sel<0?0:sel]);}
+    else if(e.key==="Escape"){sg.style.display="none";}});
+  sg.addEventListener("pointerdown",e=>{const it=e.target.closest(".it[data-i]");if(it){e.preventDefault();pick(items[+it.dataset.i]);}});
+  inp.addEventListener("blur",()=>setTimeout(()=>sg.style.display="none",150));
+  const pick=p=>{inp.value=p.name||p.number;sg.style.display="none";onPick(p);};
+  container.querySelector(".clr").onclick=()=>{inp.value="";sg.style.display="none";onPick(null);inp.focus();};
+}
+
+/* ---------- journal ---------- */
+function winJournal(){
+  openWin("journal","📒 Journal des transactions",b=>{
+    const l=filtered(),tot=totals(l),anom=anomalies();
+    WINS.journal.title="📒 "+(ui.sim?"Journal – "+simById(ui.sim).name:"Journal général");WINS.journal.el.querySelector(".ttl").textContent=WINS.journal.title;setTimeout(renderTaskbar);
+    const gen=!ui.sim;
+    const partyName=ui.party?(parties().find(p=>p.key===ui.party)||{}).name||ui.party:"";
+    const cols=[["date","Date"],["type","Type"],["party","Correspondant"],["number","Numéro"],["in","Entrée"],["out","Sortie"],["fees","Frais"],["balance","Solde"],["txid","ID transaction"],["category","Catégorie"],["note","Note"]];
+    b.innerHTML=`<div class="row"><select id="jSim" style="font-weight:600">${simOptions(ui.sim)}</select><span id="jSearch"></span>
+      <input type="search" id="jText" placeholder="Texte libre (ID, note…)" value="${esc(ui.text)}">
+      <select id="jType"><option value="">Tous les types</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${ui.type===k?" selected":""}>${v.label}</option>`).join("")}</select>
+      <select id="jDir"><option value="">Entrées et sorties</option><option value="in"${ui.dir==="in"?" selected":""}>Entrées</option><option value="out"${ui.dir==="out"?" selected":""}>Sorties</option></select>
+      du <input type="date" id="jFrom" value="${ui.from}"> au <input type="date" id="jTo" value="${ui.to}">
+      <button class="btn" id="jReset">Tout effacer</button></div>
+    <div class="muted">Période : <b>${{all:"tout",today:"aujourd'hui",week:"7 derniers jours",month:"mois en cours",lastmonth:"mois précédent",year:"année en cours"}[ui.period]}</b>${ui.from||ui.to?" (dates choisies)":""}${partyName?` · Correspondant : <b>${esc(partyName)}</b>`:""} · ${l.length} opération(s)</div>
+    <div class="totals">
+      <div class="card"><div class="k">Entrées</div><div class="v in">${fmt(tot.in)}</div></div>
+      <div class="card"><div class="k">Sorties</div><div class="v out">${fmt(tot.out)}</div></div>
+      <div class="card"><div class="k">Frais</div><div class="v warn">${fmt(tot.fees)}</div><div class="k">dont taxes État ${fmt(tot.tax)} · opérateur ${fmt(tot.opFees)}${tot.benef?` · retraits payés pour bénéficiaires ${fmt(tot.benef)}`:""}</div></div>
+      <div class="card"><div class="k">Net (entrées − sorties − frais)</div><div class="v">${fmt(tot.net)}</div></div>
+    </div>
+    ${gen&&S.sims.length>1?simRecap(l):""}
+    <table class="grid"><thead><tr>${gen?"<th>SIM</th>":""}${cols.map(([k,lb])=>`<th data-k="${k}" class="${["in","out","fees","balance"].includes(k)?"num":""}">${lb}${ui.sort===k?(ui.asc?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
+    <tbody>${l.map(x=>`<tr data-id="${x.id}" class="${anom.has(x.id)?"anom":""}" style="${ui.selected===x.id?"outline:2px solid var(--accent2)":""}" title="${anom.has(x.id)?"Le solde ne suit pas l'opération précédente : un SMS manque peut-être":"Double-clic pour modifier"}">
+      ${gen?`<td>${simDot(x.sim)}${esc((simById(x.sim)||{}).name||"?")}</td>`:""}<td>${fdate(x.date)}</td><td>${TYPES[x.type].label}</td><td>${esc(x.party)}${x.via?`<br><small class="muted">via ${esc(x.via)}</small>`:""}</td><td>${esc(x.number)}</td>
+      <td class="num in">${x.dir==="in"?fmt(x.amount):""}</td><td class="num out">${x.dir==="out"?fmt(x.amount):""}${x.dir==="?"?`<span class="warn">${fmt(x.amount)} ?</span>`:""}</td>
+      <td class="num">${feeCell(x)}</td><td class="num">${x.balance==null?"":fmt(x.balance)}</td><td>${esc(x.txid)}</td><td>${esc(x.category)}</td><td>${esc(x.note)}</td></tr>`).join("")||`<tr><td colspan="12" class="muted">Aucune opération. Utilisez 📥 Importer.</td></tr>`}</tbody></table>`;
+    partySearch($("#jSearch",b),"Correspondant (nom ou numéro)",p=>{ui.party=p?p.key:"";winJournal();},partyName);
+    const re=()=>winJournal();
+    $("#jSim",b).onchange=e=>setSim(e.target.value);
+    $("#jText",b).onchange=e=>{ui.text=e.target.value;re();};
+    $("#jType",b).onchange=e=>{ui.type=e.target.value;re();};
+    $("#jDir",b).onchange=e=>{ui.dir=e.target.value;re();};
+    $("#jFrom",b).onchange=e=>{ui.from=e.target.value;re();};
+    $("#jTo",b).onchange=e=>{ui.to=e.target.value;re();};
+    $("#jReset",b).onclick=()=>{Object.assign(ui,{period:"all",from:"",to:"",type:"",dir:"",party:"",text:""});re();};
+    b.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{let k=th.dataset.k;if(k==="in"||k==="out")k="amount";if(ui.sort===k)ui.asc=!ui.asc;else{ui.sort=k;ui.asc=k!=="date";}re();});
+    b.querySelectorAll("tr[data-id]").forEach(tr=>{tr.onclick=()=>{ui.selected=tr.dataset.id;b.querySelectorAll("tr[data-id]").forEach(r=>r.style.outline="");tr.style.outline="2px solid var(--accent2)";};
+      tr.ondblclick=()=>editTx(tr.dataset.id);});
+  });
+}
+
+/* ---------- modifier / ajouter une opération ---------- */
+function editTx(id){
+  const x=id?TX.find(t=>t.id===id):{id:null,date:Date.now(),type:"autre",dir:"?",amount:0,fees:0,balance:null,party:"",number:"",txid:"",category:"",note:"",body:"(saisie manuelle)"};
+  if(!x)return;
+  const d=new Date(x.date);const dl=`${isoDay(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  openWin("edit",id?"✏️ Modifier l'opération":"➕ Nouvelle opération",b=>{
+    b.innerHTML=`<div class="form">
+      <label>SIM</label><select id="eSim">${simOptions(x.sim||ui.sim||S.sims[0].id,false)}</select>
+      <label>Date</label><input type="datetime-local" id="eDate" value="${dl}">
+      <label>Type</label><select id="eType">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${x.type===k?" selected":""}>${v.label}</option>`).join("")}</select>
+      <label>Sens</label><select id="eDir"><option value="in"${x.dir==="in"?" selected":""}>Entrée</option><option value="out"${x.dir==="out"?" selected":""}>Sortie</option><option value="?"${x.dir==="?"?" selected":""}>À préciser</option></select>
+      <label>Montant (FCFA)</label><input type="number" id="eAmt" value="${x.amount||0}">
+      <label>Frais (FCFA)</label><input type="number" id="eFees" value="${x.fees||0}">
+      <label title="Partie des frais qui paie le retrait du bénéficiaire (transfert « frais de retrait inclus »)">dont retrait bénéficiaire</label><input type="number" id="eBen" value="${x.benefFee||0}">
+      <label>Solde après</label><input type="number" id="eBal" value="${x.balance??""}">
+      <label>Correspondant</label><input type="text" id="eParty" value="${esc(x.party)}">
+      <label>Numéro</label><input type="text" id="eNum" value="${esc(x.number)}">
+      <label>Intermédiaire</label><input type="text" id="eVia" value="${esc(x.via||"")}" placeholder="ex. SWITCHN, THUNES…">
+      <label>ID transaction</label><input type="text" id="eId" value="${esc(x.txid)}">
+      <label>ID externe</label><input type="text" id="eExt" value="${esc(x.extId||"")}">
+      <label>Catégorie</label><input type="text" id="eCat" list="catList" value="${esc(x.category)}" placeholder="ex. Loyer, Centre de santé, Famille…">
+      <label>Note</label><input type="text" id="eNote" value="${esc(x.note)}">
+    </div><datalist id="catList">${[...new Set(TX.map(t=>t.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+    <p class="muted" style="margin-bottom:2px">SMS d'origine :</p><div class="sms">${esc(x.body)}</div>
+    <div class="row" style="margin-top:8px;justify-content:flex-end"><button class="btn" id="eCancel">Annuler</button><button class="btn pri" id="eSave">Enregistrer</button></div>`;
+    $("#eType",b).onchange=e=>{const dir=TYPES[e.target.value].dir;if(dir!=="?")$("#eDir",b).value=dir;};
+    $("#eCancel",b).onclick=()=>closeWin("edit");
+    $("#eSave",b).onclick=()=>{
+      const o=id?x:{...x,id:Date.now().toString(36),key:"m:"+Date.now(),source:"manuel"};
+      Object.assign(o,{sim:$("#eSim",b).value,date:new Date($("#eDate",b).value).getTime()||Date.now(),type:$("#eType",b).value,dir:$("#eDir",b).value,amount:+$("#eAmt",b).value||0,fees:+$("#eFees",b).value||0,
+        balance:$("#eBal",b).value===""?null:+$("#eBal",b).value,party:$("#eParty",b).value.trim(),number:$("#eNum",b).value.replace(/\s/g,""),feesStated:true,feeSrc:"sms",benefFee:+$("#eBen",b).value||0,benefChecked:true,txid:$("#eId",b).value.trim(),via:$("#eVia",b).value.trim(),extId:$("#eExt",b).value.trim(),edited:true,category:$("#eCat",b).value.trim(),note:$("#eNote",b).value.trim()});
+      if(!id)TX.push(o);scheduleSave();closeWin("edit");refreshAll();toast("Enregistré");};
+  },{w:520,h:600});
+}
+
+/* ---------- vérification des soldes ---------- */
+function gaps(){ // les soldes ne se comparent qu'à l'intérieur d'une même SIM
+  const rows=[];
+  for(const sim of S.sims){const s=TX.filter(x=>x.sim===sim.id&&x.balance!=null).sort((a,b)=>a.date-b.date);
+    for(let i=1;i<s.length;i++){const p=s[i-1],x=s[i];if(x.dir==="?")continue;
+      const exp=p.balance+(x.dir==="in"?x.amount:-x.amount)-(x.fees||0);if(Math.abs(exp-x.balance)>1)rows.push({x,p,exp,diff:x.balance-exp});}}
+  return rows;
+}
+function anomalies(){return new Set(gaps().map(r=>r.x.id));}
+function winCheck(){
+  openWin("check","🧮 Vérification des soldes",b=>{
+    const s=bySim(TX).filter(x=>x.balance!=null);const rows=gaps().filter(r=>!ui.sim||r.x.sim===ui.sim).sort((a,b)=>a.x.date-b.x.date);
+    b.innerHTML=`<div class="row"><select id="kSim">${simOptions(ui.sim)}</select></div><p class="muted">Pour chaque opération d'une même SIM, l'application calcule le solde attendu à partir du solde précédent. Un écart signale en général un SMS MoMo manquant (effacé ou pas encore importé), une opération dont le sens est mal compris, ou des frais non indiqués.</p>
+    ${rows.length?`<table class="grid"><thead><tr><th>SIM</th><th>Date</th><th>Opération</th><th class="num">Solde attendu</th><th class="num">Solde du SMS</th><th class="num">Écart</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr data-id="${r.x.id}"><td>${simDot(r.x.sim)}${esc((simById(r.x.sim)||{}).name||"")}</td><td>${fdate(r.x.date)}</td><td>${TYPES[r.x.type].label} ${fmt(r.x.amount)} ${esc(r.x.party)}</td><td class="num">${fmt(r.exp)}</td><td class="num">${fmt(r.x.balance)}</td><td class="num ${r.diff>0?"in":"out"}">${r.diff>0?"+":""}${fmt(r.diff)}</td></tr>`).join("")}</tbody></table>
+    <p class="muted">Écart positif : une entrée manque probablement avant cette opération. Écart négatif : une sortie manque. Double-clic pour corriger.</p>`
+    :`<div class="card">✅ ${s.length<2?"Pas encore assez d'opérations avec solde pour vérifier.":"Aucun écart : tous les soldes se suivent."}</div>`}`;
+    b.querySelectorAll("tr[data-id]").forEach(tr=>tr.ondblclick=()=>editTx(tr.dataset.id));
+    $("#kSim",b).onchange=e=>setSim(e.target.value);
+  },{w:760,h:420});
+}
+
+/* ---------- récapitulatif par SIM ---------- */
+function simRecap(list,forPrint){
+  const rows=S.sims.map(s=>{const l=list.filter(x=>x.sim===s.id);const t=totals(l);return {s,n:l.length,...t};});
+  const all=totals(list);const sumBal=rows.reduce((a,r)=>r.lastBal==null?a:(a||0)+r.lastBal,null);
+  if(forPrint)return `<table style="margin-bottom:8px"><thead><tr><th>SIM</th><th class="n">Op.</th><th class="n">Entrées</th><th class="n">Sorties</th><th class="n">Frais</th><th class="n">Dernier solde</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${esc(simLabel(r.s.id))}</td><td class="n">${r.n}</td><td class="n">${fmt(r.in)}</td><td class="n">${fmt(r.out)}</td><td class="n">${fmt(r.fees)}</td><td class="n">${r.lastBal==null?"":fmt(r.lastBal)}</td></tr>`).join("")}
+    <tr class="tot"><td>ENSEMBLE</td><td class="n">${list.length}</td><td class="n">${fmt(all.in)}</td><td class="n">${fmt(all.out)}</td><td class="n">${fmt(all.fees)}</td><td class="n">${sumBal==null?"":fmt(sumBal)}</td></tr></tbody></table>`;
+  return `<table class="grid" style="margin:6px 0 10px"><thead><tr><th>SIM</th><th class="num">Op.</th><th class="num">Entrées</th><th class="num">Sorties</th><th class="num">Frais</th><th class="num">Dernier solde</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr data-sim="${r.s.id}" style="cursor:pointer" title="Ouvrir le journal de cette SIM"><td>${simDot(r.s.id)}<b>${esc(r.s.name)}</b> <span class="muted">${esc(r.s.number)} ${esc(r.s.operator)}</span></td><td class="num">${r.n}</td><td class="num in">${fmt(r.in)}</td><td class="num out">${fmt(r.out)}</td><td class="num">${fmt(r.fees)}</td><td class="num">${r.lastBal==null?"—":fmt(r.lastBal)}</td></tr>`).join("")}
+    <tr data-sim="" style="cursor:pointer;font-weight:700" title="Ouvrir le journal général"><td>📚 Ensemble des SIM</td><td class="num">${list.length}</td><td class="num in">${fmt(all.in)}</td><td class="num out">${fmt(all.out)}</td><td class="num">${fmt(all.fees)}</td><td class="num">${sumBal==null?"—":fmt(sumBal)}</td></tr></tbody></table>`;
+}
+document.addEventListener("click",e=>{const tr=e.target.closest("tr[data-sim]");if(tr){ui.sim=tr.dataset.sim;ui.party="";syncSimBar();winJournal();}});
+
+/* ---------- mes SIM ---------- */
+function winSims(){
+  openWin("sims","📱 Mes SIM",b=>{
+    b.innerHTML=`<p class="muted">Chaque SIM a son propre journal. Le journal général regroupe toutes les SIM.
+    Le « n° d'abonnement » est le numéro que le fichier .xml de SMS Backup donne à chaque SIM (sub_id) : il permet de classer les SMS automatiquement. Dans la version Android, la SIM sera reconnue toute seule.</p>
+    <table class="grid"><thead><tr><th>Couleur</th><th>Nom</th><th>Opérateur</th><th>Numéro</th><th>N° d'abonnement</th><th class="num">Op.</th><th></th></tr></thead><tbody>
+    ${S.sims.map(s=>`<tr data-id="${s.id}"><td><input type="color" data-f="color" value="${esc(s.color)}"></td>
+      <td><input type="text" data-f="name" value="${esc(s.name)}"></td>
+      <td><select data-f="operator">${["MTN","Orange","Autre"].map(o=>`<option${s.operator===o?" selected":""}>${o}</option>`).join("")}</select></td>
+      <td><input type="text" data-f="number" value="${esc(s.number)}" placeholder="6XX XX XX XX" style="width:120px"></td>
+      <td><input type="text" data-f="subId" value="${esc(s.subId)}" style="width:70px"></td>
+      <td class="num">${TX.filter(x=>x.sim===s.id).length}</td>
+      <td><button class="btn" data-del="${s.id}" title="Supprimer cette SIM">🗑️</button></td></tr>`).join("")}</tbody></table>
+    <div class="row" style="margin-top:8px"><button class="btn" id="smAdd">➕ Ajouter une SIM</button><span style="flex:1"></span><button class="btn pri" id="smSave">Enregistrer</button></div>`;
+    const collect=()=>b.querySelectorAll("tr[data-id]").forEach(tr=>{const s=simById(tr.dataset.id);tr.querySelectorAll("[data-f]").forEach(i=>s[i.dataset.f]=i.value.trim());});
+    $("#smAdd",b).onclick=()=>{collect();const n=S.sims.length+1;S.sims.push({id:"sim"+Date.now().toString(36),name:"SIM "+n,operator:"MTN",number:"",subId:"",color:freeColor()});scheduleSave();winSims();};
+    $("#smSave",b).onclick=()=>{collect();scheduleSave();syncSimBar();refreshAll();toast("SIM enregistrées");};
+    b.querySelectorAll("[data-del]").forEach(btn=>btn.onclick=async()=>{
+      collect();const id=btn.dataset.del;if(S.sims.length<2)return toast("Il faut garder au moins une SIM");
+      const n=TX.filter(x=>x.sim===id).length;const other=S.sims.find(s=>s.id!==id);
+      let choice=n?await dialog("Supprimer la SIM",`<p>« ${esc(simById(id).name)} » a ${n} opération(s). Que faire de ces opérations ?</p>`,
+        [{label:"Annuler",value:null},{label:"Les déplacer vers « "+other.name+" »",value:"move"},{label:"Les supprimer aussi",value:"del"}])
+        :(await confirmBox("Supprimer la SIM",`Supprimer « ${esc(simById(id).name)} » ?`)?"del":null);
+      if(!choice)return;
+      if(choice==="move")TX.forEach(x=>{if(x.sim===id)x.sim=other.id;});else TX=TX.filter(x=>x.sim!==id);
+      S.sims=S.sims.filter(s=>s.id!==id);if(ui.sim===id)ui.sim="";scheduleSave();syncSimBar();refreshAll();winSims();});
+  },{w:760,h:380});
+}
+
+/* ---------- résumé mensuel ---------- */
+function winStats(){
+  openWin("stats","📊 Résumé mensuel",b=>{
+    const m={};for(const x of bySim(TX)){const d=new Date(x.date);const k=`${d.getFullYear()}-${pad2(d.getMonth()+1)}`;const o=m[k]||(m[k]={in:0,out:0,fees:0,n:0});
+      if(x.dir==="in")o.in+=x.amount;else if(x.dir==="out")o.out+=x.amount;o.fees+=x.fees||0;o.n++;}
+    const keys=Object.keys(m).sort();const max=Math.max(1,...keys.map(k=>Math.max(m[k].in,m[k].out)));
+    const mois=k=>{const [y,mm]=k.split("-");return ["janv.","févr.","mars","avr.","mai","juin","juil.","août","sept.","oct.","nov.","déc."][+mm-1]+" "+y;};
+    const byType={};for(const x of bySim(TX)){byType[x.type]=(byType[x.type]||0)+x.amount;}
+    b.innerHTML=`<div class="row"><select id="sSim">${simOptions(ui.sim)}</select></div>`+(keys.length?`<div class="row"><span style="color:var(--in)">■ Entrées</span><span style="color:var(--out)">■ Sorties</span></div>
+    <div class="bars">${keys.map(k=>`<div class="g"><div class="pair"><div class="b" style="height:${m[k].in/max*165}px;background:var(--in)" title="Entrées ${fmt(m[k].in)}"></div><div class="b" style="height:${m[k].out/max*165}px;background:var(--out)" title="Sorties ${fmt(m[k].out)}"></div></div><small>${mois(k)}</small></div>`).join("")}</div>
+    <table class="grid" style="margin-top:8px"><thead><tr><th>Mois</th><th class="num">Opérations</th><th class="num">Entrées</th><th class="num">Sorties</th><th class="num">Frais</th><th class="num">Net</th></tr></thead><tbody>
+    ${keys.map(k=>`<tr><td>${mois(k)}</td><td class="num">${m[k].n}</td><td class="num in">${fmt(m[k].in)}</td><td class="num out">${fmt(m[k].out)}</td><td class="num">${fmt(m[k].fees)}</td><td class="num">${fmt(m[k].in-m[k].out-m[k].fees)}</td></tr>`).join("")}</tbody></table>
+    <h4>Par type d'opération</h4><table class="grid"><tbody>${Object.entries(byType).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${TYPES[k].label}</td><td class="num">${fmt(v)}</td></tr>`).join("")}</tbody></table>`
+    :`<p class="muted">Aucune donnée pour cette vue.</p>`);
+    $("#sSim",b).onchange=e=>setSim(e.target.value);
+  },{w:720,h:520});
+}
+
+/* ---------- correspondants ---------- */
+function winContacts(){
+  openWin("contacts","👥 Correspondants",b=>{
+    const ps=parties().sort((a,b)=>(b.in+b.out)-(a.in+a.out));
+    b.innerHTML=`<div class="row"><select id="cSim">${simOptions(ui.sim)}</select><span id="cSearch"></span><span class="muted">Choisir un nom ouvre ses opérations dans le journal.</span></div>
+    <table class="grid"><thead><tr><th>Nom</th><th>Numéro</th><th class="num">Op.</th><th class="num">Reçu de lui</th><th class="num">Envoyé à lui</th><th>Dernière</th></tr></thead><tbody>
+    ${ps.map(p=>`<tr data-k="${esc(p.key)}" style="cursor:pointer"><td><span class="av" style="display:inline-flex;vertical-align:middle;margin-right:6px">${esc(initials(p.name))}</span>${esc(p.name||"(sans nom)")}</td><td>${esc(p.number)}</td><td class="num">${p.n}</td><td class="num in">${fmt(p.in)}</td><td class="num out">${fmt(p.out)}</td><td>${fdate(p.last)}</td></tr>`).join("")||'<tr><td colspan="6" class="muted">Aucun correspondant.</td></tr>'}</tbody></table>`;
+    const go=k=>{Object.assign(ui,{party:k,period:"all",from:"",to:""});winJournal();};
+    $("#cSim",b).onchange=e=>setSim(e.target.value);
+    partySearch($("#cSearch",b),"Rechercher un correspondant",p=>{if(p)go(p.key);});
+    b.querySelectorAll("tr[data-k]").forEach(tr=>tr.onclick=()=>go(tr.dataset.k));
+  },{w:700,h:460});
+}
+
+/* ---------- SMS non reconnus ---------- */
+function winUnrec(){
+  openWin("unrec","❓ SMS non reconnus",b=>{
+    b.innerHTML=`<p class="muted">Ces SMS n'ont pas été comptés : soit ils ne contiennent pas de montant en FCFA lisible, soit ce sont des avis de service (ℹ️) qui doublonneraient le SMS MoMo. Envoyez-en quelques-uns à Claude pour améliorer la lecture, ou supprimez ceux qui ne sont pas des transactions (publicités, codes…).</p>
+    <div class="row"><button class="btn" id="uClear">Tout supprimer</button></div>
+    ${UNREC.map((u,i)=>`<div class="sms" style="margin-bottom:6px"><div class="row" style="justify-content:space-between;margin:0"><span class="muted">${esc(u.from||"")} ${u.date?fdate(u.date):""}${u.reason?` · <b>ℹ️ ${esc(u.reason)}</b>`:""}</span><button class="btn" data-del="${i}">✕</button></div>${esc(u.body)}</div>`).join("")||'<p>Aucun.</p>'}`;
+    b.querySelectorAll("[data-del]").forEach(x=>x.onclick=()=>{UNREC.splice(+x.dataset.del,1);scheduleSave();winUnrec();});
+    $("#uClear",b).onclick=async()=>{if(await confirmBox("Supprimer","Supprimer tous les SMS non reconnus ?")){UNREC=[];scheduleSave();winUnrec();}};
+  },{w:640,h:460});
+}
+async function reparse(){
+  let changed=0;
+  for(const x of TX){if(x.source==="manuel")continue;const p=parseSMS(x.body,x.date);if(!p||p.ignore)continue;
+    if(x.edited)continue;delete x.benefChecked;delete x.benefFee;delete x.grossAmount;for(const k of ["type","dir","amount","fees","feesStated","feeSrc","ref","balance","txid","extId","number","party","via","note","date"])x[k]=p[k];x.key=x.txid?("id:"+x.txid):x.key;changed++;}
+  const still=[];const rec=[];for(const u of UNREC){const q=parseSMS(u.body,u.date);(q&&!q.ignore?rec:still).push(u);}UNREC=still;
+  const r=addParsed(rec,"relu");toast(`${changed} relue(s), ${r.added} récupérée(s) des non reconnus`);
+}
+
+/* ---------- export CSV ---------- */
+function exportCSV(){
+  const l=filtered();if(!l.length)return toast("Rien à exporter");
+  const head=["SIM","Date","Type","Sens","Correspondant","Intermédiaire","Numéro","Entrée","Sortie","Frais","dont taxe État","dont frais de retrait bénéficiaire","dont frais opérateur","Solde","ID transaction","Catégorie","Note","SMS"];
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const rows=l.slice().sort((a,b)=>a.date-b.date).map(x=>[simLabel(x.sim),fdate(x.date),TYPES[x.type].label,x.dir==="in"?"Entrée":x.dir==="out"?"Sortie":"?",x.party,x.via||"",x.number,x.dir==="in"?x.amount:"",x.dir==="out"?x.amount:"",x.fees||"",feeSplit(x).tax||"",x.benefFee||"",x.fees?feeSplit(x).op:"",x.balance??"",x.txid,x.category,x.note,x.body].map(q).join(";"));
+  download(`TASSO_MoMo_${ui.sim?(simById(ui.sim).name.replace(/[^A-Za-z0-9]+/g,"_")):"Journal_general"}_${stamp()}.csv`,"﻿"+head.map(q).join(";")+"\n"+rows.join("\n"),"text/csv;charset=utf-8");
+}
+
+/* ---------- impression ---------- */
+async function printJournal(){
+  const l=filtered().slice().sort((a,b)=>a.date-b.date);const tot=totals(l);
+  const logo=await DB.get("resources","logo");const [a,z]=periodRange();
+  const per=a||z?`du ${a?fdate(a).slice(0,10):"début"} au ${z?fdate(z).slice(0,10):fdate(Date.now()).slice(0,10)}`:"toutes les opérations";
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(S.printTitle)}</title><style>
+  @page{size:A4 portrait;margin:12mm}body{font-family:Arial,sans-serif;font-size:10pt;color:#000}
+  .hd{display:flex;align-items:center;gap:12px;border-bottom:2px solid #1f4e79;padding-bottom:6px;margin-bottom:8px}.hd img{max-height:60px;max-width:160px}
+  h1{font-size:14pt;margin:0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 4px;font-size:8.5pt}th{background:#e8eef5}
+  .n{text-align:right;white-space:nowrap}.tot td{font-weight:bold;background:#f3f3f3}.ft{margin-top:10px;font-size:8pt;color:#555}</style></head><body>
+  <div class="hd">${logo?`<img src="${logo.data}">`:""}<div><h1>${esc(S.printTitle)}</h1><div><b>${esc(viewName())}</b>${ui.sim&&simById(ui.sim).operator?" · "+esc(simById(ui.sim).operator):""}</div><div>${esc(S.owner)}</div><div>Période : ${per} · ${l.length} opération(s)</div></div></div>
+  ${!ui.sim&&S.sims.length>1?simRecap(l,true):""}<table><thead><tr>${ui.sim?"":"<th>SIM</th>"}<th>Date</th><th>Type</th><th>Correspondant</th><th>Numéro</th><th class="n">Entrée</th><th class="n">Sortie</th><th class="n">Frais</th><th class="n">Solde</th><th>ID</th><th>Note</th></tr></thead><tbody>
+  ${l.map(x=>`<tr>${ui.sim?"":`<td>${esc((simById(x.sim)||{}).name||"")}</td>`}<td>${fdate(x.date)}</td><td>${TYPES[x.type].label}</td><td>${esc(x.party)}</td><td>${esc(x.number)}</td><td class="n">${x.dir==="in"?fmt(x.amount):""}</td><td class="n">${x.dir==="out"?fmt(x.amount):""}</td><td class="n">${x.fees?fmt(x.fees):""}</td><td class="n">${x.balance==null?"":fmt(x.balance)}</td><td>${esc(x.txid)}</td><td>${esc([x.category,x.note].filter(Boolean).join(" – "))}</td></tr>`).join("")}
+  <tr class="tot"><td colspan="${ui.sim?4:5}">TOTAUX</td><td class="n">${fmt(tot.in)}</td><td class="n">${fmt(tot.out)}</td><td class="n">${fmt(tot.fees)}</td><td colspan="3">Net : ${fmt(tot.net)} FCFA · Frais dont taxes État ${fmt(tot.tax)} et opérateur ${fmt(tot.opFees)}</td></tr></tbody></table>
+  <div class="ft">Édité le ${fdate(Date.now())} avec ${APP.name} ${APP.version}</div></body></html>`;
+  if(window.Android&&Android.imprimer){Android.imprimer(html,"TASSO MoMo – journal");return;}
+  const f=document.createElement("iframe");f.style.cssText="position:fixed;width:0;height:0;border:0;visibility:hidden";document.body.appendChild(f);
+  f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();
+  setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),2000);},400);
+}
+
+/* ---------- sauvegarde ---------- */
+async function backup(){
+  const res=await DB.all("resources");
+  download(`TASSO_MoMo_sauvegarde_${stamp()}.json`,JSON.stringify({app:APP.name,version:APP.version,date:new Date().toISOString(),settings:S,tx:TX,unrec:UNREC,resources:res},null,1),"application/json");
+  toast("Sauvegarde téléchargée (dossier Téléchargements)");
+}
+$("#fileBackup").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!Array.isArray(j.tx))throw 0;
+    if(!await confirmBox("Restaurer",`Remplacer le journal actuel (${TX.length} op.) par la sauvegarde (${j.tx.length} op.) ?`))return;
+    TX=j.tx;UNREC=j.unrec||[];S={...DEFAULT_SETTINGS,...j.settings};if(!S.sims||!S.sims.length)S.sims=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.sims));TX.forEach(x=>{if(!x.sim||!simById(x.sim))x.sim=S.sims[0].id;});syncSimBar();
+    if(j.resources)for(const [k,v] of Object.entries(j.resources))await DB.put("resources",k,v);
+    await saveNow();applyLook();placeBars();refreshAll();toast("Sauvegarde restaurée");}
+  catch(err){toast("Fichier de sauvegarde invalide");}e.target.value="";};
+
+/* ---------- ressources de production ---------- */
+function winResources(){
+  openWin("resources","🗂️ Ressources de production",async b=>{
+    const logo=await DB.get("resources","logo");let ok="";
+    if(logo){const bin=Uint8Array.from(atob(logo.data.split(",")[1]),c=>c.charCodeAt(0));const h=await sha256(bin);ok=(h===logo.sha256||logo.sha256==="indisponible")?"✅ copie intacte":"⚠️ copie abîmée : remplacez le logo";}
+    b.innerHTML=`<p class="muted">Les fichiers importés ici sont copiés dans la base protégée de l'application. L'original peut ensuite être déplacé ou supprimé.</p>
+    <table class="grid"><thead><tr><th>Rôle</th><th>Fichier</th><th>Importé le</th><th>Contrôle</th><th></th></tr></thead><tbody>
+    <tr><td>Logo du journal imprimé</td><td>${logo?`<img src="${logo.data}" style="max-height:32px;vertical-align:middle"> ${esc(logo.name)}`:'<span class="muted">aucun</span>'}</td><td>${logo?fdate(logo.date):""}</td><td>${ok}</td>
+    <td><button class="btn" id="rSet">${logo?"Remplacer":"Importer"}</button> ${logo?'<button class="btn" id="rExp">Exporter</button> <button class="btn" id="rDel">Retirer</button>':""}</td></tr></tbody></table>`;
+    $("#rSet",b).onclick=()=>{const f=$("#fileRes");f.onchange=async()=>{const file=f.files[0];if(!file)return;const buf=await file.arrayBuffer();
+      const data=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file);});
+      await DB.put("resources","logo",{name:file.name,type:file.type,date:Date.now(),sha256:await sha256(buf),role:"Logo du journal imprimé",data});f.value="";winResources();toast("Logo copié dans l'application");};f.click();};
+    if(logo){$("#rExp",b).onclick=()=>{const a=document.createElement("a");a.href=logo.data;a.download=logo.name;a.click();};
+      $("#rDel",b).onclick=async()=>{if(await confirmBox("Retirer le logo","Le logo est utilisé par : Impression du journal. Le retirer ?")){await DB.del("resources","logo");winResources();}};}
+  },{w:640,h:300});
+}
+
+/* ---------- paramètres ---------- */
+function winSettings(){
+  openWin("settings","⚙️ Paramètres",b=>{
+    b.innerHTML=`<div class="form">
+      <label>Expéditeurs MoMo</label><input type="text" id="pSend" value="${esc(S.senders)}" title="Noms ou numéros d'expéditeur des SMS MoMo, séparés par des virgules">
+      <label>Titulaire du compte</label><input type="text" id="pOwner" value="${esc(S.owner)}">
+      <label>Numéro MoMo</label><input type="text" id="pNum" value="${esc(S.ownerNumber)}" placeholder="facultatif">
+      <label>Titre du journal imprimé</label><input type="text" id="pTitle" value="${esc(S.printTitle)}">
+      <label>Langue</label><select id="pLang"><option value="fr">Français</option><option value="en" disabled>English (à venir)</option></select>
+    </div><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" id="pSave">Enregistrer</button></div>`;
+    $("#pSave",b).onclick=()=>{S.senders=$("#pSend",b).value;if(window.Android)Android.reglages(S.senders);S.owner=$("#pOwner",b).value;S.ownerNumber=$("#pNum",b).value;S.printTitle=$("#pTitle",b).value;scheduleSave();toast("Paramètres enregistrés");closeWin("settings");};
+  },{w:560,h:330});
+}
+
+/* ---------- aide ---------- */
+function winHelp(){
+  openWin("help","❔ Mode d'emploi",b=>{b.innerHTML=`<ol>
+  <li><b>Mes SIM</b> (📱) : déclarez chaque SIM (nom, opérateur, numéro). Chaque SIM a son journal ; le <b>journal général</b> regroupe tout. Choisissez la vue dans la liste « Journal » de la barre d'outils.</li>
+  <li><b>Importer</b> (📥) : indiquez de quelle SIM viennent les SMS, puis collez vos SMS MoMo ou chargez un fichier de sauvegarde de SMS (.xml de l'application gratuite « SMS Backup &amp; Restore » sur Android).</li>
+  <li>L'application lit dans chaque SMS : le type d'opération, le montant, les frais, le correspondant, son numéro, le solde et l'ID de transaction. Un même SMS importé deux fois n'est compté qu'une fois.</li>
+  <li><b>Journal</b> (📒) : filtrez par période (barre « Période »), type, sens, dates ou correspondant (suggestions dès la 2ᵉ lettre). Cliquez un titre de colonne pour trier. Double-clic sur une ligne pour corriger ou ajouter une catégorie et une note.</li>
+  <li><b>Frais</b> : quand le SMS ne les écrit pas (retraits), ils sont déduits de l'écart de solde (marque *), sinon estimés avec la <b>grille tarifaire</b> de l'opérateur et la taxe de l'État (marque ≈), réglables par année dans Outils › Grilles tarifaires.</li>
+  <li><b>Transfert « frais de retrait inclus »</b> : MTN écrit le montant + les frais de retrait du bénéficiaire (ex. 25 304 F = 25 000 F + 304 F). L'application garde 25 000 F comme montant envoyé et compte les 304 F dans les frais (marque <sup>R</sup>).</li>
+  <li><b>Vérifier les soldes</b> (🧮) : les lignes orangées signalent un solde qui ne suit pas l'opération précédente, souvent un SMS manquant.</li>
+  <li><b>Imprimer</b> (🖨️) ou <b>exporter en CSV</b> (📄, s'ouvre dans Excel) le journal de la période affichée. Le logo se règle dans Outils › Ressources.</li>
+  <li>Tout est enregistré automatiquement dans le téléphone ou l'ordinateur, sans Internet. Faites régulièrement 💾 <b>Exporter une sauvegarde</b>.</li></ol>`;},{w:620,h:420});
+}
+
+/* ---------- à propos ---------- */
+function winAbout(){
+  openWin("about","ℹ️ À propos",b=>{b.innerHTML=`<h2 style="margin:4px 0">${APP.name}</h2>
+  <p>Version ${APP.version} — ${APP.date}<br>Journal des transactions Mobile Money à partir des SMS MoMo.</p>
+  <table class="grid"><tbody>
+  <tr><td><b>Conçu, vérifié et approuvé par</b></td><td>NKENLIFACK Florent TASSO' NDOMBOU</td></tr>
+  <tr><td><b>Réalisé avec</b></td><td>Claude (Anthropic), assistant IA, pour l'écriture du code</td></tr>
+  <tr><td><b>Fabriqué et distribué via</b></td><td>GitHub, compte taflo062016-oss — dépôt TASSO-programmes, dossier momo (application Android)</td></tr>
+  <tr><td><b>Licence</b></td><td>À définir</td></tr>
+  <tr><td><b>Bibliothèques tierces</b></td><td>Aucune : HTML, CSS et JavaScript seuls ; fonctionne hors ligne</td></tr>
+  </tbody></table><p class="muted">MoMo et Mobile Money sont des services de MTN. Cette application n'est ni éditée ni approuvée par MTN.</p>`;},{w:600,h:400});
+}
+
+/* ---------- quitter avec confirmation ---------- */
+async function quit(){
+  const open=Object.keys(WINS).length;
+  if((open||dirty)&&!await confirmBox("Quitter",`${open?open+" fenêtre(s) encore ouverte(s). ":""}${dirty?"Des modifications sont en cours d'enregistrement. ":""}Voulez-vous vraiment quitter ?`))return;
+  await saveNow();if(window.Android){Android.quitter();return;}Object.keys(WINS).forEach(closeWin);window.close();toast("Vous pouvez fermer l'onglet.");
+}
+window.addEventListener("beforeunload",e=>{if(dirty||Object.keys(WINS).length){if(dirty)saveNow();e.preventDefault();e.returnValue="";}});
+document.addEventListener("keydown",e=>{if(e.ctrlKey&&e.key.toLowerCase()==="i"){e.preventDefault();act("import");}if(e.ctrlKey&&e.key.toLowerCase()==="p"){e.preventDefault();act("print");}});
+
+/* =====================================================================
+   VERSION ANDROID (APK) : lecture directe des SMS et des SIM du téléphone
+   ===================================================================== */
+const APK=!!(window.Android&&Android.lireSms);
+function adoptSims(){
+  let phone=[];try{phone=JSON.parse(Android.sims());}catch(e){}
+  for(const p of phone){
+    const sub=String(p.id),op=/orange/i.test(p.nom)?"Orange":/mtn/i.test(p.nom)?"MTN":"Autre";
+    const name=`${p.nom||"SIM"} – SIM ${(+p.slot||0)+1}`;
+    let s=S.sims.find(x=>String(x.subId)===sub);
+    if(!s){const free=S.sims.find(x=>!x.subId&&!TX.some(t=>t.sim===x.id)&&/^SIM 1 – MoMo$|^SIM \d+$/.test(x.name));
+      if(free)Object.assign(free,{subId:sub,name,operator:op,number:p.numero||free.number});
+      else S.sims.push({id:"sim"+Date.now().toString(36)+S.sims.length,name,operator:op,number:p.numero||"",subId:sub,color:freeColor()});}
+    else if(!s.number&&p.numero)s.number=p.numero;
+  }
+  syncSimBar();scheduleSave();
+}
+function syncPhone(full,verbose){
+  if(!APK)return;
+  let st={};try{st=JSON.parse(Android.etat());}catch(e){}
+  if(!st.sms){winPerms();return;}
+  const since=full||!S.lastSync?0:Math.max(0,S.lastSync-3*864e5);   // 3 jours de marge
+  let list=[];try{list=JSON.parse(Android.lireSms(String(since),S.senders));}catch(e){}
+  try{list=list.concat(JSON.parse(Android.enAttente()));}catch(e){}
+  const r=addParsed(list,"téléphone","auto");S.lastSync=Date.now();scheduleSave();
+  if(r.added||verbose)toast(`📱 ${r.added} nouvelle(s) opération(s) lue(s) dans le téléphone${r.bad?` · ${r.bad} non reconnu(s)`:""}`,3500);
+  if(r.newSims&&r.newSims.length)adoptSims();
+}
+function winPerms(){
+  let st={};try{st=JSON.parse(Android.etat());}catch(e){}
+  openWin("perms","🔐 Autorisations du téléphone",b=>{
+    const li=(ok,t)=>`<li>${ok?"✅":"❌"} ${t}</li>`;
+    b.innerHTML=`<p>Pour produire le journal tout seul, TASSO' MoMo doit pouvoir <b>lire vos SMS</b>. Les SMS restent dans le téléphone : rien n'est envoyé sur Internet.</p>
+    <ul>${li(st.sms,"Lire les SMS déjà reçus")}${li(st.recevoir,"Voir les nouveaux SMS à leur arrivée")}${li(st.tel,"Reconnaître les cartes SIM")}${li(st.notif,"Afficher une notification à chaque opération")}</ul>
+    <div class="row"><button class="btn pri" id="pmAsk">Autoriser</button><button class="btn" id="pmInfo">Ouvrir les paramètres de l'application</button></div>
+    <div class="card" style="margin-top:8px"><b>Si Android refuse ou n'affiche rien</b> (« paramètre restreint ») :<ol style="margin:4px 0 0 18px;padding:0">
+      <li>touchez « Ouvrir les paramètres de l'application » ;</li><li>en haut à droite, touchez <b>⋮</b> puis <b>Autoriser les paramètres restreints</b> ;</li>
+      <li>revenez ici et touchez <b>Autoriser</b>.</li></ol>
+      <p class="muted" style="margin:6px 0 0">Installer l'application avec TASSO' Installateur évite en général ce blocage.</p></div>`;
+    $("#pmAsk",b).onclick=()=>Android.demanderAutorisations();
+    $("#pmInfo",b).onclick=()=>Android.ouvrirInfosAppli();
+  },{w:560,h:460});
+}
+window.tassoMomo={
+  evenement(e){
+    if(!e||!e.type)return;
+    if(e.type==="reprise"){if(DB.db)syncPhone(false,false);}
+    else if(e.type==="autorisations"){let st={};try{st=JSON.parse(Android.etat());}catch(x){}
+      if(st.sms){closeWin("perms");adoptSims();syncPhone(!S.lastSync,true);}else if(WINS.perms)WINS.perms.render(WINS.perms.body);}
+    else if(e.type==="sms"){const r=addParsed([e],"téléphone","auto");if(r.added){const x=TX[TX.length-1];toast(`📱 ${TYPES[x.type].label} ${fmt(x.amount)} F ${x.party?"– "+x.party:""}`,4000);}}
+    else if(e.type==="maj"){
+      if(e.etape==="verif"){if(e.erreur)toast(e.erreur,5000);
+        else if(e.disponible)confirmBox("Mise à jour",`Version ${esc(e.version)} disponible (vous avez ${esc(e.actuelle)}).<br>${esc(e.notes||"")}<br>L'installer maintenant ?`).then(ok=>{if(ok)Android.installerMaj();});
+        else toast(`Vous avez déjà la dernière version (${e.actuelle}).`,3500);}
+      else if(e.etape==="progression"&&e.total)toast(`${e.texte} ${Math.round(e.lu/e.total*100)} %`,900);
+      else if(e.message)toast(e.message,5000);
+    }
+  },
+  retour(){
+    const m=document.querySelector(".modal-bg");if(m){m.remove();return "ok";}
+    const open=Object.values(WINS).filter(w=>!w.el.classList.contains("min")).sort((a,b)=>(+b.el.style.zIndex||0)-(+a.el.style.zIndex||0));
+    if(open.length&&!(open.length===1&&open[0].id==="home")){closeWin(open[0].id);return "ok";}
+    return "sortir";
+  }
+};
+
+/* ---------- démarrage ---------- */
+(async()=>{
+  try{await DB.open();const s=await DB.get("kv","settings");if(s)S={...DEFAULT_SETTINGS,...s,toolbars:{...DEFAULT_SETTINGS.toolbars,...(s.toolbars||{})}};
+    TX=(await DB.get("kv","tx"))||[];UNREC=(await DB.get("kv","unrec"))||[];
+    if(!Array.isArray(S.sims)||!S.sims.length)S.sims=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.sims));
+    TX.forEach(x=>{if(!x.sim||!simById(x.sim))x.sim=S.sims[0].id;if(x.feesStated==null)x.feesStated=!!x.fees;});
+    if(!Array.isArray(S.taxes))S.taxes=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.taxes));
+    if(!Array.isArray(S.grids))S.grids=[];
+    S.grids=S.grids.filter(g=>!(g.year===2025&&g.operator==="MTN"&&g.type==="transfert"&&!g.source)); // ancienne grille provisoire
+    for(const d of DEFAULT_SETTINGS.grids)if(!S.grids.some(g=>+g.year===d.year&&g.operator===d.operator&&g.type===d.type))S.grids.push(JSON.parse(JSON.stringify(d)));
+    computeFees();}
+  catch(e){toast("Stockage local indisponible : les données ne seront pas conservées");}
+  applyLook();placeBars();initBarDrag();initMenus();syncSimBar();
+  $("#tbSim").onchange=e=>{setSim(e.target.value);if(!WINS.journal)winJournal();};
+  renderTaskbar();winHome();
+  if(APK){document.body.classList.add("apk");Android.reglages(S.senders);
+    let st={};try{st=JSON.parse(Android.etat());}catch(e){}
+    if(st.sms){adoptSims();syncPhone(!S.lastSync,true);}else winPerms();}
+})();
+</script>
+</body>
+</html>
