@@ -253,7 +253,7 @@ body.apk .web-only{display:none!important}
    Conçu, vérifié et approuvé par : NKENLIFACK Florent TASSO' NDOMBOU
    Code écrit avec Claude (Anthropic)
    ===================================================================== */
-const APP = {name:"TASSO' MoMo Journal", version:"0.9.0", date:"14/12/2026"};
+const APP = {name:"TASSO' MoMo Journal", version:"0.9.2", date:"14/12/2026"};
 
 /* ---------- textes (préparé pour la version anglaise) ---------- */
 const I18N = {fr:{m_file:"Fichier"}, en:{m_file:"File"}};
@@ -286,6 +286,7 @@ const DEFAULT_SETTINGS = {
   grids:[
     {year:2026,operator:"MTN",type:"transfert",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026)",tranches:[{min:1,max:1000000,fee:0}]},
     {year:2026,operator:"MTN",type:"retrait",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026)",tranches:[{min:100,max:4166,fee:54,ttc:true},{min:4167,max:333332,fee:"1%"},{min:333333,max:500000,fee:4004,ttc:true}]},
+    {year:2026,operator:"MTN",type:"gimac",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026) : Transferts GIMAC",tranches:[{min:500,max:11499,fee:264,ttc:true},{min:11500,max:266666,fee:"2.2%+4",ttc:true},{min:266667,max:500000,fee:4004,ttc:true}]},
     {year:2026,operator:"MTN",type:"paiement",source:"Grille officielle MTN, mtn.cm/fr/tarifs-momo (consultée le 14/12/2026) : paiement marchand gratuit pour le client",tranches:[{min:0,max:"",fee:0}]}
   ],
   // taxes de l'État sur les transferts et retraits (lois de finances) : modifiables, par année d'entrée en vigueur
@@ -330,11 +331,16 @@ const confirmBox=(title,msg)=>dialog(title,`<p>${msg}</p>`,[{label:"Annuler",val
 const TYPES = {
   reception:{label:"Réception",dir:"in"}, depot:{label:"Dépôt",dir:"in"}, rembourse:{label:"Remboursement / annulation",dir:"in"},
   transfert:{label:"Transfert envoyé",dir:"out"}, retrait:{label:"Retrait",dir:"out"}, paiement:{label:"Paiement marchand",dir:"out"},
-  facture:{label:"Facture",dir:"out"}, credit:{label:"Crédit / forfait",dir:"out"}, autre:{label:"Autre",dir:"?"}
+  facture:{label:"Facture",dir:"out"}, credit:{label:"Crédit / forfait",dir:"out"},
+  gimac:{label:"Transfert vers autre opérateur",dir:"out"},
+  solde:{label:"Consultation du solde",dir:"0"}, echec:{label:"Opération échouée",dir:"0"},
+  ecart:{label:"Hors de ce téléphone (régularisation)",dir:"out"},
+  autre:{label:"Autre",dir:"?"}
 };
 const RULES = [ // ordre important ; testé sur la partie utile du SMS, sans la pub ni le message de l'expéditeur
-  ["rembourse",/(annul|rembours|refund|cancel|revers)/],
+  ["rembourse",/(annul|rembours|refund|cancel|revers|adjustment has been made|ajustement)/],
   ["reception",/(vous avez recu|you have received|received from|transfert recu)/],
+  ["gimac",/(to non momo account|via orange|vers orange|gimac)/],
   ["retrait",/(retrait|retire|withdraw|cash ?out)/],
   ["depot",/(depot|deposit|cash ?in)/],
   ["facture",/(facture|\bbill\b|eneo|camwater|canal ?\+|dstv|startimes)/],
@@ -347,7 +353,9 @@ const CUR = "(?:F\\s?CFA|FCFA|XAF|CFA)";
 // début de la partie utile du SMS (tout ce qui précède est de la publicité MTN)
 const CORE_START = /(Vous avez|Une transaction de|You have|Votre (?:paiement|transfert|retrait|depot|dépôt)|Retrait de|D[ée]p[ôo]t de|Transfert de|Paiement de)/i;
 // publicités MTN placées APRÈS l'opération : on coupe le SMS à cet endroit
-const PROMO_END = /(Prix Cass|Emprunte jusqu|Fais une transaction|Re[çc]ois 1 ?Go|1 ?Go Njoh|T[ée]l[ée]charge|Tape \*126|Disponible sur la MoMo|Profite d)/i;
+const PROMO_END = /(Prix Cass|Emprunte jusqu|Fais une transaction|Re[çc]ois 1 ?Go|1 ?Go Njoh|T[ée]l[ée]charge|Tape \*126|Disponible sur la MoMo|Profite d|Economies avec MoMo|[ÉE]conomies avec|Souscrivez a MoMo|Des bourses scolaires|SUPER LOTS|C'est la Rentr|Infos ?: ?8787|Va sur https?:|bit\.ly)/i;
+// fin de la partie utile : dernier « Transaction Id / Nouveau solde / Frais » ; ce qui suit est de la publicité
+const CORE_END = /(?:(?:Transaction I[dD]|ID transaction|Identifiant de transaction financi[eè]re|Financial Transaction Id|ID de transaction externe|External Transaction Id)\s*:?\s*[A-Za-z0-9_\-]+|(?:nouveau solde|votre solde|new balance)[^0-9]{0,20}\d[\d\s]*\s*(?:FCFA|XAF)|Frais\s*:?\s*\d+\s*(?:FCFA|XAF))/gi;
 // avis de service (Canal+…) : ce n'est pas une opération MoMo, le débit arrive dans un SMS MoMo séparé
 const SERVICE_NOTICE = /(has been successfully activated|a (?:bien )?[ée]t[ée] activ[ée]|pack .* activated|r[ée]abonnement .* (?:effectu|activ))/i;
 function num(s){if(s==null)return null;s=String(s).replace(/[\s  ]/g,"");s=s.replace(/[.,]\d{1,2}$/,"");s=s.replace(/[.,]/g,"");const n=parseInt(s,10);return isNaN(n)?null:n;}
@@ -368,8 +376,23 @@ function parseSMS(body, smsDate){
   const raw=String(body||"").replace(/\s+/g," ").trim();
   if(SERVICE_NOTICE.test(raw) && !/solde|balance/i.test(raw)) return {ignore:"Avis de service (ex. Canal+) : pas une opération MoMo. Le paiement est compté par le SMS MoMo de débit correspondant."};
   const st=raw.search(CORE_START); let core=st>=0?raw.slice(st):raw;
+  { let fin=-1,m; CORE_END.lastIndex=0; while((m=CORE_END.exec(core)))fin=Math.max(fin,m.index+m[0].length); if(fin>0)core=core.slice(0,fin+1).trim(); }
   const pe=core.slice(10).search(PROMO_END); if(pe>=0) core=core.slice(0,pe+10).trim();
   const r={body:raw, core};
+  // consultation du solde (*126#) : aucun mouvement, mais un point de contrôle du solde
+  const sc=raw.match(new RegExp("Solde (?:Courant|actuel|disponible)\\s*:\\s*"+AMT,"i"));
+  if(sc&&!/transaction de|transfert de|retrait|vous avez recu|paiement/i.test(raw))
+    return {body:raw,core:raw,type:"solde",dir:"0",amount:0,fees:0,feesStated:true,feeSrc:"sms",balance:num(sc[1]),txid:"",extId:"",party:"",number:"",via:"",note:"Consultation du solde",category:"",ref:"",date:smsDate||Date.now()};
+  // opération échouée : rien n'a bougé
+  if(/(\bfailed\b|a [ée]chou[ée]|[ée]chec de|n'a pas abouti)/i.test(raw)&&!/succes|success/i.test(raw)){
+    const am=raw.match(new RegExp(AMT+"\\s*"+CUR,"i"));
+    const why=(raw.match(/because (.*?)(?:\. The time|\.|$)/i)||[])[1]||"";
+    const id=(raw.match(/(?:Financial Transaction Id|Transaction I[dD])\s*:?\s*([A-Za-z0-9_\-]{5,})/i)||[])[1]||"";
+    const who=(raw.match(/(?:for|pour)\s+([A-Z][A-Z0-9 _&'\-]{2,60}?)\s*\(/)||[])[1]||"";
+    return {body:raw,core:raw,type:"echec",dir:"0",amount:am?num(am[1]):0,fees:0,feesStated:true,feeSrc:"sms",balance:null,txid:id?"echec-"+id:"",extId:"",
+      party:cleanName(who),number:"",via:"",note:"Échec"+(why?" : "+why.replace(/maximum amount (\d+) in 1 DAY has been exceeded/i,"plafond journalier de $1 F dépassé").replace(/maximum number of times (\d+) in 1 CALENDAR_WEEK have been exceeded/i,"plafond de $1 opérations par semaine dépassé"):""),
+      category:"",ref:"",date:parseDate(raw)||smsDate||Date.now()};
+  }
   // montant principal : premier montant suivi de FCFA / XAF dans la partie utile
   const mm=core.match(new RegExp(AMT+"\\s*"+CUR,"i")) || core.match(new RegExp(CUR+"\\s*"+AMT,"i"));
   if(!mm) return null;
@@ -379,20 +402,21 @@ function parseSMS(body, smsDate){
   const coreNoMsg=msg?core.replace(msg,""):core;
   const n=noAcc(coreNoMsg);
   let type="autre"; for(const [k,re] of RULES){ if(re.test(n)){type=k;break;} }
+  if(type==="autre"){const n2=noAcc(core);for(const [k,re] of RULES){ if(re.test(n2)){type=k;break;} }}
   r.type=type; r.dir=TYPES[type].dir;
   const fv=amountAfter(core,"frais(?! de fid)|fees?|commission");
   r.feesStated=fv!=null; r.fees=fv||0; r.feeSrc=r.feesStated?"sms":"";
   r.ref=((core.match(/R[ée]f[ée]rence\s*:\s*([^.\s]+)/i)||[])[1])||"";
   r.balance=amountAfter(core,"nouveau solde|solde actuel|votre solde|new balance|balance is|solde");
   // identifiants
-  const idm=core.match(/(?:Identifiant de transaction financi[eè]re|Financial Transaction Id|Transaction I[dD]|ID de (?:la )?transaction(?! externe)|Trans\.? ?ID|R[ée]f[ée]rence)\s*:?\s*([A-Za-z0-9_\-]{5,})/i);
+  const idm=core.match(/(?:Identifiant de transaction financi[eè]re|Financial Transaction Id|Transaction I[dD]|ID transaction|ID de (?:la )?transaction(?! externe)|Trans\.? ?ID|R[ée]f[ée]rence)\s*:?\s*([A-Za-z0-9_\-]{5,})/i);
   r.txid=idm?idm[1]:"";
   r.extId=((core.match(/ID de transaction externe\s*:\s*([A-Za-z0-9_\-]+)/i)||[])[1])||"";
   // correspondant : « de / par / chez / à NOM (numéro AUTRE NOM) »
   r.party="";r.number="";r.via="";
   const pm=core.slice(core.indexOf(mm[0])+mm[0].length).match(/\b(?:de|par|chez|à|a|vers|to|from|aupr[eè]s de(?: l'agent)?)\s+([^()]{1,60}?)\s*\(([^)]*)\)/i);
   if(pm){
-    const name=cleanName(pm[1]), inside=pm[2].trim();
+    const name=cleanName(pm[1].replace(/^.*\bchez\s+/i,"")), inside=pm[2].trim();
     const dm=inside.match(/^\+?(\d[\d\s]{7,14})\s*(.*)$/);
     if(dm){r.number=normNum(dm[1]);const other=cleanName(dm[2]);
       if(other){const a=noAcc(other),b2=noAcc(name);
@@ -407,6 +431,8 @@ function parseSMS(body, smsDate){
     const nm=core.match(/\b(?:de|from|à|a|to|vers|chez|aupr[eè]s de(?: l'agent)?)\s+([A-ZÀ-Ý][A-ZÀ-Ý'\-]+(?:\s+[A-ZÀ-Ý][A-ZÀ-Ý'\-]+){0,4})\b/);
     if(nm) r.party=cleanName(nm[1]);
   }
+  if(r.type==="gimac"){const op=(core.match(/via ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)/)||[])[1];r.via=op||"Autre opérateur (GIMAC)";if(/non MoMo/i.test(r.party))r.party="";
+    if(!r.number){const ph=core.match(/(?<!\d)(?:\+?237\s?)?(6(?:\s?\d){8})(?!\d)/);if(ph)r.number=normNum(ph[1]);}}
   // transfert international (Thunes…) : pays, montant d'origine, nom du payeur
   let note="";
   if(/OCountry|PyrName/i.test(msg)){
@@ -434,7 +460,8 @@ function taxOf(x){const t=taxRule(x.type,new Date(x.date).getFullYear());return 
 function gridFee(op,type,amount,year){ // frais opérateur selon la grille + taxe de l'État
   const g=gridFor(op,type,year);if(!g)return null;
   const t=(g.tranches||[]).find(t=>amount>=+t.min&&(t.max===""||t.max==null||amount<=+t.max));
-  const base=t?(String(t.fee).includes("%")?amount*parseFloat(String(t.fee).replace(",","."))/100:+t.fee):0;
+  let base=0;if(t){const f=String(t.fee).replace(/,/g,".").replace(/\s/g,"");const pc=f.match(/([\d.]+)%/);const fx=f.replace(/[\d.]+%/,"").match(/[\d.]+/);
+    base=(pc?amount*parseFloat(pc[1])/100:0)+(fx?parseFloat(fx[0]):0);}
   if(t&&t.ttc) return Math.round(base);
   return Math.round(base)+taxOf({type,amount,date:new Date(year,6,1).getTime()});
 }
@@ -483,7 +510,7 @@ const feeCell=x=>{if(!x.fees)return "";const sp=feeSplit(x);
   :x.feeSrc==="grille"?`<span title="Frais estimés avec la grille tarifaire${det}" class="muted">≈ ${fmt(x.fees)}</span>`:`<span title="Frais écrits dans le SMS${det}">${fmt(x.fees)}</span>`;};
 
 /* ---------- grilles tarifaires (paramètres modifiables par année) ---------- */
-const GRID_TYPES=["transfert","retrait","paiement","facture","credit","depot"];
+const GRID_TYPES=["transfert","retrait","gimac","paiement","facture","credit","depot"];
 let gridSel={year:new Date().getFullYear(),operator:"MTN",type:"retrait"};
 function winGrids(){
   openWin("grids","💱 Grilles tarifaires",b=>{
@@ -904,7 +931,7 @@ function winJournal(){
     <table class="grid"><thead><tr>${gen?"<th>SIM</th>":""}${cols.map(([k,lb])=>`<th data-k="${k}" class="${["in","out","fees","balance"].includes(k)?"num":""}">${lb}${ui.sort===k?(ui.asc?" ▲":" ▼"):""}</th>`).join("")}</tr></thead>
     <tbody>${l.map(x=>`<tr data-id="${x.id}" class="${anom.has(x.id)?"anom":""}" style="${ui.selected===x.id?"outline:2px solid var(--accent2)":""}" title="${anom.has(x.id)?"Le solde ne suit pas l'opération précédente : un SMS manque peut-être":"Double-clic pour modifier"}">
       ${gen?`<td>${simDot(x.sim)}${esc((simById(x.sim)||{}).name||"?")}</td>`:""}<td>${fdate(x.date)}</td><td>${isInternal(x)?`<span title="Virement entre vos propres numéros : neutre dans le journal général">↔ ${TYPES[x.type].label}</span>`:TYPES[x.type].label}</td><td>${esc(x.party)}${x.via?`<br><small class="muted">via ${esc(x.via)}</small>`:""}</td><td>${esc(x.number)}</td>
-      <td class="num in">${x.dir==="in"?fmt(x.amount):""}</td><td class="num out">${x.dir==="out"?fmt(x.amount):""}${x.dir==="?"?`<span class="warn">${fmt(x.amount)} ?</span>`:""}</td>
+      <td class="num in">${x.dir==="in"?fmt(x.amount):""}</td><td class="num out">${x.dir==="out"?fmt(x.amount):""}${x.dir==="?"?`<span class="warn">${fmt(x.amount)} ?</span>`:""}${x.type==="echec"&&x.amount?`<span class="muted" style="text-decoration:line-through" title="Opération échouée : rien n'a été débité">${fmt(x.amount)}</span>`:""}</td>
       <td class="num">${feeCell(x)}</td><td class="num">${x.balance==null?"":fmt(x.balance)}</td><td>${esc(x.txid)}</td><td>${esc(x.category)}</td><td>${esc(x.note)}</td></tr>`).join("")||`<tr><td colspan="12" class="muted">Aucune opération. Utilisez 📥 Importer.</td></tr>`}</tbody></table>`;
     partySearch($("#jSearch",b),"Correspondant (nom ou numéro)",p=>{ui.party=p?p.key:"";winJournal();},partyName);
     const re=()=>winJournal();
@@ -957,12 +984,28 @@ function editTx(id){
 }
 
 /* ---------- vérification des soldes ---------- */
-function gaps(){ // les soldes ne se comparent qu'à l'intérieur d'une même SIM
+function gaps(){ // les soldes ne se comparent qu'à l'intérieur d'une même SIM ; les opérations sans solde (saisies, régularisations) comptent aussi
   const rows=[];
-  for(const sim of S.sims){const s=TX.filter(x=>x.sim===sim.id&&x.balance!=null).sort((a,b)=>a.date-b.date);
-    for(let i=1;i<s.length;i++){const p=s[i-1],x=s[i];if(x.dir==="?")continue;
-      const exp=p.balance+(x.dir==="in"?x.amount:-x.amount)-(x.fees||0);if(Math.abs(exp-x.balance)>1)rows.push({x,p,exp,diff:x.balance-exp});}}
+  for(const sim of S.sims){const s=TX.filter(x=>x.sim===sim.id).sort((a,b)=>a.date-b.date||(a.balance==null?-1:1));
+    let run=null,p=null;
+    for(const x of s){
+      if(x.dir==="?"){if(x.balance!=null){run=x.balance;p=x;}continue;}
+      const d=(x.dir==="in"?x.amount:x.dir==="out"?-x.amount:0)-(x.fees||0);
+      if(x.balance==null){if(run!=null)run+=d;continue;}
+      if(run!=null&&p){const exp=run+d;if(Math.abs(exp-x.balance)>1)rows.push({x,p,exp,diff:x.balance-exp});}
+      run=x.balance;p=x;
+    }}
   return rows;
+}
+/* Régularisation : opérations faites pendant que la SIM était dans un autre téléphone (SMS absents ici).
+   Une ligne « hors de ce téléphone » est placée juste avant l'opération où le solde ne suit plus. */
+function regulariser(rows){
+  for(const r of rows){const amt=Math.abs(r.diff);
+    TX.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),key:"reg:"+r.x.id,sim:r.x.sim,
+      date:Math.max(r.p.date+1000,r.x.date-1000),type:"ecart",dir:r.diff>0?"in":"out",amount:amt,fees:0,feesStated:true,feeSrc:"sms",balance:null,
+      party:"",number:"",via:"",txid:"",category:"Hors de ce téléphone",note:`Régularisation : ${r.diff>0?"entrées":"sorties"} faites entre le ${fdate(r.p.date)} et le ${fdate(r.x.date)} sans SMS sur ce téléphone (SIM dans un autre appareil, SMS effacés…)`,
+      body:"(régularisation automatique de l'écart de solde)",source:"regularisation",edited:true});}
+  scheduleSave();refreshAll();
 }
 function anomalies(){return new Set(gaps().map(r=>r.x.id));}
 function winCheck(){
@@ -1036,7 +1079,7 @@ function bilanSim(sim,a,z){
   if(lk>=0)real=P[lk].balance+P.slice(lk+1).reduce((s2,x)=>s2+eff(x),0);
   const t=totals(P,false);const calc=open==null?null:open+t.in-t.out-t.fees;
   const g=gaps().filter(r=>r.x.sim===sim.id&&(a==null||r.x.date>=a)&&(z==null||r.x.date<=z));
-  const byType={};for(const x of P){const k=(isInternal(x)?"↔ ":"")+TYPES[x.type].label;(byType[k]=byType[k]||{dir:x.dir,n:0,v:0});byType[k].n++;byType[k].v+=x.amount;}
+  const byType={};for(const x of P){const k=(isInternal(x)?"↔ ":"")+TYPES[x.type].label+(x.type==="ecart"?(x.dir==="in"?" – entrées":" – sorties"):"");(byType[k]=byType[k]||{dir:x.dir,n:0,v:0});byType[k].n++;byType[k].v+=x.amount;}
   return {sim,P,open,openSrc,real,calc,gap:real==null||calc==null?null:real-calc,t,g,byType,internal:P.filter(isInternal)};
 }
 function winBilan(){
@@ -1062,6 +1105,8 @@ function winBilan(){
       ${line("+ Entrées",all.in,"in")}
       ${line("− Sorties",all.out,"out")}
       ${line(`− Frais (taxes État ${fmt(all.tax)}, opérateur ${fmt(all.opFees)}${all.benef?`, retraits bénéficiaires ${fmt(all.benef)}`:""})`,all.fees,"warn")}
+      ${(()=>{const e=B.flatMap(r=>r.P).filter(x=>x.type==="ecart");if(!e.length)return "";const i=e.filter(x=>x.dir==="in").reduce((a,x)=>a+x.amount,0),o=e.filter(x=>x.dir==="out").reduce((a,x)=>a+x.amount,0);
+        return `<tr><td class="muted">dont hors de ce téléphone (non détaillé)</td><td class="num muted">${i?"+"+fmt(i)+" ":""}${o?"−"+fmt(o):""}</td></tr>`;})()}
       ${gen&&all.internal?line("↔ Virements entre mes SIM (neutres)",all.internal,"muted"):""}
       ${line("= Solde calculé",calc,"",true)}
       ${line("Solde réel (derniers SMS)",real,"",true)}
@@ -1074,9 +1119,12 @@ function winBilan(){
         .map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num in">${v.dir==="in"?fmt(v.v):""}</td><td class="num out">${v.dir==="out"?fmt(v.v):""}</td></tr>`).join("")}</tbody></table>
     ${nb?`<h4 style="margin:10px 0 4px">Où manquent des SMS</h4><table class="grid"><thead><tr><th>SIM</th><th>Avant l'opération du</th><th>Opération</th><th class="num">Manque</th></tr></thead><tbody>
       ${B.flatMap(r=>r.g).sort((p,q)=>p.x.date-q.x.date).map(r=>`<tr data-id="${r.x.id}"><td>${esc((simById(r.x.sim)||{}).name||"")}</td><td>${fdate(r.x.date)}</td><td>${TYPES[r.x.type].label} ${fmt(r.x.amount)}</td><td class="num ${r.diff>0?"in":"out"}">${r.diff>0?"entrée de ":"sortie de "}${fmt(Math.abs(r.diff))}</td></tr>`).join("")}</tbody></table>
-      <p class="muted">Ces SMS ont sans doute été effacés du téléphone. Vous pouvez saisir l'opération à la main (➕) : l'écart disparaît.</p>`:""}
+      <p class="muted">Ces opérations ont été faites sans SMS sur ce téléphone (SIM utilisée dans un autre appareil, SMS effacés…). Vous pouvez les saisir à la main (➕) si vous les connaissez, ou les <b>régulariser</b> : une ligne « Hors de ce téléphone » du montant manquant est ajoutée, et le bilan retombe sur le solde réel.</p>
+      <div class="row"><button class="btn pri" id="blReg">Régulariser les ${nb} écart(s)</button></div>`:""}
     <div class="row" style="margin-top:8px"><button class="btn" id="blPrint">🖨️ Imprimer le bilan</button></div>`}`;
     $("#blSim",b).onchange=e=>setSim(e.target.value);
+    const rg=$("#blReg",b);if(rg)rg.onclick=async()=>{const rows=B.flatMap(r=>r.g);
+      if(await confirmBox("Régulariser",`Ajouter ${rows.length} ligne(s) « Hors de ce téléphone » (${fmt(rows.filter(r=>r.diff<0).reduce((a,r)=>a-r.diff,0))} F de sorties et ${fmt(rows.filter(r=>r.diff>0).reduce((a,r)=>a+r.diff,0))} F d'entrées non détaillées) ? Elles restent visibles dans le journal et peuvent être supprimées ou détaillées plus tard.`)){regulariser(rows);toast("Écarts régularisés");}};
     b.querySelectorAll("tr[data-id]").forEach(tr=>tr.ondblclick=()=>editTx(tr.dataset.id));
     const pb=$("#blPrint",b);if(pb)pb.onclick=async()=>{const logo=await DB.get("resources","logo");
       const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Bilan</title><style>@page{size:A4;margin:14mm}body{font-family:Arial;font-size:10pt}table{border-collapse:collapse;width:100%;margin-bottom:8px}td,th{border:1px solid #999;padding:3px 5px}td.num,th.num{text-align:right}.muted{color:#666}.in{color:#1b7f3b}.out{color:#b3261e}.card{border:1px solid #999;padding:6px;margin:6px 0}img{max-height:60px}</style></head><body>
@@ -1134,12 +1182,16 @@ function winUnrec(){
     $("#uClear",b).onclick=async()=>{if(await confirmBox("Supprimer","Supprimer tous les SMS non reconnus ?")){UNREC=[];scheduleSave();winUnrec();}};
   },{w:640,h:460});
 }
-async function reparse(){
+const PARSER_VERSION=3;   // à augmenter quand la lecture des SMS change : le journal est alors relu tout seul
+async function reparse(quiet){
   let changed=0;
   for(const x of TX){if(x.source==="manuel")continue;const p=parseSMS(x.body,x.date);if(!p||p.ignore)continue;
-    if(x.edited)continue;delete x.benefChecked;delete x.benefFee;delete x.grossAmount;for(const k of ["agentHint","agentShop","type","dir","amount","fees","feesStated","feeSrc","ref","balance","txid","extId","number","party","via","note","date"])x[k]=p[k];x.key=x.txid?("id:"+x.txid):x.key;changed++;}
+    if(x.edited)continue;delete x.benefChecked;delete x.benefFee;delete x.grossAmount;delete x.benefFee;delete x.grossAmount;for(const k of ["agentHint","agentShop","type","dir","amount","fees","feesStated","feeSrc","ref","balance","txid","extId","number","party","via","note","date"])x[k]=p[k];x.key=x.txid?("id:"+x.txid):x.key;changed++;}
+  // doublons (ex. confirmation « Transfert reussi… via Orange » + débit MoMo, même ID) : on garde le premier
+  const seen=new Set();const before=TX.length;TX=TX.filter(x=>{if(!x.txid)return true;const k="id:"+x.txid;if(seen.has(k))return false;seen.add(k);return true;});
   const still=[];const rec=[];for(const u of UNREC){const q=parseSMS(u.body,u.date);(q&&!q.ignore?rec:still).push(u);}UNREC=still;
-  const r=addParsed(rec,"relu");toast(`${changed} relue(s), ${r.added} récupérée(s) des non reconnus`);
+  const r=addParsed(rec,"relu");if(!quiet)toast(`${changed} relue(s), ${before-TX.length+r.added>0?(before-TX.length)+" doublon(s) retiré(s), ":""}${r.added} récupérée(s) des non reconnus`);
+  S.parser=PARSER_VERSION;scheduleSave();
 }
 
 /* ---------- export CSV ---------- */
@@ -1327,6 +1379,7 @@ window.tassoMomo={
     TX=(await DB.get("kv","tx"))||[];UNREC=(await DB.get("kv","unrec"))||[];
     if(!Array.isArray(S.sims)||!S.sims.length)S.sims=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.sims));
     TX.forEach(x=>{if(!x.sim||!simById(x.sim))x.sim=S.sims[0].id;if(x.feesStated==null)x.feesStated=!!x.fees;});
+    if(TX.length&&S.parser!==PARSER_VERSION)setTimeout(()=>{reparse(true);toast("📖 Journal relu avec les nouvelles règles de lecture",3500);},300);
     if(!Array.isArray(S.taxes))S.taxes=JSON.parse(JSON.stringify(DEFAULT_SETTINGS.taxes));
     if(!Array.isArray(S.grids))S.grids=[];
     S.grids=S.grids.filter(g=>!(g.year===2025&&g.operator==="MTN"&&g.type==="transfert"&&!g.source)); // ancienne grille provisoire

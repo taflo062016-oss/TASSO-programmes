@@ -11,8 +11,8 @@ android {
         applicationId = "cm.tasso.momo"
         minSdk = 31
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.9.0-fr"
+        versionCode = 3
+        versionName = "0.9.2-fr"
     }
 
     signingConfigs {
