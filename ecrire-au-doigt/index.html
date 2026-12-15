@@ -41,7 +41,16 @@
   .titre button.pct { background: #fff; color: #2b3a55; border: 1px solid #2b3a55; min-width: 50px; }
   .support { flex: 1; position: relative; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; transform-origin: 0 0; }
-  #toile { background: #fff; }
+  #fondC { background: #fff; }
+  #toile { background: transparent; mix-blend-mode: multiply; }
+  #barreSel { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: rgba(255,243,224,.96); border-top: 2px solid #e67e00; font-size: 13px; box-shadow: 0 -3px 10px rgba(0,0,0,.15); }
+  body.modeSel #info { bottom: 130px; }
+  body.modeSel #barreSel { display: flex; }
+  #barreSel button { border: none; border-radius: 6px; padding: 6px 10px; font-size: 14px; background: #2b3a55; color: #fff; }
+  #barreSel #selSuppr { background: #c0392b; }
+  #selDef { display: none; align-items: center; gap: 4px; }
+  #selDef b { min-width: 18px; text-align: center; }
+  #barreSel .aide { color: #6b4a1a; flex-basis: 100%; }
   #image { background: #f4f4f4; }
   #espaceImage { display: none; }
   body.avecImage #espaceImage { display: flex; }
@@ -100,10 +109,11 @@
   <label class="pointe" title="Taille de la pointe">Pointe <input type="range" id="epaisseur" min="1" max="40" value="3"><b id="valPointe">3</b></label>
   <button id="progressif" class="actif" title="Trait progressif : bords affinés au début et à la fin">〰 Progressif</button>
   <button id="gomme" title="Gomme">🧽</button>
+  <button id="modeSel" title="Sélectionner, déformer et modifier les tracés">✋ Modifier</button>
   <button id="annuler" title="Annuler">↶</button>
   <button id="effacer" title="Tout effacer">🗑</button>
   <button id="importer" title="Importer une image">📂 Importer</button>
-  <select id="format" title="Format d'export"><option value="jpeg">JPG</option><option value="png">PNG</option></select>
+  <select id="format" title="Format d'export"><option value="jpeg">JPG</option><option value="png">PNG</option><option value="pngt">PNG transparent</option></select>
   <button id="exporter" class="export">Exporter</button>
   <span id="menuBloc">
     <button id="btnMenu" title="Menu">☰ Menu</button>
@@ -116,6 +126,12 @@
   <input type="file" id="fichier" accept="image/*" hidden>
 </div>
 
+<div id="barreSel">
+  <b id="selInfo">Touchez un tracé pour le sélectionner</b>
+  <button id="selTout">Tout</button><button id="selAucun">Aucun</button><button id="selSuppr">🗑 Supprimer</button>
+  <span id="selDef">Points de déformation <button id="ptsMoins">−</button><b id="ptsN">5</b><button id="ptsPlus">+</button></span>
+  <span class="aide">Touchez les tracés pour les choisir, puis changez couleur, pointe, outil ou trait progressif. Avec un seul tracé choisi, tirez ses points ronds pour le déformer.</span>
+</div>
 <div id="espaces">
   <div class="espace" id="espaceImage">
     <div class="titre">
@@ -135,7 +151,7 @@
         <button data-zoom="toile" data-f="0.8">−</button><button class="pct" data-zoom="toile" data-f="0" id="pctToile">100 %</button><button data-zoom="toile" data-f="1.25">+</button>
       </span>
     </div>
-    <div class="support"><canvas id="toile"></canvas><canvas id="trait"></canvas></div>
+    <div class="support"><canvas id="fondC"></canvas><canvas id="toile"></canvas><canvas id="trait"></canvas></div>
   </div>
 </div>
 <div id="info"></div>
@@ -175,7 +191,7 @@
   <div class="boite">
     <h2>TASSO' Écrire au doigt</h2>
     <p>Version <span id="numVersion"></span> — 15 décembre 2026</p>
-    <p>Écriture au doigt sur écran tactile, import d'une image, outils stylo à bille, crayon, pinceau et feutre, palette de couleurs libre, taille de pointe, trait progressif ou régulier, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
+    <p>Écriture au doigt sur écran tactile, import d'une image, outils stylo à bille, crayon, pinceau et feutre, tracés modifiables (sélection, déformation par points, couleur, épaisseur), PNG qui garde les tracés modifiables, palette de couleurs libre, taille de pointe, trait progressif ou régulier, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU</p>
     <p><b>Code écrit par :</b> Claude (Anthropic), assistant IA</p>
     <p><b>Distribué via :</b> GitHub (compte taflo062016-oss)</p>
@@ -185,7 +201,7 @@
 </div>
 
 <script>
-const VERSION='1.6';
+const VERSION='1.7';
 const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
 const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
 const perso = document.getElementById('perso');
@@ -197,7 +213,7 @@ function info(t) { const i = document.getElementById('info'); i.textContent = t;
 
 /* ---------- Zoom (boutons − / + , deux doigts, molette) ---------- */
 const vues = {
-  toile: { s: 1, tx: 0, ty: 0, canvas: toile, pct: document.getElementById('pctToile'), extra: document.getElementById('trait') },
+  toile: { s: 1, tx: 0, ty: 0, canvas: toile, pct: document.getElementById('pctToile'), extra: [document.getElementById('trait'), document.getElementById('fondC')] },
   image: { s: 1, tx: 0, ty: 0, canvas: cImg, pct: document.getElementById('pctImage') }
 };
 const ZMAX = 8;
@@ -207,7 +223,8 @@ function appliquer(v) {
   v.tx = Math.min(0, Math.max(w - w * v.s, v.tx));
   v.ty = Math.min(0, Math.max(h - h * v.s, v.ty));
   v.canvas.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
-  if (v.extra) v.extra.style.transform = v.canvas.style.transform;
+  if (v.extra) v.extra.forEach(x => x.style.transform = v.canvas.style.transform);
+  if (v === vues.toile && typeof dessinerSelection === 'function' && window.__pret) dessinerSelection();
   v.pct.textContent = Math.round(v.s * 100) + ' %';
   if (v === vues.image) { clearTimeout(appliquer.t); appliquer.t = setTimeout(dessinerImage, 150); }
 }
@@ -258,22 +275,16 @@ function gererDoigts(v, actionDebut, actionMouvement, actionFin) {
   v.canvas.addEventListener('pointercancel', fin);
 }
 
-/* ---------- Espace d'écriture ---------- */
-function fondBlanc() {
-  ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, toile.width, toile.height); ctx.restore();
-}
+/* ---------- Espace d'écriture : fond (blanc ou image), encre, aperçu ---------- */
 function dimensionnerToile() {
   const w = toile.offsetWidth, h = toile.offsetHeight, dpr = window.devicePixelRatio || 1;
   if (!w || !h) return;
   const nw = Math.round(w * dpr), nh = Math.round(h * dpr);
   if (nw === toile.width && nh === toile.height) return;
-  const ancien = toile.width > 1 ? document.createElement('canvas') : null;
-  if (ancien) { ancien.width = toile.width; ancien.height = toile.height; ancien.getContext('2d').drawImage(toile, 0, 0); }
-  toile.width = nw; toile.height = nh;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); fondBlanc();
-  const ct = document.getElementById('trait'); ct.width = nw; ct.height = nh; ct.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (ancien) ctx.drawImage(ancien, 0, 0, ancien.width / dpr, ancien.height / dpr);
+  for (const id of ['fondC', 'toile', 'trait']) {
+    const c = document.getElementById(id); c.width = nw; c.height = nh; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (typeof rendreTout === 'function' && window.__pret) rendreTout();
 }
 
 /* ---------- Espace de l'image importée ---------- */
@@ -299,8 +310,14 @@ window.addEventListener('resize', () => setTimeout(toutRedimensionner, 50));
 toutRedimensionner();
 
 document.getElementById('importer').onclick = () => document.getElementById('fichier').click();
-document.getElementById('fichier').onchange = e => {
+document.getElementById('fichier').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
+  if (/png$/i.test(f.type) || /\.png$/i.test(f.name)) {
+    const o = lireDonneesPng(await f.arrayBuffer());
+    if (o && o.traits && confirm('Ce PNG contient ' + o.traits.length + ' tracé(s) modifiables TASSO\'.\nLes ouvrir dans l\'espace d\'écriture pour les modifier ?')) {
+      e.target.value = ''; await chargerDessin(o); return;
+    }
+  }
   const img = new Image();
   img.onload = () => {
     imageChargee = img;
@@ -324,15 +341,8 @@ document.getElementById('fermerImage').onclick = () => {
 /* ---------- Mettre l'image importée dans l'espace d'écriture ---------- */
 document.getElementById('versEcriture').onclick = () => {
   if (!imageChargee) return;
-  if (!confirm('Mettre cette image dans l\'espace d\'écriture ? L\'écriture actuelle sera remplacée (↶ pour revenir).')) return;
-  historique.push(ctx.getImageData(0, 0, toile.width, toile.height));
-  const W = toile.offsetWidth, H = toile.offsetHeight;
-  const k = Math.min(W / imageChargee.width, H / imageChargee.height);
-  const w = imageChargee.width * k, h = imageChargee.height * k;
-  fondBlanc();
-  ctx.drawImage(imageChargee, (W - w) / 2, (H - h) / 2, w, h);
-  modifie = true;
-  info('Image placée : vous pouvez écrire dessus');
+  memoriser(); fond = imageChargee; rendreTout();
+  info('Image placée sous l\'écriture : vous pouvez écrire dessus (↶ pour revenir)');
 };
 
 /* ---------- Pipette ---------- */
@@ -373,7 +383,8 @@ function echantillon(ou, e) {
     return { src: original, x: Math.floor((p.x - c.ox) / c.k), y: Math.floor((p.y - c.oy) / c.k) };
   }
   const p = posDans(toile, e), dpr = toile.width / toile.offsetWidth;
-  return { src: toile, x: Math.floor(p.x * dpr), y: Math.floor(p.y * dpr) };
+  if (!compositeCache) compositeCache = composite(false);
+  return { src: compositeCache, x: Math.floor(p.x * dpr), y: Math.floor(p.y * dpr) };
 }
 function montrerCouleur(hexa) {
   document.querySelectorAll('#apercu i, #loupe i').forEach(i => i.style.background = hexa || 'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)');
@@ -401,15 +412,18 @@ function loupeBouge(ou, e) {
   loupe.style.left = x + 'px'; loupe.style.top = y + 'px';
 }
 function loupeFin(annule) {
-  loupe.style.display = 'none';
+  loupe.style.display = 'none'; compositeCache = null;
   if (!annule && visee) garderCouleur(visee.data);
   else if (!annule) info('Visez l\'image pour prendre une couleur');
   visee = null;
 }
 
 /* ---------- Outils d'écriture : stylo à bille, crayon, pinceau, feutre ---------- */
+/* Chaque tracé est gardé en mémoire (ses points) : on peut le redessiner, le sélectionner, le déformer, le modifier. */
 const cTrait = document.getElementById('trait'), tctx = cTrait.getContext('2d');
+const cFond = document.getElementById('fondC'), fctx = cFond.getContext('2d');
 let outil = 'stylo', progressif = true, trait = null;
+let traits = [], fond = null, idSuivant = 1, mode = 'ecrire', selection = new Set(), nCtrl = 0, deforme = null, compositeCache = null;
 const REGLAGES = {            // opacité visée, variation de largeur selon la vitesse [min, max]
   stylo:   { cible: 0.82, vmin: 0.85, vmax: 1.12, mel: 'multiply', bout: 0.55 },
   crayon:  { cible: 0.80, vmin: 0.85, vmax: 1.05, mel: 'multiply', bout: 0.4 },
@@ -427,12 +441,20 @@ function teinte(c, f) { return 'rgb(' + c.map(v => Math.max(0, Math.min(255, Mat
 
 /* grain du papier pour le crayon (graphite qui accroche les reliefs) */
 let bruit = null;
+const grains = new Map(), motifs = new WeakMap();
 function grainTeinte(hexa) {
-  if (!bruit) { bruit = new Float32Array(160 * 160); for (let i = 0; i < bruit.length; i++) { const r = Math.random(); bruit[i] = r < 0.22 ? 0.08 * Math.random() : 0.3 + 0.7 * Math.pow((r - 0.22) / 0.78, 0.8); } }
+  if (!bruit) { bruit = new Float32Array(160 * 160); let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < bruit.length; i++) { const a = r(); bruit[i] = a < 0.22 ? 0.08 * r() : 0.3 + 0.7 * Math.pow((a - 0.22) / 0.78, 0.8); } }
   const g = document.createElement('canvas'); g.width = g.height = 160;
   const gx = g.getContext('2d'), im = gx.createImageData(160, 160), c = rgb(hexa);
   for (let i = 0; i < bruit.length; i++) { im.data[i*4] = c[0]; im.data[i*4+1] = c[1]; im.data[i*4+2] = c[2]; im.data[i*4+3] = bruit[i] * 255; }
   gx.putImageData(im, 0, 0); return g;
+}
+function motif(c, coul) {
+  let m = motifs.get(c); if (!m) { m = new Map(); motifs.set(c, m); }
+  let p = m.get(coul);
+  if (!p) { let g = grains.get(coul); if (!g) { g = grainTeinte(coul); grains.set(coul, g); } p = c.createPattern(g, 'repeat'); m.set(coul, p); }
+  return p;
 }
 
 function largeur(tr, p, fin) {
@@ -456,22 +478,23 @@ function tampon(c, tr, x, y, w, ang, lent, k) {
       c.beginPath(); c.arc(x, y, w / 2, 0, 6.283); c.fill(); break;
     }
     case 'crayon': {                      // graphite granuleux, couleur prise dans le grain du papier
-      c.globalCompositeOperation = 'multiply'; c.fillStyle = tr.motifs.get(c);
+      c.globalCompositeOperation = 'multiply'; c.fillStyle = motif(c, tr.coul);
       c.globalAlpha = alpha(R.cible * (0.7 + 0.4 * r2) * (0.9 + 0.2 * lent), tr.pas, w);
       c.beginPath(); c.arc(x + (r1 - 0.5) * w * 0.15, y + (r2 - 0.5) * w * 0.15, w / 2, 0, 6.283); c.fill(); break;
     }
     case 'pinceau': {                     // poils qui laissent des traînées, peinture qui s'épuise
+      if (tr._pcCoul !== tr.coul) { const cc = rgb(tr.coul); tr._pc = tr.poils.map(p => teinte(cc, p.f)); tr._pcCoul = tr.coul; }
       const peinture = Math.max(0.12, 1 - tr.dist / (tr.taille * 90 + 300));
       c.globalCompositeOperation = 'source-over';
       c.fillStyle = tr.coul; c.globalAlpha = alpha(R.cible * peinture, tr.pas, w);
       c.beginPath(); c.arc(x, y, w * 0.46, 0, 6.283); c.fill();
       const s = Math.sin(ang), co = Math.cos(ang);
-      for (const p of tr.poils) {
-        if (peinture < p.seuil) continue;
+      tr.poils.forEach((p, i) => {
+        if (peinture < p.seuil) return;
         const off = (p.o + 0.07 * Math.sin(tr.dist / (6 + p.e * 6) + p.ph)) * w / 2, rad = Math.max(0.3, w * 0.075 * p.e);
-        c.fillStyle = p.coul; c.globalAlpha = alpha(0.9 * p.a, tr.pas, rad * 2);
+        c.fillStyle = tr._pc[i]; c.globalAlpha = alpha(0.9 * p.a, tr.pas, rad * 2);
         c.beginPath(); c.arc(x - s * off, y + co * off, rad, 0, 6.283); c.fill();
-      }
+      });
       break;
     }
     case 'feutre': {
@@ -479,8 +502,8 @@ function tampon(c, tr, x, y, w, ang, lent, k) {
       c.globalAlpha = alpha(R.cible, tr.pas, w);
       c.beginPath(); c.arc(x, y, w / 2, 0, 6.283); c.fill(); break;
     }
-    case 'gomme': {
-      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#fff';
+    case 'gomme': {                       // efface l'encre, pas l'image de fond
+      c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.fillStyle = '#000';
       c.beginPath(); c.arc(x, y, w / 2, 0, 6.283); c.fill(); break;
     }
   }
@@ -497,25 +520,72 @@ function segment(c, tr, i, fin) {
   }
 }
 function finirContexte(c) { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
-
-function commencerTrait(e) {
-  const p = posDans(toile, e), z = vues.toile.s;
-  const nom = gomme ? 'gomme' : outil, taille = +document.getElementById('epaisseur').value * (gomme ? 3 : 1) / z;
-  const tr = { outil: nom, taille, coul: couleur, prog: progressif && !gomme, seed: (Math.random() * 1e9) | 0,
-               pas: Math.max(0.25 / z, taille * (nom === 'pinceau' ? 0.025 : 0.08)), pts: [], fait: 0, vit: 0, dist: 0, z };
-  tr.L = Math.max(6 / z, taille * 4);
-  if (nom === 'crayon') { const g = grainTeinte(couleur); tr.motifs = new Map([[ctx, ctx.createPattern(g, 'repeat')], [tctx, tctx.createPattern(g, 'repeat')]]); }
-  if (nom === 'pinceau') {
-    const c = rgb(couleur); tr.poils = [];
-    for (let i = 0; i < 18; i++) tr.poils.push({ o: Math.random() * 2 - 1, e: 0.5 + Math.random(), a: 0.3 + 0.6 * Math.random(),
-      seuil: Math.random() * 0.55, ph: Math.random() * 6.28, coul: teinte(c, 0.82 + Math.random() * 0.3) });
+function goutte(c, tr) {                  // petite goutte d'encre au poser de la bille
+  if (tr.outil !== 'stylo' || !tr.goutte || !tr.pts.length) return;
+  c.globalCompositeOperation = 'multiply'; c.fillStyle = tr.coul; c.globalAlpha = tr.goutte.a;
+  c.beginPath(); c.arc(tr.pts[0].x, tr.pts[0].y, tr.taille * tr.goutte.r, 0, 6.283); c.fill(); finirContexte(c);
+}
+function rendreTrait(c, tr) {
+  if (!tr.pts.length) return;
+  goutte(c, tr);
+  if (tr.pts.length === 1) {
+    const p = tr.pts[0], prog = tr.prog; tr.prog = false;
+    for (let k = 0; k < (tr.outil === 'gomme' ? 1 : 6); k++) tampon(c, tr, p.x, p.y, tr.taille, 0, 1, k);
+    tr.prog = prog;
+  } else {
+    const fin = tr.pts[tr.pts.length - 1].d;
+    for (let i = 0; i < tr.pts.length - 1; i++) segment(c, tr, i, tr.prog ? fin : undefined);
   }
+  finirContexte(c);
+}
+function recalcD(tr) { let d = 0; tr.pts.forEach((p, i) => { if (i) d += Math.hypot(p.x - tr.pts[i-1].x, p.y - tr.pts[i-1].y); p.d = d; }); }
+function completerTrait(tr) {
+  const z = tr.z || 1;
+  tr.pas = Math.max(0.25 / z, tr.taille * (tr.outil === 'pinceau' ? 0.025 : 0.08));
+  tr.L = Math.max(6 / z, tr.taille * 4);
+  if (tr.outil === 'pinceau' && !tr.poils) { tr.poils = [];
+    for (let i = 0; i < 18; i++) tr.poils.push({ o: Math.random() * 2 - 1, e: 0.5 + Math.random(), a: 0.3 + 0.6 * Math.random(),
+      seuil: Math.random() * 0.55, ph: Math.random() * 6.28, f: 0.82 + Math.random() * 0.3 }); }
+  if (tr.outil === 'stylo' && !tr.goutte) tr.goutte = { a: 0.55 + 0.3 * Math.random(), r: 0.3 + 0.15 * Math.random() };
+  return tr;
+}
+
+/* ---------- Rendu de toute la page ---------- */
+function effacerCanvas(c, cv) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.restore(); }
+function rendreFond() {
+  const W = cFond.offsetWidth, H = cFond.offsetHeight;
+  fctx.fillStyle = '#fff'; fctx.fillRect(0, 0, W, H);
+  if (!fond) return;
+  const k = Math.min(W / fond.width, H / fond.height), w = fond.width * k, h = fond.height * k;
+  fctx.imageSmoothingQuality = 'high'; fctx.drawImage(fond, (W - w) / 2, (H - h) / 2, w, h);
+}
+function rendreEncre(sauf) { effacerCanvas(ctx, toile); for (const t of traits) if (t !== sauf) rendreTrait(ctx, t); }
+function rendreTout() { rendreFond(); rendreEncre(); dessinerSelection(); }
+function composite(transparent) {        // l'image finale : fond + encre (ou encre seule)
+  const c = document.createElement('canvas'); c.width = toile.width; c.height = toile.height;
+  const x = c.getContext('2d');
+  if (!transparent) { x.drawImage(cFond, 0, 0); x.globalCompositeOperation = 'multiply'; }
+  x.drawImage(toile, 0, 0); x.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+/* ---------- Annuler ---------- */
+function copieTrait(t) { const c = { ...t, pts: t.pts.map(p => ({ ...p })) }; delete c._pc; delete c._pcCoul; return c; }
+function memoriser() { historique.push({ traits: traits.map(copieTrait), fond }); if (historique.length > 40) historique.shift(); modifie = true; }
+function annuler() {
+  const h = historique.pop(); if (!h) { info('Rien à annuler'); return; }
+  traits = h.traits; fond = h.fond; selection.clear(); nCtrl = 0; majBarreSel(); rendreTout();
+}
+
+/* ---------- Écrire ---------- */
+function commencerTrait(e) {
+  const p = posDans(toile, e), z = vues.toile.s, nom = gomme ? 'gomme' : outil;
+  const tr = completerTrait({ id: idSuivant++, outil: nom, taille: +document.getElementById('epaisseur').value * (gomme ? 3 : 1) / z,
+    coul: couleur, prog: progressif && !gomme, seed: (Math.random() * 1e9) | 0, z, pts: [] });
+  tr.fait = 0; tr.vit = 0;
   cTrait.style.mixBlendMode = REGLAGES[nom].mel;
   tr.pts.push({ x: p.x, y: p.y, t: e.timeStamp, d: 0, v: 1, lent: 1 });
-  if (nom === 'stylo') {                 // petite goutte d'encre au poser de la bille
-    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = couleur; ctx.globalAlpha = 0.55 + 0.3 * Math.random();
-    ctx.beginPath(); ctx.arc(p.x, p.y, taille * (0.3 + 0.15 * Math.random()), 0, 6.283); ctx.fill(); finirContexte(ctx);
-  }
+  goutte(ctx, tr);
   trait = tr;
 }
 function ajouterPoints(e) {
@@ -538,43 +608,193 @@ function ajouterPoints(e) {
   while (tr.fait < tr.pts.length - 1 && tr.pts[tr.fait + 1].d <= fin - L) { segment(ctx, tr, tr.fait); tr.fait++; }
   finirContexte(ctx);
   // la fin du trait, encore affinée, est montrée à part jusqu'à la levée du doigt
-  tctx.save(); tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, cTrait.width, cTrait.height); tctx.restore();
+  effacerCanvas(tctx, cTrait);
   for (let i = tr.fait; i < tr.pts.length - 1; i++) segment(tctx, tr, i, fin);
   finirContexte(tctx);
-  modifie = true;
 }
-function viderApercu() { tctx.save(); tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, cTrait.width, cTrait.height); tctx.restore(); }
+function viderApercu() { effacerCanvas(tctx, cTrait); }
 function terminerTrait(annule) {
   const tr = trait; trait = null; viderApercu();
   if (!tr) return;
-  if (annule) { if (historique.length) ctx.putImageData(historique.pop(), 0, 0); return; }
-  if (tr.pts.length === 1) {             // simple toucher : un point
-    const p = tr.pts[0]; tr.prog = false; tampon(ctx, tr, p.x, p.y, tr.taille, 0, 1, 0);
-    if (tr.outil !== 'gomme') for (let k = 1; k < 6; k++) tampon(ctx, tr, p.x, p.y, tr.taille, 0, 1, k);
+  if (annule) { historique.pop(); rendreEncre(); return; }     // 2ᵉ doigt : ce n'était pas un trait
+  if (tr.pts.length === 1) {
+    const p = tr.pts[0], prog = tr.prog; tr.prog = false;
+    for (let k = 0; k < (tr.outil === 'gomme' ? 1 : 6); k++) tampon(ctx, tr, p.x, p.y, tr.taille, 0, 1, k);
+    tr.prog = prog;
   } else {
     const fin = tr.pts[tr.pts.length - 1].d;
     for (let i = tr.fait; i < tr.pts.length - 1; i++) segment(ctx, tr, i, tr.prog ? fin : undefined);
   }
-  finirContexte(ctx); modifie = true;
+  finirContexte(ctx);
+  delete tr.fait; delete tr.vit; tr.pts.forEach(p => delete p.t);
+  traits.push(tr); modifie = true;
 }
 
-/* ---------- Écriture au doigt ---------- */
+/* ---------- Sélection et modification des tracés ---------- */
+function seul() { if (selection.size !== 1) return null; const id = [...selection][0]; return traits.find(t => t.id === id) || null; }
+function longueur(t) { return t.pts.length ? t.pts[t.pts.length - 1].d : 0; }
+function nAuto(t) { return Math.max(3, Math.min(12, Math.round(longueur(t) / 45) + 1)); }
+function nPoints(t) { return nCtrl || nAuto(t); }
+function pointsCtrl(t) {
+  if (t.pts.length < 2) return [];
+  const n = nPoints(t), L = longueur(t), res = []; let j = 0;
+  for (let i = 0; i < n; i++) {
+    const s = L * i / (n - 1);
+    while (j < t.pts.length - 2 && t.pts[j + 1].d < s) j++;
+    const a = t.pts[j], b = t.pts[j + 1], u = b.d > a.d ? Math.min(1, (s - a.d) / (b.d - a.d)) : 0;
+    res.push({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, s });
+  }
+  return res;
+}
+function distSeg(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+  const u = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+  return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy);
+}
+function traitSous(p) {
+  const z = vues.toile.s;
+  for (let i = traits.length - 1; i >= 0; i--) {
+    const t = traits[i]; if (t.outil === 'gomme') continue;
+    const tol = t.taille / 2 + 14 / z;
+    if (t.pts.length === 1 && Math.hypot(p.x - t.pts[0].x, p.y - t.pts[0].y) < tol) return t;
+    for (let j = 0; j < t.pts.length - 1; j++) if (distSeg(p, t.pts[j], t.pts[j + 1]) < tol) return t;
+  }
+  return null;
+}
+function dessinerSelection() {
+  if (trait) return;
+  viderApercu();
+  if (mode !== 'selection') return;
+  cTrait.style.mixBlendMode = 'normal';
+  const z = vues.toile.s;
+  tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+  for (const t of traits) if (selection.has(t.id)) {
+    tctx.beginPath(); t.pts.forEach((p, i) => i ? tctx.lineTo(p.x, p.y) : tctx.moveTo(p.x, p.y));
+    if (t.pts.length === 1) tctx.lineTo(t.pts[0].x + 0.1, t.pts[0].y);
+    tctx.strokeStyle = 'rgba(255,165,0,.35)'; tctx.lineWidth = t.taille + 10 / z; tctx.stroke();
+    tctx.setLineDash([6 / z, 4 / z]); tctx.strokeStyle = '#e67e00'; tctx.lineWidth = 1.5 / z; tctx.stroke(); tctx.setLineDash([]);
+  }
+  const t = seul();
+  if (t) for (const c of pointsCtrl(t)) {
+    tctx.beginPath(); tctx.arc(c.x, c.y, 9 / z, 0, 6.283);
+    tctx.fillStyle = '#fff'; tctx.fill(); tctx.lineWidth = 2.5 / z; tctx.strokeStyle = '#e67e00'; tctx.stroke();
+  }
+}
+function debutDeformation(t, c, p) {
+  memoriser();
+  deforme = { t, c, p0: p, orig: t.pts.map(q => ({ x: q.x, y: q.y, d: q.d })), R: longueur(t) / (nPoints(t) - 1) };
+  rendreEncre(t);                         // les autres tracés sont mis de côté pour aller vite
+  const cache = document.createElement('canvas'); cache.width = toile.width; cache.height = toile.height;
+  cache.getContext('2d').drawImage(toile, 0, 0); deforme.cache = cache;
+}
+function bougerDeformation(p) {
+  const d = deforme, dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+  d.t.pts.forEach((q, i) => {
+    const u = Math.abs(d.orig[i].d - d.c.s) / d.R, w = u >= 1 ? 0 : (1 + Math.cos(Math.PI * u)) / 2;   // déformation douce autour du point tiré
+    q.x = d.orig[i].x + dx * w; q.y = d.orig[i].y + dy * w;
+  });
+  recalcD(d.t);
+  effacerCanvas(ctx, toile);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(d.cache, 0, 0); ctx.restore();
+  rendreTrait(ctx, d.t); dessinerSelection();
+}
+function finDeformation(annule) {
+  deforme = null;
+  if (annule) { annuler(); return; }
+  rendreTout(); modifie = true;
+}
+function majBarreSel() {
+  const n = selection.size, t = seul();
+  document.getElementById('selInfo').textContent = n ? n + (n > 1 ? ' tracés sélectionnés' : ' tracé sélectionné') : 'Touchez un tracé pour le sélectionner';
+  document.getElementById('selDef').style.display = t && t.pts.length > 1 ? 'flex' : 'none';
+  if (t) document.getElementById('ptsN').textContent = nPoints(t);
+  const premier = traits.find(x => selection.has(x.id));
+  if (premier) {                          // la barre d'outils montre les réglages du tracé choisi
+    const v = Math.max(1, Math.min(40, Math.round(premier.taille)));
+    document.getElementById('epaisseur').value = v; document.getElementById('valPointe').textContent = v;
+    if (premier.outil !== 'gomme') document.getElementById('outil').value = premier.outil;
+    document.getElementById('progressif').classList.toggle('actif', premier.prog);
+  }
+}
+function appliquerSel(maj, sansMemo) {
+  if (mode !== 'selection' || !selection.size) return false;
+  if (!sansMemo) memoriser();
+  for (const t of traits) if (selection.has(t.id)) { Object.assign(t, maj); completerTrait(t); }
+  rendreTout(); modifie = true;
+  return true;
+}
+function changerMode(m) {
+  mode = m;
+  document.body.classList.toggle('modeSel', m === 'selection');
+  document.getElementById('modeSel').classList.toggle('actif', m === 'selection');
+  selection.clear(); nCtrl = 0;
+  if (m === 'selection') {
+    activerPipette(false); gomme = false; document.getElementById('gomme').classList.remove('actif');
+    info('Touchez les tracés à modifier');
+  } else {
+    document.getElementById('epaisseur').value = document.getElementById('epaisseur').dataset.ecrire || 3;
+    document.getElementById('valPointe').textContent = document.getElementById('epaisseur').value;
+    document.getElementById('outil').value = outil; document.getElementById('progressif').classList.toggle('actif', progressif);
+  }
+  majBarreSel(); rendreTout();
+}
+function toucherSelection(e) {
+  const p = posDans(toile, e), z = vues.toile.s, t = seul();
+  if (t) {                                // un seul tracé : ses points se tirent pour le déformer
+    const c = pointsCtrl(t).find(c => Math.hypot(c.x - p.x, c.y - p.y) < 22 / z);
+    if (c) { debutDeformation(t, c, p); return; }
+  }
+  const h = traitSous(p);
+  if (h) { if (selection.has(h.id)) selection.delete(h.id); else selection.add(h.id); }
+  else selection.clear();
+  nCtrl = 0; majBarreSel(); dessinerSelection();
+}
+document.getElementById('modeSel').onclick = () => changerMode(mode === 'selection' ? 'ecrire' : 'selection');
+document.getElementById('selTout').onclick = () => { traits.forEach(t => t.outil !== 'gomme' && selection.add(t.id)); nCtrl = 0; majBarreSel(); dessinerSelection(); };
+document.getElementById('selAucun').onclick = () => { selection.clear(); majBarreSel(); dessinerSelection(); };
+document.getElementById('selSuppr').onclick = () => {
+  if (!selection.size) { info('Aucun tracé sélectionné'); return; }
+  memoriser(); traits = traits.filter(t => !selection.has(t.id)); selection.clear(); majBarreSel(); rendreTout();
+};
+document.getElementById('ptsMoins').onclick = () => { const t = seul(); if (!t) return; nCtrl = Math.max(2, nPoints(t) - 1); majBarreSel(); dessinerSelection(); };
+document.getElementById('ptsPlus').onclick = () => { const t = seul(); if (!t) return; nCtrl = Math.min(40, nPoints(t) + 1); majBarreSel(); dessinerSelection(); };
+
+/* ---------- Doigts sur l'espace d'écriture ---------- */
 gererDoigts(vues.toile, e => {
   if (pipette) { loupeBouge('toile', e); return; }
-  historique.push(ctx.getImageData(0, 0, toile.width, toile.height));
-  if (historique.length > 20) historique.shift();
+  if (mode === 'selection') { toucherSelection(e); return; }
+  memoriser();
   commencerTrait(e);
 }, e => {
   if (pipette) { loupeBouge('toile', e); return; }
-  ajouterPoints(e);
+  if (deforme) { bougerDeformation(posDans(toile, e)); return; }
+  if (mode === 'ecrire') ajouterPoints(e);
 }, annulerTrait => {
   if (pipette) { loupeFin(annulerTrait); return; }
-  terminerTrait(annulerTrait);   // 2ᵉ doigt posé : ce n'était pas un trait, on l'efface
+  if (deforme) { finDeformation(annulerTrait); return; }
+  if (mode === 'ecrire') terminerTrait(annulerTrait);
 });
 
-document.getElementById('outil').onchange = e => { outil = e.target.value; gomme = false; document.getElementById('gomme').classList.remove('actif'); activerPipette(false); };
-document.getElementById('epaisseur').oninput = e => document.getElementById('valPointe').textContent = e.target.value;
-document.getElementById('progressif').onclick = function () { progressif = !progressif; this.classList.toggle('actif', progressif); info(progressif ? 'Trait progressif : bords affinés au début et à la fin' : 'Trait régulier : même largeur partout'); };
+document.getElementById('outil').onchange = e => {
+  if (appliquerSel({ outil: e.target.value })) return;
+  outil = e.target.value; gomme = false; document.getElementById('gomme').classList.remove('actif'); activerPipette(false);
+};
+const curseur = document.getElementById('epaisseur');
+curseur.addEventListener('change', () => { curseur._memo = false; });
+curseur.oninput = e => {
+  document.getElementById('valPointe').textContent = e.target.value;
+  if (mode === 'selection' && selection.size) {
+    if (!curseur._memo) { memoriser(); curseur._memo = true; }   // un seul « annuler » par réglage
+    appliquerSel({ taille: +e.target.value }, true);
+  }
+  else curseur.dataset.ecrire = e.target.value;
+};
+document.getElementById('progressif').onclick = function () {
+  const premier = traits.find(x => selection.has(x.id));
+  if (mode === 'selection' && premier) { const v = !premier.prog; appliquerSel({ prog: v }); this.classList.toggle('actif', v); return; }
+  progressif = !progressif; this.classList.toggle('actif', progressif);
+  info(progressif ? 'Trait progressif : bords affinés au début et à la fin' : 'Trait régulier : même largeur partout');
+};
 
 /* ---------- Boutons ---------- */
 function choisirCouleur(b) {
@@ -582,25 +802,85 @@ function choisirCouleur(b) {
   b.classList.add('actif'); couleur = b.dataset.c;
   gomme = false; document.getElementById('gomme').classList.remove('actif');
   activerPipette(false);
+  appliquerSel({ coul: couleur });
 }
 document.querySelectorAll('.couleur').forEach(b => b.onclick = () => choisirCouleur(b));
-document.getElementById('gomme').onclick = function () { gomme = !gomme; this.classList.toggle('actif', gomme); if (gomme) activerPipette(false); };
-document.getElementById('annuler').onclick = () => { if (historique.length) ctx.putImageData(historique.pop(), 0, 0); };
-document.getElementById('effacer').onclick = () => {
-  if (confirm('Effacer toute l\'écriture ?')) { historique.push(ctx.getImageData(0, 0, toile.width, toile.height)); fondBlanc(); }
+document.getElementById('gomme').onclick = function () {
+  if (mode === 'selection') changerMode('ecrire');
+  gomme = !gomme; this.classList.toggle('actif', gomme); if (gomme) activerPipette(false);
 };
+document.getElementById('annuler').onclick = annuler;
+document.getElementById('effacer').onclick = () => {
+  if (confirm('Effacer toute l\'écriture ?')) { memoriser(); traits = []; fond = null; selection.clear(); majBarreSel(); rendreTout(); }
+};
+
+/* ---------- Export : JPG, PNG, PNG transparent (les PNG gardent les tracés modifiables) ---------- */
+function crc32(buf) {
+  let crc = 0xFFFFFFFF;
+  for (let n = 0; n < buf.length; n++) { let c = (crc ^ buf[n]) & 0xFF; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+const r2 = v => Math.round(v * 100) / 100;
+function donneesDessin() {
+  let f = null;
+  if (fond) { f = cFond.toDataURL('image/jpeg', 0.85); }
+  return { app: 'TASSO Ecrire au doigt', v: 1, W: toile.offsetWidth, H: toile.offsetHeight, fond: f,
+    traits: traits.map(t => ({ outil: t.outil, taille: r2(t.taille), coul: t.coul, prog: t.prog, seed: t.seed, z: r2(t.z || 1),
+      poils: t.poils, goutte: t.goutte, pts: t.pts.map(p => [r2(p.x), r2(p.y), r2(p.v), r2(p.lent)]) })) };
+}
+async function ajouterDonneesPng(blob) {
+  const data = new Uint8Array(await blob.arrayBuffer());
+  const json = JSON.stringify(donneesDessin()).replace(/[\u0080-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  const txt = new TextEncoder().encode('tasso-traits\0' + json), type = new TextEncoder().encode('tEXt');
+  const chunk = new Uint8Array(12 + txt.length), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, txt.length); chunk.set(type, 4); chunk.set(txt, 8);
+  const pourCrc = new Uint8Array(4 + txt.length); pourCrc.set(type, 0); pourCrc.set(txt, 4);
+  dv.setUint32(8 + txt.length, crc32(pourCrc));
+  const iend = data.length - 12, out = new Uint8Array(data.length + chunk.length);
+  out.set(data.subarray(0, iend), 0); out.set(chunk, iend); out.set(data.subarray(iend), iend + chunk.length);
+  return new Blob([out], { type: 'image/png' });
+}
+function lireDonneesPng(buf) {
+  const d = new Uint8Array(buf), dv = new DataView(buf);
+  if (d.length < 8 || d[1] !== 0x50 || d[2] !== 0x4E || d[3] !== 0x47) return null;
+  let o = 8;
+  while (o + 12 <= d.length) {
+    const len = dv.getUint32(o), type = String.fromCharCode(d[o+4], d[o+5], d[o+6], d[o+7]);
+    if (type === 'tEXt') {
+      const brut = new TextDecoder('latin1').decode(d.subarray(o + 8, o + 8 + len)), z = brut.indexOf('\0');
+      if (brut.slice(0, z) === 'tasso-traits') { try { return JSON.parse(brut.slice(z + 1)); } catch (e) { return null; } }
+    }
+    if (type === 'IEND') break;
+    o += 12 + len;
+  }
+  return null;
+}
+async function chargerDessin(o) {
+  memoriser();
+  const W = toile.offsetWidth, H = toile.offsetHeight, k = Math.min(W / o.W, H / o.H), ox = (W - o.W * k) / 2, oy = (H - o.H * k) / 2;
+  traits = o.traits.map(t => { const tr = { ...t, id: idSuivant++, taille: t.taille * k,
+    pts: t.pts.map(a => ({ x: ox + a[0] * k, y: oy + a[1] * k, v: a[2], lent: a[3] })) }; recalcD(tr); return completerTrait(tr); });
+  fond = null;
+  if (o.fond) { const img = new Image(); await new Promise(r => { img.onload = r; img.onerror = r; img.src = o.fond; }); if (img.width) fond = img; }
+  selection.clear(); changerMode('selection');
+  info(traits.length + ' tracé(s) ouverts : vous pouvez les modifier');
+}
 document.getElementById('exporter').onclick = () => {
   const d = new Date(), z = n => String(n).padStart(2, '0');
-  const fmt = document.getElementById('format').value, ext = fmt === 'png' ? 'png' : 'jpg';
+  const fmt = document.getElementById('format').value, ext = fmt === 'jpeg' ? 'jpg' : 'png';
   const nom = `ecriture_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`;
-  toile.toBlob(blob => {
+  const sel = mode === 'selection'; if (sel) viderApercu();
+  composite(fmt === 'pngt').toBlob(async blob => {
+    if (fmt !== 'jpeg') blob = await ajouterDonneesPng(blob);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = nom;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    modifie = false;
-  }, 'image/' + fmt, 0.92);
+    modifie = false; if (sel) dessinerSelection();
+  }, fmt === 'jpeg' ? 'image/jpeg' : 'image/png', 0.92);
 };
+
+window.__pret = true; rendreTout();
 
 /* ---------- Mise à jour (comme dans les autres programmes TASSO') ---------- */
 const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
