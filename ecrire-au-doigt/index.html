@@ -201,7 +201,7 @@
 </div>
 
 <script>
-const VERSION='1.7';
+const VERSION='1.8';
 const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
 const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
 const perso = document.getElementById('perso');
@@ -892,12 +892,21 @@ async function verifierMaj(manuelle) {
     return;
   }
   if (manuelle) info('Recherche d\'une mise à jour…');
-  let txt;
-  try {
-    const r = await fetch('index.html?maj=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error();
-    txt = await r.text();
-  } catch (e) { if (manuelle) alert('Pas de connexion : impossible de rechercher une mise à jour.\nRéessayez avec Internet (activez WARP si besoin).'); return; }
+  // trois adresses, au cas où le réseau bloque github.io : on prend la première qui répond
+  const SOURCES = [
+    'index.html?maj=' + Date.now(),
+    'https://raw.githubusercontent.com/taflo062016-oss/TASSO-programmes/main/ecrire-au-doigt/index.html?maj=' + Date.now(),
+    'https://cdn.jsdelivr.net/gh/taflo062016-oss/TASSO-programmes@main/ecrire-au-doigt/index.html'
+  ];
+  let txt = null;
+  for (const url of SOURCES) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+    try {
+      const r = await fetch(url, { cache: 'no-store', signal: ac.signal });
+      if (r.ok) { const x = await r.text(); if (x.includes("const VERSION='")) { txt = x; break; } }
+    } catch (e) {} finally { clearTimeout(t); }
+  }
+  if (!txt) { if (manuelle) alert('Impossible de joindre le serveur des mises à jour (3 adresses essayées).\nVérifiez la connexion Internet ou WARP, puis réessayez.'); return; }
   const m = txt.match(/const VERSION='([^']+)'/), dispo = m ? m[1] : null;
   const plusRecente = dispo && dispo.split('.').map(Number).reduce((r, n, i) => r !== 0 ? r : n - (+VERSION.split('.')[i] || 0), 0) > 0;
   if (!plusRecente) { if (manuelle) info('✅ TASSO\' Écrire au doigt est à jour (version ' + VERSION + ')'); return; }
