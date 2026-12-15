@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Écrire au doigt</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2b3a55">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: #ccc; }
+  body { display: flex; flex-direction: column; }
+  #barre {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 6px; background: #2b3a55; color: #fff;
+  }
+  #barre button {
+    border: none; border-radius: 8px; padding: 9px 11px; font-size: 16px;
+    background: #fff; color: #222; min-width: 42px;
+  }
+  #barre button.actif { outline: 3px solid #ffcc00; }
+  #barre button.export { background: #2e9d4f; color: #fff; font-weight: bold; }
+  .couleur { width: 32px !important; min-width: 32px !important; height: 32px; border-radius: 50% !important; border: 2px solid #fff !important; padding: 0 !important; }
+  .couleur.actif { outline: 3px solid #ffcc00; }
+  #perso { box-shadow: inset 0 0 0 2px #2b3a55; }
+  #epaisseur { width: 80px; }
+  #espaces { flex: 1; display: flex; gap: 4px; min-height: 0; }
+  @media (orientation: portrait) { #espaces { flex-direction: column; } }
+  .espace { flex: 1; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
+  .titre { font-size: 13px; padding: 3px 8px; background: #e6e9ef; color: #333; display: flex; justify-content: space-between; align-items: center; }
+  .titre button { border: none; background: #c0392b; color: #fff; border-radius: 4px; padding: 2px 8px; font-size: 13px; }
+  .support { flex: 1; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #toile { background: #fff; }
+  #image { background: #f4f4f4; }
+  #espaceImage { display: none; }
+  body.avecImage #espaceImage { display: flex; }
+  body.pipette canvas { cursor: crosshair; }
+  #fenApropos { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #fenApropos.ouvert { display: flex; }
+  #fenApropos .boite { background: #fff; border-radius: 12px; padding: 18px; max-width: 360px; margin: 12px; font-size: 15px; line-height: 1.4; }
+  #fenApropos h2 { margin-bottom: 6px; color: #2b3a55; }
+  #fenApropos p { margin-bottom: 8px; }
+  #fenApropos button { border: none; border-radius: 8px; padding: 9px 16px; background: #2b3a55; color: #fff; font-size: 15px; }
+  #info { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff;
+          padding: 8px 14px; border-radius: 20px; font-size: 14px; display: none; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="barre">
+  <button class="couleur actif" style="background:#000" data-c="#000000"></button>
+  <button class="couleur" style="background:#1a4fd6" data-c="#1a4fd6"></button>
+  <button class="couleur" style="background:#d11a1a" data-c="#d11a1a"></button>
+  <button class="couleur" style="background:#1a9a3a" data-c="#1a9a3a"></button>
+  <button class="couleur" id="perso" style="background:#ffffff" data-c="#ffffff" title="Couleur prise à la pipette"></button>
+  <button id="pipette" title="Pipette : touchez une couleur">💧</button>
+  <input type="range" id="epaisseur" min="1" max="20" value="4" title="Épaisseur">
+  <button id="gomme" title="Gomme">🧽</button>
+  <button id="annuler" title="Annuler">↶</button>
+  <button id="effacer" title="Tout effacer">🗑</button>
+  <button id="importer" title="Importer une image">📂 Importer</button>
+  <button id="exporter" class="export">Exporter JPG</button>
+  <button id="apropos" title="À propos">ℹ</button>
+  <input type="file" id="fichier" accept="image/*" hidden>
+</div>
+
+<div id="espaces">
+  <div class="espace" id="espaceImage">
+    <div class="titre"><span id="nomImage">Fichier importé</span><span><button id="versEcriture" style="background:#2e9d4f">↘ Écrire dessus</button> <button id="fermerImage">✕</button></span></div>
+    <div class="support"><canvas id="image"></canvas></div>
+  </div>
+  <div class="espace">
+    <div class="titre"><span>Écriture</span></div>
+    <div class="support"><canvas id="toile"></canvas></div>
+  </div>
+</div>
+<div id="info"></div>
+<div id="fenApropos">
+  <div class="boite">
+    <h2>Écrire au doigt</h2>
+    <p>Version 1.0 — 15 décembre 2026</p>
+    <p>Écriture au doigt sur écran tactile, import d'une image, pipette, écriture par-dessus l'image et export en JPG. Fonctionne sans Internet.</p>
+    <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU</p>
+    <p><b>Code écrit par :</b> Claude (Anthropic), assistant IA</p>
+    <p>Aucune bibliothèque externe.</p>
+    <button id="fermerApropos">Fermer</button>
+  </div>
+</div>
+
+<script>
+const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
+const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
+const perso = document.getElementById('perso');
+let couleur = '#000000', gomme = false, pipette = false, dessine = false, imageChargee = null, modifie = false;
+const historique = [];
+
+function info(t) { const i = document.getElementById('info'); i.textContent = t; i.style.display = 'block'; clearTimeout(info.t); info.t = setTimeout(() => i.style.display = 'none', 1800); }
+
+/* ---------- Espace d'écriture ---------- */
+function fondBlanc() {
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, toile.width, toile.height); ctx.restore();
+}
+function dimensionnerToile() {
+  const r = toile.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width || !r.height) return;
+  const ancien = toile.width > 1 ? document.createElement('canvas') : null;
+  if (ancien) { ancien.width = toile.width; ancien.height = toile.height; ancien.getContext('2d').drawImage(toile, 0, 0); }
+  toile.width = Math.round(r.width * dpr); toile.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); fondBlanc();
+  if (ancien) ctx.drawImage(ancien, 0, 0, ancien.width / dpr, ancien.height / dpr);
+}
+
+/* ---------- Espace de l'image importée ---------- */
+function dessinerImage() {
+  const r = cImg.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width || !r.height) return;
+  cImg.width = Math.round(r.width * dpr); cImg.height = Math.round(r.height * dpr);
+  ctxImg.fillStyle = '#f4f4f4'; ctxImg.fillRect(0, 0, cImg.width, cImg.height);
+  if (!imageChargee) return;
+  const k = Math.min(cImg.width / imageChargee.width, cImg.height / imageChargee.height);
+  const w = imageChargee.width * k, h = imageChargee.height * k;
+  ctxImg.drawImage(imageChargee, (cImg.width - w) / 2, (cImg.height - h) / 2, w, h);
+}
+function toutRedimensionner() { dimensionnerToile(); dessinerImage(); }
+window.addEventListener('resize', () => setTimeout(toutRedimensionner, 50));
+toutRedimensionner();
+
+document.getElementById('importer').onclick = () => document.getElementById('fichier').click();
+document.getElementById('fichier').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    imageChargee = img;
+    document.getElementById('nomImage').textContent = f.name;
+    document.body.classList.add('avecImage');
+    requestAnimationFrame(toutRedimensionner);
+    info('Fichier importé. Utilisez la pipette 💧 pour prendre une couleur.');
+  };
+  img.onerror = () => alert('Ce fichier n\'est pas une image lisible.');
+  img.src = URL.createObjectURL(f);
+  e.target.value = '';
+};
+document.getElementById('fermerImage').onclick = () => {
+  imageChargee = null; document.body.classList.remove('avecImage');
+  requestAnimationFrame(toutRedimensionner);
+};
+
+/* ---------- Mettre l'image importée dans l'espace d'écriture ---------- */
+function imageDansEcriture(img) {
+  historique.push(ctx.getImageData(0, 0, toile.width, toile.height));
+  const r = toile.getBoundingClientRect();
+  const k = Math.min(r.width / img.width, r.height / img.height);
+  const w = img.width * k, h = img.height * k;
+  fondBlanc();
+  ctx.drawImage(img, (r.width - w) / 2, (r.height - h) / 2, w, h);
+  modifie = true;
+}
+document.getElementById('versEcriture').onclick = () => {
+  if (!imageChargee) return;
+  if (!confirm('Mettre cette image dans l\'espace d\'écriture ? L\'écriture actuelle sera remplacée (↶ pour revenir).')) return;
+  imageDansEcriture(imageChargee);
+  info('Image placée : vous pouvez écrire dessus');
+};
+
+/* ---------- Pipette ---------- */
+function hex(v) { return v.toString(16).padStart(2, '0'); }
+function prendreCouleur(canvas, c2d, e) {
+  const r = canvas.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) * canvas.width / r.width);
+  const y = Math.floor((e.clientY - r.top) * canvas.height / r.height);
+  const d = c2d.getImageData(x, y, 1, 1).data;
+  const c = '#' + hex(d[0]) + hex(d[1]) + hex(d[2]);
+  perso.dataset.c = c; perso.style.background = c;
+  choisirCouleur(perso);
+  info('Couleur prise : ' + c.toUpperCase());
+}
+function activerPipette(oui) {
+  pipette = oui;
+  document.getElementById('pipette').classList.toggle('actif', oui);
+  document.body.classList.toggle('pipette', oui);
+  if (oui) { gomme = false; document.getElementById('gomme').classList.remove('actif'); info('Touchez une couleur sur l\'image ou sur l\'écriture'); }
+}
+document.getElementById('pipette').onclick = () => activerPipette(!pipette);
+cImg.addEventListener('pointerdown', e => { if (pipette) prendreCouleur(cImg, ctxImg, e); else info('Activez la pipette 💧 pour prendre une couleur ici'); });
+
+/* ---------- Écriture au doigt ---------- */
+function pos(e) { const r = toile.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+toile.addEventListener('pointerdown', e => {
+  if (pipette) { prendreCouleur(toile, ctx, e); return; }
+  historique.push(ctx.getImageData(0, 0, toile.width, toile.height));
+  if (historique.length > 30) historique.shift();
+  dessine = true; modifie = true; toile.setPointerCapture(e.pointerId);
+  const p = pos(e);
+  ctx.beginPath(); ctx.moveTo(p.x, p.y);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = gomme ? '#ffffff' : couleur;
+  ctx.lineWidth = +document.getElementById('epaisseur').value * (gomme ? 4 : 1);
+  ctx.lineTo(p.x + 0.1, p.y + 0.1); ctx.stroke();
+});
+toile.addEventListener('pointermove', e => { if (!dessine) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => toile.addEventListener(t, () => dessine = false));
+
+/* ---------- Boutons ---------- */
+function choisirCouleur(b) {
+  document.querySelectorAll('.couleur').forEach(x => x.classList.remove('actif'));
+  b.classList.add('actif'); couleur = b.dataset.c;
+  gomme = false; document.getElementById('gomme').classList.remove('actif');
+  activerPipette(false);
+}
+document.querySelectorAll('.couleur').forEach(b => b.onclick = () => choisirCouleur(b));
+document.getElementById('gomme').onclick = function () { gomme = !gomme; this.classList.toggle('actif', gomme); if (gomme) activerPipette(false); };
+document.getElementById('annuler').onclick = () => { if (historique.length) ctx.putImageData(historique.pop(), 0, 0); };
+document.getElementById('effacer').onclick = () => {
+  if (confirm('Effacer toute l\'écriture ?')) { historique.push(ctx.getImageData(0, 0, toile.width, toile.height)); fondBlanc(); }
+};
+document.getElementById('exporter').onclick = () => {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const nom = `ecriture_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`;
+  toile.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    modifie = false;
+  }, 'image/jpeg', 0.92);
+};
+document.getElementById('apropos').onclick = () => document.getElementById('fenApropos').classList.add('ouvert');
+document.getElementById('fermerApropos').onclick = () => document.getElementById('fenApropos').classList.remove('ouvert');
+window.addEventListener('beforeunload', e => { if (modifie) { e.preventDefault(); e.returnValue = ''; } });
+</script>
+<script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
