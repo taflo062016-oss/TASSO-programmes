@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Écrire au doigt</title>
+<title>TASSO' Écrire au doigt</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#2b3a55">
@@ -48,6 +48,13 @@
   #fenApropos h2 { margin-bottom: 6px; color: #2b3a55; }
   #fenApropos p { margin-bottom: 8px; }
   #fenApropos button { border: none; border-radius: 8px; padding: 9px 16px; background: #2b3a55; color: #fff; font-size: 15px; }
+  #apercu { display: none; align-items: center; gap: 5px; background: #fff; color: #222; border-radius: 8px; padding: 4px 8px; font: 600 13px monospace; }
+  body.pipette #apercu { display: flex; }
+  #apercu i, #loupe i { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #555; background: #fff; display: inline-block; }
+  #format { border: none; border-radius: 8px; padding: 9px 6px; font-size: 16px; }
+  #loupe { position: fixed; display: none; z-index: 15; pointer-events: none; background: #fff; border: 3px solid #2b3a55; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #loupe canvas { display: block; position: static; width: 132px; height: 132px; transform: none; }
+  #loupe .lig { display: flex; align-items: center; gap: 6px; padding: 4px 6px; font: 600 14px monospace; color: #222; }
   #info { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff;
           padding: 8px 14px; border-radius: 20px; font-size: 14px; display: none; pointer-events: none; z-index: 20; }
 </style>
@@ -60,12 +67,15 @@
   <button class="couleur" style="background:#1a9a3a" data-c="#1a9a3a"></button>
   <button class="couleur" id="perso" style="background:#ffffff" data-c="#ffffff" title="Couleur prise à la pipette"></button>
   <button id="pipette" title="Pipette : touchez une couleur">💧</button>
+  <span id="apercu" title="Couleur sous la pipette"><i></i><b>—</b></span>
   <input type="range" id="epaisseur" min="1" max="20" value="4" title="Épaisseur">
   <button id="gomme" title="Gomme">🧽</button>
   <button id="annuler" title="Annuler">↶</button>
   <button id="effacer" title="Tout effacer">🗑</button>
   <button id="importer" title="Importer une image">📂 Importer</button>
-  <button id="exporter" class="export">Exporter JPG</button>
+  <select id="format" title="Format d'export"><option value="jpeg">JPG</option><option value="png">PNG</option></select>
+  <button id="exporter" class="export">Exporter</button>
+  <button id="installer" title="Installer sur le téléphone">📲 Installer</button>
   <button id="maj" title="Mise à jour">⟳</button>
   <button id="apropos" title="À propos">ℹ</button>
   <input type="file" id="fichier" accept="image/*" hidden>
@@ -94,11 +104,12 @@
   </div>
 </div>
 <div id="info"></div>
+<div id="loupe"><canvas id="cLoupe" width="132" height="132"></canvas><div class="lig"><i></i><b>—</b></div></div>
 <div id="fenApropos">
   <div class="boite">
-    <h2>Écrire au doigt</h2>
+    <h2>TASSO' Écrire au doigt</h2>
     <p>Version <span id="numVersion"></span> — 15 décembre 2026</p>
-    <p>Écriture au doigt sur écran tactile, import d'une image, pipette, écriture par-dessus l'image, zoom, mise à jour et export en JPG. Fonctionne sans Internet.</p>
+    <p>Écriture au doigt sur écran tactile, import d'une image, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU</p>
     <p><b>Code écrit par :</b> Claude (Anthropic), assistant IA</p>
     <p><b>Distribué via :</b> GitHub (compte taflo062016-oss)</p>
@@ -108,7 +119,7 @@
 </div>
 
 <script>
-const VERSION='1.1';
+const VERSION='1.2';
 const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
 const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
 const perso = document.getElementById('perso');
@@ -268,7 +279,7 @@ function activerPipette(oui) {
   pipette = oui;
   document.getElementById('pipette').classList.toggle('actif', oui);
   document.body.classList.toggle('pipette', oui);
-  if (oui) { gomme = false; document.getElementById('gomme').classList.remove('actif'); info('Touchez une couleur sur l\'image ou sur l\'écriture'); }
+  if (oui) { gomme = false; document.getElementById('gomme').classList.remove('actif'); montrerCouleur(null); document.querySelector('#apercu b').textContent = '—'; info('Posez le doigt, ajustez avec la loupe, puis lâchez'); }
 }
 document.getElementById('pipette').onclick = () => activerPipette(!pipette);
 
@@ -280,20 +291,57 @@ function posDans(canvas, e) {
 
 gererDoigts(vues.image, e => {
   if (!pipette) { info('Activez la pipette 💧 pour prendre une couleur ici'); return; }
-  if (!original) return;
-  const p = posDans(cImg, e), c = cadreImage();
-  const ix = Math.floor((p.x - c.ox) / c.k), iy = Math.floor((p.y - c.oy) / c.k);
-  if (ix < 0 || iy < 0 || ix >= original.width || iy >= original.height) { info('Touchez sur l\'image'); return; }
-  garderCouleur(original.getContext('2d').getImageData(ix, iy, 1, 1).data);
-}, () => {}, () => {});
+  loupeBouge('image', e);
+}, e => { if (pipette) loupeBouge('image', e); }, annule => loupeFin(annule));
+
+/* ---------- Loupe de la pipette : on vise, on voit, on lâche pour prendre ---------- */
+const loupe = document.getElementById('loupe'), cLoupe = document.getElementById('cLoupe'), lctx = cLoupe.getContext('2d');
+const N = 11, T = 12;   // 11 × 11 pixels agrandis 12 fois
+let visee = null;        // { data, hex } couleur sous la pipette
+function echantillon(ou, e) {
+  if (ou === 'image') {
+    if (!original) return null;
+    const p = posDans(cImg, e), c = cadreImage();
+    return { src: original, x: Math.floor((p.x - c.ox) / c.k), y: Math.floor((p.y - c.oy) / c.k) };
+  }
+  const p = posDans(toile, e), dpr = toile.width / toile.offsetWidth;
+  return { src: toile, x: Math.floor(p.x * dpr), y: Math.floor(p.y * dpr) };
+}
+function montrerCouleur(hexa) {
+  document.querySelectorAll('#apercu i, #loupe i').forEach(i => i.style.background = hexa || 'repeating-linear-gradient(45deg,#ccc 0 4px,#fff 4px 8px)');
+  document.querySelectorAll('#apercu b, #loupe b').forEach(b => b.textContent = hexa ? hexa.toUpperCase() : 'hors image');
+}
+function loupeBouge(ou, e) {
+  const ech = echantillon(ou, e); if (!ech) return;
+  const dedans = ech.x >= 0 && ech.y >= 0 && ech.x < ech.src.width && ech.y < ech.src.height;
+  lctx.imageSmoothingEnabled = false;
+  lctx.fillStyle = '#bbb'; lctx.fillRect(0, 0, N * T, N * T);
+  lctx.drawImage(ech.src, ech.x - 5, ech.y - 5, N, N, 0, 0, N * T, N * T);
+  lctx.lineWidth = 2; lctx.strokeStyle = '#fff'; lctx.strokeRect(5 * T - 1, 5 * T - 1, T + 2, T + 2);
+  lctx.lineWidth = 1; lctx.strokeStyle = '#000'; lctx.strokeRect(5 * T - 2.5, 5 * T - 2.5, T + 5, T + 5);
+  if (dedans) {
+    const d = ech.src.getContext('2d').getImageData(ech.x, ech.y, 1, 1).data;
+    visee = { data: d, hex: '#' + hex(d[0]) + hex(d[1]) + hex(d[2]) };
+  } else visee = null;
+  montrerCouleur(visee && visee.hex);
+  // la loupe se place au-dessus du doigt, sans sortir de l'écran
+  loupe.style.display = 'block';
+  const lw = loupe.offsetWidth, lh = loupe.offsetHeight;
+  let x = e.clientX - lw / 2, y = e.clientY - lh - 40;
+  if (y < 4) y = e.clientY + 40;
+  x = Math.max(4, Math.min(innerWidth - lw - 4, x));
+  loupe.style.left = x + 'px'; loupe.style.top = y + 'px';
+}
+function loupeFin(annule) {
+  loupe.style.display = 'none';
+  if (!annule && visee) garderCouleur(visee.data);
+  else if (!annule) info('Visez l\'image pour prendre une couleur');
+  visee = null;
+}
 
 /* ---------- Écriture au doigt ---------- */
 gererDoigts(vues.toile, e => {
-  if (pipette) {
-    const p = posDans(toile, e), dpr = toile.width / toile.offsetWidth;
-    garderCouleur(ctx.getImageData(Math.floor(p.x * dpr), Math.floor(p.y * dpr), 1, 1).data);
-    return;
-  }
+  if (pipette) { loupeBouge('toile', e); return; }
   historique.push(ctx.getImageData(0, 0, toile.width, toile.height));
   if (historique.length > 20) historique.shift();
   dessine = true;
@@ -304,9 +352,11 @@ gererDoigts(vues.toile, e => {
   ctx.lineWidth = +document.getElementById('epaisseur').value * (gomme ? 4 : 1) / vues.toile.s;
   ctx.lineTo(p.x + 0.01, p.y + 0.01); ctx.stroke();
 }, e => {
+  if (pipette) { loupeBouge('toile', e); return; }
   if (!dessine) return;
   const p = posDans(toile, e); ctx.lineTo(p.x, p.y); ctx.stroke(); modifie = true;
 }, annulerTrait => {
+  if (pipette) { loupeFin(annulerTrait); return; }
   if (annulerTrait && dessine && historique.length) ctx.putImageData(historique.pop(), 0, 0);   // 2ᵉ doigt : ce n'était pas un trait
   else if (dessine) modifie = true;
   dessine = false;
@@ -327,14 +377,15 @@ document.getElementById('effacer').onclick = () => {
 };
 document.getElementById('exporter').onclick = () => {
   const d = new Date(), z = n => String(n).padStart(2, '0');
-  const nom = `ecriture_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`;
+  const fmt = document.getElementById('format').value, ext = fmt === 'png' ? 'png' : 'jpg';
+  const nom = `ecriture_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext}`;
   toile.toBlob(blob => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = nom;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     modifie = false;
-  }, 'image/jpeg', 0.92);
+  }, 'image/' + fmt, 0.92);
 };
 
 /* ---------- Mise à jour ---------- */
@@ -363,6 +414,19 @@ async function miseAJour() {
   location.reload();
 }
 document.getElementById('maj').onclick = miseAJour;
+
+/* ---------- Installation sur le téléphone ---------- */
+let invite = null;
+const btnInstaller = document.getElementById('installer');
+const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (installee()) btnInstaller.style.display = 'none';
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; });
+addEventListener('appinstalled', () => { btnInstaller.style.display = 'none'; info('Application installée'); });
+btnInstaller.onclick = async () => {
+  if (invite) { invite.prompt(); const r = await invite.userChoice; if (r.outcome === 'accepted') btnInstaller.style.display = 'none'; invite = null; return; }
+  if (location.protocol === 'file:') { alert('L\'installation se fait depuis le lien en ligne :\nhttps://taflo062016-oss.github.io/TASSO-programmes/ecrire-au-doigt/'); return; }
+  alert('Pour installer : ouvrez le menu ⋮ de Chrome, puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».');
+};
 
 document.getElementById('apropos').onclick = () => document.getElementById('fenApropos').classList.add('ouvert');
 document.getElementById('fermerApropos').onclick = () => document.getElementById('fenApropos').classList.remove('ouvert');
