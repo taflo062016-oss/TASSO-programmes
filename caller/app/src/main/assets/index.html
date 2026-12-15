@@ -332,7 +332,14 @@ input.ecran-num:focus{border-bottom-color:var(--accent)}
 .plusFav{font-size:24px;color:var(--texte2)}
 .nomFav{font-size:.75em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ligne .pastilleFav{width:58px;flex:none}
+/* Pas de cadre bleu ni de sélection de texte au toucher ; l'appui long reste à l'application (sinon Android sélectionne le texte et annule le geste) */
+html,body{-webkit-tap-highlight-color:transparent}
+button:focus:not(:focus-visible){outline:none}
+.ecran-num:focus{outline:none;box-shadow:none}
 .pave button,.pave button:focus,.pave button:focus-visible,.pave button:active{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+.pave button,.toucheLongue,.pastilleFav{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pave button *,.toucheLongue *,.pastilleFav *{user-select:none;-webkit-user-select:none;pointer-events:none}
+.ligne,.blocAppel{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pave button:active{background:var(--bord)}
 .appeler{display:block;margin:14px auto 4px;width:64px;height:64px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:28px}
 
@@ -1448,7 +1455,7 @@ function vClavier(c){
   c.append(barreFavoris());
   c.append(ecran, sugg, pave,
     h("div",{class:"rangee",style:"justify-content:center"},
-      (()=>{ const b=h("button",{class:"btn",title:"Effacer (appui long : tout effacer)",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer");
+      (()=>{ const b=h("button",{class:"btn toucheLongue",title:"Effacer (appui long : tout effacer)",onmousedown:garderFocus,onclick:()=>taper("")},"⌫ Effacer");
         appuiLong(b, ()=>{ saisie=""; pos=0; maj(); toast("Numéro effacé"); }); return b; })(),
       h("button",{class:"btn",onclick:()=>{ saisie="+237 "; pos=saisie.length; maj(); }},"+237"),
       (()=>{ const b=h("button",{class:"btn",title:"Son et vibration des touches"}); const lib=()=>{ b.textContent=MODES_TOUCHES[etat.reglages.toucheRetour||"vibration"][0]; };
@@ -1545,11 +1552,14 @@ function ouvrirFicheContact(k){
 function appuiLong(el, fn, ms=550){
   let t=null, x0=0, y0=0;
   const stop=()=>{ clearTimeout(t); t=null; };
-  el.addEventListener("pointerdown",e=>{ x0=e.clientX; y0=e.clientY; el.dataset.long=""; stop(); t=setTimeout(()=>{ t=null; el.dataset.long="1"; try{ navigator.vibrate?.(30); }catch(x){} fn(e); }, ms); });
+  el.addEventListener("pointerdown",e=>{ x0=e.clientX; y0=e.clientY; el.dataset.long=""; stop();
+    if(e.pointerType==="touch" && el.tagName==="BUTTON"){ try{ el.setPointerCapture(e.pointerId); }catch(x){} }
+    t=setTimeout(()=>{ t=null; el.dataset.long="1"; try{ navigator.vibrate?.(30); }catch(x){} fn(e); }, ms); });
   el.addEventListener("pointermove",e=>{ if(t && Math.hypot(e.clientX-x0,e.clientY-y0)>10) stop(); });
   ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,stop));
   el.addEventListener("click",e=>{ if(el.dataset.long){ el.dataset.long=""; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   el.addEventListener("contextmenu",e=>e.preventDefault());
+  el.addEventListener("selectstart",e=>e.preventDefault());
 }
 function copierNumero(num){
   if(!num) return;
@@ -2071,7 +2081,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.62 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.63 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
