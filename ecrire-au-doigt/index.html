@@ -24,7 +24,11 @@
   .couleur { width: 32px !important; min-width: 32px !important; height: 32px; border-radius: 50% !important; border: 2px solid #fff !important; padding: 0 !important; }
   .couleur.actif { outline: 3px solid #ffcc00; }
   #perso { box-shadow: inset 0 0 0 2px #2b3a55; }
-  #epaisseur { width: 80px; }
+  #epaisseur { width: 90px; vertical-align: middle; }
+  .pointe { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+  .pointe b { min-width: 20px; }
+  #outil { border: none; border-radius: 8px; padding: 9px 6px; font-size: 15px; }
+  #trait { pointer-events: none; background: transparent; }
   #espaces { flex: 1; display: flex; gap: 4px; min-height: 0; }
   @media (orientation: portrait) { #espaces { flex-direction: column; } }
   .espace { flex: 1; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fff; }
@@ -42,6 +46,18 @@
   #espaceImage { display: none; }
   body.avecImage #espaceImage { display: flex; }
   body.pipette canvas { cursor: crosshair; }
+  #menuBloc { position: relative; }
+  #menu { display: none; position: absolute; left: 0; top: 100%; margin-top: 4px; background: #fff; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index: 12; min-width: 250px; overflow: hidden; }
+  #menu.ouvert { display: block; }
+  #menu button { display: block; width: 100%; text-align: left; border-radius: 0 !important; border-bottom: 1px solid #eee !important; padding: 13px 14px !important; }
+  .fen { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 13; }
+  .fen.ouvert { display: flex; }
+  .fen .boite { background: #fff; border-radius: 12px; padding: 18px; max-width: 380px; margin: 12px; font-size: 15px; line-height: 1.4; }
+  .fen h2 { margin-bottom: 8px; color: #2b3a55; font-size: 19px; }
+  .fen p { margin-bottom: 6px; }
+  .fen .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .fen button { border: none; border-radius: 8px; padding: 10px 14px; background: #2e9d4f; color: #fff; font-size: 15px; }
+  .fen button.sec { background: #e6e9ef; color: #222; }
   #fenApropos { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 10; }
   #fenApropos.ouvert { display: flex; }
   #fenApropos .boite { background: #fff; border-radius: 12px; padding: 18px; max-width: 360px; margin: 12px; font-size: 15px; line-height: 1.4; }
@@ -68,16 +84,26 @@
   <button class="couleur" id="perso" style="background:#ffffff" data-c="#ffffff" title="Couleur prise à la pipette"></button>
   <button id="pipette" title="Pipette : touchez une couleur">💧</button>
   <span id="apercu" title="Couleur sous la pipette"><i></i><b>—</b></span>
-  <input type="range" id="epaisseur" min="1" max="20" value="4" title="Épaisseur">
+  <select id="outil" title="Outil d'écriture">
+    <option value="stylo">🖊 Stylo à bille</option><option value="crayon">✏️ Crayon</option>
+    <option value="pinceau">🖌 Pinceau</option><option value="feutre">🖍 Feutre</option>
+  </select>
+  <label class="pointe" title="Taille de la pointe">Pointe <input type="range" id="epaisseur" min="1" max="40" value="3"><b id="valPointe">3</b></label>
+  <button id="progressif" class="actif" title="Trait progressif : bords affinés au début et à la fin">〰 Progressif</button>
   <button id="gomme" title="Gomme">🧽</button>
   <button id="annuler" title="Annuler">↶</button>
   <button id="effacer" title="Tout effacer">🗑</button>
   <button id="importer" title="Importer une image">📂 Importer</button>
   <select id="format" title="Format d'export"><option value="jpeg">JPG</option><option value="png">PNG</option></select>
   <button id="exporter" class="export">Exporter</button>
-  <button id="installer" title="Installer sur le téléphone">📲 Installer</button>
-  <button id="maj" title="Mise à jour">⟳</button>
-  <button id="apropos" title="À propos">ℹ</button>
+  <span id="menuBloc">
+    <button id="btnMenu" title="Menu">☰ Menu</button>
+    <div id="menu">
+      <button id="maj">⬇️ Rechercher une mise à jour</button>
+      <button id="installer">📲 Installer sur le téléphone</button>
+      <button id="apropos">ℹ️ À propos</button>
+    </div>
+  </span>
   <input type="file" id="fichier" accept="image/*" hidden>
 </div>
 
@@ -100,16 +126,29 @@
         <button data-zoom="toile" data-f="0.8">−</button><button class="pct" data-zoom="toile" data-f="0" id="pctToile">100 %</button><button data-zoom="toile" data-f="1.25">+</button>
       </span>
     </div>
-    <div class="support"><canvas id="toile"></canvas></div>
+    <div class="support"><canvas id="toile"></canvas><canvas id="trait"></canvas></div>
   </div>
 </div>
 <div id="info"></div>
 <div id="loupe"><canvas id="cLoupe" width="132" height="132"></canvas><div class="lig"><i></i><b>—</b></div></div>
+<div id="fenMaj" class="fen">
+  <div class="boite">
+    <h2>⬇️ Mise à jour disponible</h2>
+    <p>Version installée : <span id="majActuelle"></span></p>
+    <p><b>Nouvelle version : <span id="majNouvelle"></span></b></p>
+    <p id="majAlerte" style="color:#c0392b"></p>
+    <div class="acts">
+      <button id="majOui">Mettre à jour</button>
+      <button id="majPlusTard" class="sec">Plus tard</button>
+      <button id="majIgnorer" class="sec" title="Ne plus proposer cette version (elle reste disponible par le menu)">Ignorer cette version</button>
+    </div>
+  </div>
+</div>
 <div id="fenApropos">
   <div class="boite">
     <h2>TASSO' Écrire au doigt</h2>
     <p>Version <span id="numVersion"></span> — 15 décembre 2026</p>
-    <p>Écriture au doigt sur écran tactile, import d'une image, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
+    <p>Écriture au doigt sur écran tactile, import d'une image, outils stylo à bille, crayon, pinceau et feutre, taille de pointe, trait progressif ou régulier, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU</p>
     <p><b>Code écrit par :</b> Claude (Anthropic), assistant IA</p>
     <p><b>Distribué via :</b> GitHub (compte taflo062016-oss)</p>
@@ -119,7 +158,7 @@
 </div>
 
 <script>
-const VERSION='1.2';
+const VERSION='1.4';
 const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
 const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
 const perso = document.getElementById('perso');
@@ -131,7 +170,7 @@ function info(t) { const i = document.getElementById('info'); i.textContent = t;
 
 /* ---------- Zoom (boutons − / + , deux doigts, molette) ---------- */
 const vues = {
-  toile: { s: 1, tx: 0, ty: 0, canvas: toile, pct: document.getElementById('pctToile') },
+  toile: { s: 1, tx: 0, ty: 0, canvas: toile, pct: document.getElementById('pctToile'), extra: document.getElementById('trait') },
   image: { s: 1, tx: 0, ty: 0, canvas: cImg, pct: document.getElementById('pctImage') }
 };
 const ZMAX = 8;
@@ -141,6 +180,7 @@ function appliquer(v) {
   v.tx = Math.min(0, Math.max(w - w * v.s, v.tx));
   v.ty = Math.min(0, Math.max(h - h * v.s, v.ty));
   v.canvas.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
+  if (v.extra) v.extra.style.transform = v.canvas.style.transform;
   v.pct.textContent = Math.round(v.s * 100) + ' %';
   if (v === vues.image) { clearTimeout(appliquer.t); appliquer.t = setTimeout(dessinerImage, 150); }
 }
@@ -205,6 +245,7 @@ function dimensionnerToile() {
   if (ancien) { ancien.width = toile.width; ancien.height = toile.height; ancien.getContext('2d').drawImage(toile, 0, 0); }
   toile.width = nw; toile.height = nh;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); fondBlanc();
+  const ct = document.getElementById('trait'); ct.width = nw; ct.height = nh; ct.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
   if (ancien) ctx.drawImage(ancien, 0, 0, ancien.width / dpr, ancien.height / dpr);
 }
 
@@ -339,28 +380,174 @@ function loupeFin(annule) {
   visee = null;
 }
 
+/* ---------- Outils d'écriture : stylo à bille, crayon, pinceau, feutre ---------- */
+const cTrait = document.getElementById('trait'), tctx = cTrait.getContext('2d');
+let outil = 'stylo', progressif = true, trait = null;
+const REGLAGES = {            // opacité visée, variation de largeur selon la vitesse [min, max]
+  stylo:   { cible: 0.82, vmin: 0.85, vmax: 1.12, mel: 'multiply', bout: 0.55 },
+  crayon:  { cible: 0.80, vmin: 0.85, vmax: 1.05, mel: 'multiply', bout: 0.4 },
+  pinceau: { cible: 0.30, vmin: 0.40, vmax: 1.30, mel: 'normal', bout: 0.08 },
+  feutre:  { cible: 0.80, vmin: 0.92, vmax: 1.05, mel: 'multiply', bout: 0.5 },
+  gomme:   { cible: 1,    vmin: 1,    vmax: 1,    mel: 'normal', bout: 1 }
+};
+function rnd(seed, n) {       // hasard reproductible : le même trait se redessine à l'identique
+  let h = (seed ^ Math.imul(n | 0, 0x9E3779B1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85EBCA6B) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function rgb(hexa) { const n = parseInt(hexa.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function teinte(c, f) { return 'rgb(' + c.map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(',') + ')'; }
+
+/* grain du papier pour le crayon (graphite qui accroche les reliefs) */
+let bruit = null;
+function grainTeinte(hexa) {
+  if (!bruit) { bruit = new Float32Array(160 * 160); for (let i = 0; i < bruit.length; i++) { const r = Math.random(); bruit[i] = r < 0.22 ? 0.08 * Math.random() : 0.3 + 0.7 * Math.pow((r - 0.22) / 0.78, 0.8); } }
+  const g = document.createElement('canvas'); g.width = g.height = 160;
+  const gx = g.getContext('2d'), im = gx.createImageData(160, 160), c = rgb(hexa);
+  for (let i = 0; i < bruit.length; i++) { im.data[i*4] = c[0]; im.data[i*4+1] = c[1]; im.data[i*4+2] = c[2]; im.data[i*4+3] = bruit[i] * 255; }
+  gx.putImageData(im, 0, 0); return g;
+}
+
+function largeur(tr, p, fin) {
+  let w = tr.taille * p.v;
+  if (tr.prog) {
+    const b = REGLAGES[tr.outil].bout;                                         // finesse des bouts propre à chaque outil
+    w *= Math.min(1, b + (1 - b) * p.d / tr.L);                                // le trait s'épaissit au départ
+    if (fin !== undefined) w *= Math.min(1, b + (1 - b) * (fin - p.d) / tr.L); // et s'affine à la levée du doigt
+  }
+  return Math.max(0.25, w);
+}
+function alpha(cible, pas, w) { return 1 - Math.pow(1 - Math.min(0.98, cible), Math.min(1, pas / w)); }
+
+function tampon(c, tr, x, y, w, ang, lent, k) {
+  const r1 = rnd(tr.seed, k), r2 = rnd(tr.seed + 7, k), R = REGLAGES[tr.outil];
+  switch (tr.outil) {
+    case 'stylo': {                       // encre grasse : plus foncée quand on ralentit, petits manques
+      if (r1 < 0.01) return;
+      c.globalCompositeOperation = 'multiply'; c.fillStyle = tr.coul;
+      c.globalAlpha = alpha(R.cible * (0.8 + 0.25 * r2) * (0.85 + 0.3 * lent), tr.pas, w);
+      c.beginPath(); c.arc(x, y, w / 2, 0, 6.283); c.fill(); break;
+    }
+    case 'crayon': {                      // graphite granuleux, couleur prise dans le grain du papier
+      c.globalCompositeOperation = 'multiply'; c.fillStyle = tr.motifs.get(c);
+      c.globalAlpha = alpha(R.cible * (0.7 + 0.4 * r2) * (0.9 + 0.2 * lent), tr.pas, w);
+      c.beginPath(); c.arc(x + (r1 - 0.5) * w * 0.15, y + (r2 - 0.5) * w * 0.15, w / 2, 0, 6.283); c.fill(); break;
+    }
+    case 'pinceau': {                     // poils qui laissent des traînées, peinture qui s'épuise
+      const peinture = Math.max(0.12, 1 - tr.dist / (tr.taille * 90 + 300));
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = tr.coul; c.globalAlpha = alpha(R.cible * peinture, tr.pas, w);
+      c.beginPath(); c.arc(x, y, w * 0.46, 0, 6.283); c.fill();
+      const s = Math.sin(ang), co = Math.cos(ang);
+      for (const p of tr.poils) {
+        if (peinture < p.seuil) continue;
+        const off = (p.o + 0.07 * Math.sin(tr.dist / (6 + p.e * 6) + p.ph)) * w / 2, rad = Math.max(0.3, w * 0.075 * p.e);
+        c.fillStyle = p.coul; c.globalAlpha = alpha(0.9 * p.a, tr.pas, rad * 2);
+        c.beginPath(); c.arc(x - s * off, y + co * off, rad, 0, 6.283); c.fill();
+      }
+      break;
+    }
+    case 'feutre': {
+      c.globalCompositeOperation = 'multiply'; c.fillStyle = tr.coul;
+      c.globalAlpha = alpha(R.cible, tr.pas, w);
+      c.beginPath(); c.arc(x, y, w / 2, 0, 6.283); c.fill(); break;
+    }
+    case 'gomme': {
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#fff';
+      c.beginPath(); c.arc(x, y, w / 2, 0, 6.283); c.fill(); break;
+    }
+  }
+}
+function segment(c, tr, i, fin) {
+  const a = tr.pts[i], b = tr.pts[i + 1];
+  const wa = largeur(tr, a, fin), wb = largeur(tr, b, fin), len = b.d - a.d;
+  if (len <= 0) return;
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  for (let k = Math.ceil(a.d / tr.pas); k * tr.pas <= b.d; k++) {
+    const t = (k * tr.pas - a.d) / len;
+    tr.dist = k * tr.pas;
+    tampon(c, tr, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, wa + (wb - wa) * t, ang, a.lent + (b.lent - a.lent) * t, k);
+  }
+}
+function finirContexte(c) { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; }
+
+function commencerTrait(e) {
+  const p = posDans(toile, e), z = vues.toile.s;
+  const nom = gomme ? 'gomme' : outil, taille = +document.getElementById('epaisseur').value * (gomme ? 3 : 1) / z;
+  const tr = { outil: nom, taille, coul: couleur, prog: progressif && !gomme, seed: (Math.random() * 1e9) | 0,
+               pas: Math.max(0.25 / z, taille * (nom === 'pinceau' ? 0.025 : 0.08)), pts: [], fait: 0, vit: 0, dist: 0, z };
+  tr.L = Math.max(6 / z, taille * 4);
+  if (nom === 'crayon') { const g = grainTeinte(couleur); tr.motifs = new Map([[ctx, ctx.createPattern(g, 'repeat')], [tctx, tctx.createPattern(g, 'repeat')]]); }
+  if (nom === 'pinceau') {
+    const c = rgb(couleur); tr.poils = [];
+    for (let i = 0; i < 18; i++) tr.poils.push({ o: Math.random() * 2 - 1, e: 0.5 + Math.random(), a: 0.3 + 0.6 * Math.random(),
+      seuil: Math.random() * 0.55, ph: Math.random() * 6.28, coul: teinte(c, 0.82 + Math.random() * 0.3) });
+  }
+  cTrait.style.mixBlendMode = REGLAGES[nom].mel;
+  tr.pts.push({ x: p.x, y: p.y, t: e.timeStamp, d: 0, v: 1, lent: 1 });
+  if (nom === 'stylo') {                 // petite goutte d'encre au poser de la bille
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = couleur; ctx.globalAlpha = 0.55 + 0.3 * Math.random();
+    ctx.beginPath(); ctx.arc(p.x, p.y, taille * (0.3 + 0.15 * Math.random()), 0, 6.283); ctx.fill(); finirContexte(ctx);
+  }
+  trait = tr;
+}
+function ajouterPoints(e) {
+  const tr = trait; if (!tr) return;
+  const R = REGLAGES[tr.outil];
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) {
+    const brut = posDans(toile, ev), der = tr.pts[tr.pts.length - 1];
+    const x = der.x + (brut.x - der.x) * 0.7, y = der.y + (brut.y - der.y) * 0.7;   // léger lissage de la main
+    const dd = Math.hypot(x - der.x, y - der.y);
+    if (dd < 0.35 / tr.z) continue;
+    const dt = Math.max(1, ev.timeStamp - der.t), vitesse = dd * tr.z / dt;       // pixels écran par ms
+    tr.vit = tr.vit * 0.75 + vitesse * 0.25;
+    let v, lent = Math.max(0, Math.min(1, 1 - tr.vit / 1.6));
+    if (ev.pointerType === 'pen' && ev.pressure > 0) v = R.vmin + (R.vmax - R.vmin) * ev.pressure;   // stylet sensible à la pression
+    else v = tr.prog ? R.vmin + (R.vmax - R.vmin) * lent : 1;
+    tr.pts.push({ x, y, t: ev.timeStamp, d: der.d + dd, v, lent });
+  }
+  const fin = tr.pts[tr.pts.length - 1].d, L = tr.prog ? tr.L : 0;
+  while (tr.fait < tr.pts.length - 1 && tr.pts[tr.fait + 1].d <= fin - L) { segment(ctx, tr, tr.fait); tr.fait++; }
+  finirContexte(ctx);
+  // la fin du trait, encore affinée, est montrée à part jusqu'à la levée du doigt
+  tctx.save(); tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, cTrait.width, cTrait.height); tctx.restore();
+  for (let i = tr.fait; i < tr.pts.length - 1; i++) segment(tctx, tr, i, fin);
+  finirContexte(tctx);
+  modifie = true;
+}
+function viderApercu() { tctx.save(); tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, cTrait.width, cTrait.height); tctx.restore(); }
+function terminerTrait(annule) {
+  const tr = trait; trait = null; viderApercu();
+  if (!tr) return;
+  if (annule) { if (historique.length) ctx.putImageData(historique.pop(), 0, 0); return; }
+  if (tr.pts.length === 1) {             // simple toucher : un point
+    const p = tr.pts[0]; tr.prog = false; tampon(ctx, tr, p.x, p.y, tr.taille, 0, 1, 0);
+    if (tr.outil !== 'gomme') for (let k = 1; k < 6; k++) tampon(ctx, tr, p.x, p.y, tr.taille, 0, 1, k);
+  } else {
+    const fin = tr.pts[tr.pts.length - 1].d;
+    for (let i = tr.fait; i < tr.pts.length - 1; i++) segment(ctx, tr, i, tr.prog ? fin : undefined);
+  }
+  finirContexte(ctx); modifie = true;
+}
+
 /* ---------- Écriture au doigt ---------- */
 gererDoigts(vues.toile, e => {
   if (pipette) { loupeBouge('toile', e); return; }
   historique.push(ctx.getImageData(0, 0, toile.width, toile.height));
   if (historique.length > 20) historique.shift();
-  dessine = true;
-  const p = posDans(toile, e);
-  ctx.beginPath(); ctx.moveTo(p.x, p.y);
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = gomme ? '#ffffff' : couleur;
-  ctx.lineWidth = +document.getElementById('epaisseur').value * (gomme ? 4 : 1) / vues.toile.s;
-  ctx.lineTo(p.x + 0.01, p.y + 0.01); ctx.stroke();
+  commencerTrait(e);
 }, e => {
   if (pipette) { loupeBouge('toile', e); return; }
-  if (!dessine) return;
-  const p = posDans(toile, e); ctx.lineTo(p.x, p.y); ctx.stroke(); modifie = true;
+  ajouterPoints(e);
 }, annulerTrait => {
   if (pipette) { loupeFin(annulerTrait); return; }
-  if (annulerTrait && dessine && historique.length) ctx.putImageData(historique.pop(), 0, 0);   // 2ᵉ doigt : ce n'était pas un trait
-  else if (dessine) modifie = true;
-  dessine = false;
+  terminerTrait(annulerTrait);   // 2ᵉ doigt posé : ce n'était pas un trait, on l'efface
 });
+
+document.getElementById('outil').onchange = e => { outil = e.target.value; gomme = false; document.getElementById('gomme').classList.remove('actif'); activerPipette(false); };
+document.getElementById('epaisseur').oninput = e => document.getElementById('valPointe').textContent = e.target.value;
+document.getElementById('progressif').onclick = function () { progressif = !progressif; this.classList.toggle('actif', progressif); info(progressif ? 'Trait progressif : bords affinés au début et à la fin' : 'Trait régulier : même largeur partout'); };
 
 /* ---------- Boutons ---------- */
 function choisirCouleur(b) {
@@ -388,24 +575,37 @@ document.getElementById('exporter').onclick = () => {
   }, 'image/' + fmt, 0.92);
 };
 
-/* ---------- Mise à jour ---------- */
-async function miseAJour() {
-  if (location.protocol === 'file:') { alert('Version ' + VERSION + '.\nLa mise à jour se fait depuis la version en ligne (GitHub).'); return; }
-  info('Recherche de mise à jour…');
+/* ---------- Mise à jour (comme dans les autres programmes TASSO') ---------- */
+const lire = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let nouveauCode = null, nouvelleVersion = null;
+async function verifierMaj(manuelle) {
+  if (location.protocol === 'file:') {
+    if (manuelle) alert('Version ' + VERSION + ' (fichier de test).\nLa recherche de mise à jour se fait dans l\'application installée ou depuis le lien en ligne.');
+    return;
+  }
+  if (manuelle) info('Recherche d\'une mise à jour…');
   let txt;
   try {
     const r = await fetch('index.html?v=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error();
     txt = await r.text();
-  } catch (e) { alert('Pas de connexion : impossible de vérifier la mise à jour.\nRéessayez avec Internet (activez WARP si besoin).'); return; }
-  const m = txt.match(/const VERSION='([^']+)'/), dispo = m ? m[1] : '?';
-  if (dispo === VERSION) { alert('Vous avez déjà la dernière version (' + VERSION + ').'); return; }
-  if (!confirm('Nouvelle version ' + dispo + ' disponible (vous avez la ' + VERSION + ').\nInstaller maintenant ?' +
-      (modifie ? '\n\nAttention : exportez d\'abord votre écriture, elle sera perdue au redémarrage.' : ''))) return;
+  } catch (e) { if (manuelle) alert('Pas de connexion : impossible de rechercher une mise à jour.\nRéessayez avec Internet (activez WARP si besoin).'); return; }
+  const m = txt.match(/const VERSION='([^']+)'/), dispo = m ? m[1] : null;
+  const plusRecente = dispo && dispo.split('.').map(Number).reduce((r, n, i) => r !== 0 ? r : n - (+VERSION.split('.')[i] || 0), 0) > 0;
+  if (!plusRecente) { if (manuelle) info('✅ TASSO\' Écrire au doigt est à jour (version ' + VERSION + ')'); return; }
+  if (!manuelle && lire('majIgnoree') === dispo) return;      // version écartée par l'utilisateur
+  nouveauCode = txt; nouvelleVersion = dispo;
+  document.getElementById('majActuelle').textContent = VERSION;
+  document.getElementById('majNouvelle').textContent = dispo;
+  document.getElementById('majAlerte').textContent = modifie ? 'Attention : exportez d\'abord votre écriture, elle sera perdue au redémarrage.' : '';
+  fermerMenu(); document.getElementById('fenMaj').classList.add('ouvert');
+}
+async function installerMaj() {
   try {
     if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('tasso-ecrire-')) {
       const c = await caches.open(k);
-      await c.put(new URL('index.html', location.href).href, new Response(txt, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+      await c.put(new URL('index.html', location.href).href, new Response(nouveauCode, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
     }
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) await reg.update().catch(() => {});
@@ -413,7 +613,19 @@ async function miseAJour() {
   modifie = false;
   location.reload();
 }
-document.getElementById('maj').onclick = miseAJour;
+const fermerMaj = () => document.getElementById('fenMaj').classList.remove('ouvert');
+document.getElementById('majOui').onclick = installerMaj;
+document.getElementById('majPlusTard').onclick = fermerMaj;
+document.getElementById('majIgnorer').onclick = () => { ecrire('majIgnoree', nouvelleVersion); fermerMaj(); info('Cette version ne sera plus proposée (Menu › Rechercher une mise à jour)'); };
+document.getElementById('maj').onclick = () => { fermerMenu(); verifierMaj(true); };
+setTimeout(() => { if (navigator.onLine !== false) verifierMaj(false); }, 4000);   // recherche automatique au lancement
+
+/* ---------- Menu ---------- */
+const menu = document.getElementById('menu');
+function fermerMenu() { menu.classList.remove('ouvert'); }
+document.getElementById('btnMenu').onclick = e => { e.stopPropagation(); menu.classList.toggle('ouvert'); };
+document.addEventListener('pointerdown', e => { if (!document.getElementById('menuBloc').contains(e.target)) fermerMenu(); });
+
 
 /* ---------- Installation sur le téléphone ---------- */
 let invite = null;
@@ -423,12 +635,13 @@ if (installee()) btnInstaller.style.display = 'none';
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; });
 addEventListener('appinstalled', () => { btnInstaller.style.display = 'none'; info('Application installée'); });
 btnInstaller.onclick = async () => {
+  fermerMenu();
   if (invite) { invite.prompt(); const r = await invite.userChoice; if (r.outcome === 'accepted') btnInstaller.style.display = 'none'; invite = null; return; }
   if (location.protocol === 'file:') { alert('L\'installation se fait depuis le lien en ligne :\nhttps://taflo062016-oss.github.io/TASSO-programmes/ecrire-au-doigt/'); return; }
   alert('Pour installer : ouvrez le menu ⋮ de Chrome, puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».');
 };
 
-document.getElementById('apropos').onclick = () => document.getElementById('fenApropos').classList.add('ouvert');
+document.getElementById('apropos').onclick = () => fermerMenu() || document.getElementById('fenApropos').classList.add('ouvert');
 document.getElementById('fermerApropos').onclick = () => document.getElementById('fenApropos').classList.remove('ouvert');
 window.addEventListener('beforeunload', e => { if (modifie) { e.preventDefault(); e.returnValue = ''; } });
 </script>
