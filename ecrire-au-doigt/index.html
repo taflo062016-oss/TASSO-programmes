@@ -201,7 +201,7 @@
 </div>
 
 <script>
-const VERSION='1.8';
+const VERSION='1.9';
 const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
 const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
 const perso = document.getElementById('perso');
@@ -918,16 +918,18 @@ async function verifierMaj(manuelle) {
   fermerMenu(); document.getElementById('fenMaj').classList.add('ouvert');
 }
 async function installerMaj() {
+  const bouton = document.getElementById('majOui');
+  bouton.disabled = true; bouton.textContent = 'Installation…';
   try {
     if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('tasso-ecrire-')) {
       const c = await caches.open(k);
       await c.put(new URL('index.html', location.href).href, new Response(nouveauCode, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
     }
-    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-    if (reg) await reg.update().catch(() => {});
   } catch (e) {}
+  // on demande aussi au gestionnaire hors ligne de se mettre à jour, mais sans attendre sa réponse (réseau parfois bloqué)
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) reg.update().catch(() => {}); } catch (e) {}
   modifie = false;
-  location.reload();
+  setTimeout(() => location.reload(), 300);
 }
 const fermerMaj = () => document.getElementById('fenMaj').classList.remove('ouvert');
 document.getElementById('majOui').onclick = installerMaj;
