@@ -47,6 +47,14 @@
   body.avecImage #espaceImage { display: flex; }
   body.pipette canvas { cursor: crosshair; }
   #menuBloc { position: relative; }
+  .pal canvas { display: block; position: static; width: 280px; max-width: 100%; transform: none; border-radius: 8px; margin-bottom: 10px; touch-action: none; }
+  .pal .ligne { display: flex; align-items: center; gap: 8px; }
+  #palApercu { width: 44px; height: 36px; border-radius: 8px; border: 1px solid #888; }
+  #palHex { width: 96px; font: 600 16px monospace; padding: 7px; border: 1px solid #aaa; border-radius: 8px; text-transform: uppercase; }
+  .rgbtxt { font: 12px monospace; color: #555; }
+  .pal .lbl { font-size: 13px; color: #555; margin: 10px 0 4px; }
+  #palRecentes { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; }
+  #palRecentes button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid #ddd; }
   #menu { display: none; position: absolute; left: 0; top: 100%; margin-top: 4px; background: #fff; border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index: 12; min-width: 250px; overflow: hidden; }
   #menu.ouvert { display: block; }
   #menu button { display: block; width: 100%; text-align: left; border-radius: 0 !important; border-bottom: 1px solid #eee !important; padding: 13px 14px !important; }
@@ -82,6 +90,7 @@
   <button class="couleur" style="background:#d11a1a" data-c="#d11a1a"></button>
   <button class="couleur" style="background:#1a9a3a" data-c="#1a9a3a"></button>
   <button class="couleur" id="perso" style="background:#ffffff" data-c="#ffffff" title="Couleur prise à la pipette"></button>
+  <button id="palette" title="Palette : toutes les couleurs">🎨</button>
   <button id="pipette" title="Pipette : touchez une couleur">💧</button>
   <span id="apercu" title="Couleur sous la pipette"><i></i><b>—</b></span>
   <select id="outil" title="Outil d'écriture">
@@ -131,6 +140,24 @@
 </div>
 <div id="info"></div>
 <div id="loupe"><canvas id="cLoupe" width="132" height="132"></canvas><div class="lig"><i></i><b>—</b></div></div>
+<div id="fenPalette" class="fen">
+  <div class="boite pal">
+    <h2>🎨 Choisir une couleur</h2>
+    <canvas id="cSV" width="280" height="180"></canvas>
+    <canvas id="cTeinte" width="280" height="28"></canvas>
+    <div class="ligne">
+      <span id="palApercu"></span>
+      <input id="palHex" maxlength="7" spellcheck="false" autocomplete="off">
+      <span class="rgbtxt" id="palRgb"></span>
+    </div>
+    <div class="lbl">Couleurs récentes</div>
+    <div id="palRecentes"></div>
+    <div class="acts">
+      <button id="palOk">Utiliser cette couleur</button>
+      <button id="palAnnuler" class="sec">Annuler</button>
+    </div>
+  </div>
+</div>
 <div id="fenMaj" class="fen">
   <div class="boite">
     <h2>⬇️ Mise à jour disponible</h2>
@@ -148,7 +175,7 @@
   <div class="boite">
     <h2>TASSO' Écrire au doigt</h2>
     <p>Version <span id="numVersion"></span> — 15 décembre 2026</p>
-    <p>Écriture au doigt sur écran tactile, import d'une image, outils stylo à bille, crayon, pinceau et feutre, taille de pointe, trait progressif ou régulier, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
+    <p>Écriture au doigt sur écran tactile, import d'une image, outils stylo à bille, crayon, pinceau et feutre, palette de couleurs libre, taille de pointe, trait progressif ou régulier, pipette avec loupe, écriture par-dessus l'image, zoom, installation sur le téléphone, mise à jour et export en JPG ou PNG. Fonctionne sans Internet.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU</p>
     <p><b>Code écrit par :</b> Claude (Anthropic), assistant IA</p>
     <p><b>Distribué via :</b> GitHub (compte taflo062016-oss)</p>
@@ -158,7 +185,7 @@
 </div>
 
 <script>
-const VERSION='1.4';
+const VERSION='1.5';
 const toile = document.getElementById('toile'), ctx = toile.getContext('2d', { willReadFrequently: true });
 const cImg = document.getElementById('image'), ctxImg = cImg.getContext('2d', { willReadFrequently: true });
 const perso = document.getElementById('perso');
@@ -619,6 +646,81 @@ document.getElementById('majPlusTard').onclick = fermerMaj;
 document.getElementById('majIgnorer').onclick = () => { ecrire('majIgnoree', nouvelleVersion); fermerMaj(); info('Cette version ne sera plus proposée (Menu › Rechercher une mise à jour)'); };
 document.getElementById('maj').onclick = () => { fermerMenu(); verifierMaj(true); };
 setTimeout(() => { if (navigator.onLine !== false) verifierMaj(false); }, 4000);   // recherche automatique au lancement
+
+/* ---------- Palette : choix libre de n'importe quelle couleur ---------- */
+const cSV = document.getElementById('cSV'), svx = cSV.getContext('2d');
+const cTe = document.getElementById('cTeinte'), tex = cTe.getContext('2d');
+let hsv = { h: 0, s: 1, v: 1 };
+function hsvVersRgb(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5), f(3), f(1)].map(x => Math.round(x * 255));
+}
+function rgbVersHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: (h * 60 + 360) % 360, s: mx ? d / mx : 0, v: mx };
+}
+const enHex = c => '#' + c.map(hex).join('');
+function dessinerPalette() {
+  const W = cSV.width, H = cSV.height;
+  svx.fillStyle = `hsl(${hsv.h},100%,50%)`; svx.fillRect(0, 0, W, H);
+  let g = svx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  svx.fillStyle = g; svx.fillRect(0, 0, W, H);
+  g = svx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
+  svx.fillStyle = g; svx.fillRect(0, 0, W, H);
+  const x = hsv.s * W, y = (1 - hsv.v) * H;
+  svx.lineWidth = 3; svx.strokeStyle = '#fff'; svx.beginPath(); svx.arc(x, y, 8, 0, 6.283); svx.stroke();
+  svx.lineWidth = 1.5; svx.strokeStyle = '#000'; svx.beginPath(); svx.arc(x, y, 10, 0, 6.283); svx.stroke();
+  const TW = cTe.width, TH = cTe.height, gt = tex.createLinearGradient(0, 0, TW, 0);
+  for (let i = 0; i <= 6; i++) gt.addColorStop(i / 6, `hsl(${i * 60},100%,50%)`);
+  tex.fillStyle = gt; tex.fillRect(0, 0, TW, TH);
+  const tx = hsv.h / 360 * TW;
+  tex.fillStyle = '#fff'; tex.strokeStyle = '#000'; tex.lineWidth = 1.5;
+  tex.fillRect(tx - 4, 1, 8, TH - 2); tex.strokeRect(tx - 4, 1, 8, TH - 2);
+  const c = hsvVersRgb(hsv.h, hsv.s, hsv.v);
+  document.getElementById('palApercu').style.background = enHex(c);
+  if (document.activeElement !== document.getElementById('palHex')) document.getElementById('palHex').value = enHex(c).toUpperCase();
+  document.getElementById('palRgb').textContent = 'R' + c[0] + ' V' + c[1] + ' B' + c[2];
+}
+function glisser(canvas, action) {
+  const f = e => { const r = canvas.getBoundingClientRect();
+    action(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))); dessinerPalette(); };
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); document.getElementById('palHex').blur(); f(e); canvas.onpointermove = f; });
+  canvas.addEventListener('pointerup', () => canvas.onpointermove = null);
+  canvas.addEventListener('pointercancel', () => canvas.onpointermove = null);
+}
+glisser(cSV, (x, y) => { hsv.s = x; hsv.v = 1 - y; });
+glisser(cTe, x => { hsv.h = Math.min(359.9, x * 360); });
+document.getElementById('palHex').oninput = e => {
+  let v = e.target.value.trim(); if (v[0] !== '#') v = '#' + v;
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) { hsv = rgbVersHsv(...rgb(v.toLowerCase())); dessinerPalette(); }
+};
+function recentes() { try { return JSON.parse(lire('couleursRecentes') || '[]'); } catch (e) { return []; } }
+function afficherRecentes() {
+  const z = document.getElementById('palRecentes'); z.innerHTML = '';
+  const liste = recentes();
+  if (!liste.length) { z.textContent = '—'; return; }
+  for (const c of liste) {
+    const b = document.createElement('button'); b.style.background = c; b.title = c.toUpperCase();
+    b.onclick = () => { hsv = rgbVersHsv(...rgb(c)); dessinerPalette(); };
+    z.appendChild(b);
+  }
+}
+function ouvrirPalette() {
+  hsv = rgbVersHsv(...rgb(couleur));
+  afficherRecentes(); document.getElementById('fenPalette').classList.add('ouvert'); dessinerPalette();
+}
+document.getElementById('palette').onclick = ouvrirPalette;
+document.getElementById('palAnnuler').onclick = () => document.getElementById('fenPalette').classList.remove('ouvert');
+document.getElementById('palOk').onclick = () => {
+  const c = enHex(hsvVersRgb(hsv.h, hsv.s, hsv.v));
+  perso.dataset.c = c; perso.style.background = c; choisirCouleur(perso);
+  ecrire('couleursRecentes', JSON.stringify([c, ...recentes().filter(x => x !== c)].slice(0, 12)));
+  document.getElementById('fenPalette').classList.remove('ouvert');
+  info('Couleur choisie : ' + c.toUpperCase());
+};
 
 /* ---------- Menu ---------- */
 const menu = document.getElementById('menu');
