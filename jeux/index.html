@@ -125,14 +125,20 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 .piece .num{position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:0 4px;border-radius:3px;pointer-events:none}
 .piece.good .num{background:rgba(26,163,74,.85)}
 .piece .num.co{font-size:9px;line-height:1.2;padding:0 3px;left:auto;top:auto;right:2px;bottom:2px}
-.vcoord{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px;pointer-events:none;text-align:center}
+.vcoord{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--vtxt,var(--muted));font-size:10px;pointer-events:none;text-align:center}
 .ghost{position:fixed;pointer-events:none;z-index:5000;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:.9;background-repeat:no-repeat}
 .pz-empty{text-align:center;max-width:420px;padding:16px}
 .pz-empty .big{font-size:56px}
 .pz-empty .row{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .pz-prev{position:absolute;right:10px;bottom:10px;max-width:32%;max-height:32%;border:2px solid var(--panel);box-shadow:var(--shadow);border-radius:4px;display:none;z-index:5}
 .pz-prev.show{display:block}
-.piece.vide{background:var(--panel2)!important;box-shadow:inset 0 0 0 2px var(--border);cursor:default}
+.piece.vide{box-shadow:inset 0 0 0 3px rgba(255,255,255,.85),inset 0 0 0 5px rgba(0,0,0,.35);cursor:default}
+.piece.vide .vcoord{font-weight:700;font-size:11px}
+.vc-sw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.vc-sw label{cursor:pointer}
+.vc-sw input[type=radio]{display:none}
+.vc-sw span{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:8px;border:2px solid var(--border);font-size:11px;padding:0 4px}
+.vc-sw input:checked+span{outline:3px solid var(--accent);outline-offset:1px}
 .piece.movable{cursor:pointer}
 @media (hover:hover){.piece.movable:hover{filter:brightness(1.15)}}
 .piece.shake{animation:shake .3s}
@@ -276,6 +282,16 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
     <div class="msep"></div>
     <button class="mi" data-act="sons"><span class="chk" data-chk="sons"></span>Sons et vibrations</button>
     <button class="mi" data-act="effets"><span class="chk" data-chk="effets"></span>Paillettes et animations</button>
+    <div class="msep"></div>
+    <div class="mlabel">Couleur de la case vide</div>
+    <button class="mi" data-act="vc:auto"><span class="chk" data-chk="vc:auto"></span>Automatique (contraste)</button>
+    <button class="mi" data-act="vc:#111111"><span class="chk" data-chk="vc:#111111"></span>⬛ Noir</button>
+    <button class="mi" data-act="vc:#d32f2f"><span class="chk" data-chk="vc:#d32f2f"></span>🟥 Rouge</button>
+    <button class="mi" data-act="vc:#1565c0"><span class="chk" data-chk="vc:#1565c0"></span>🟦 Bleu</button>
+    <button class="mi" data-act="vc:#2e7d32"><span class="chk" data-chk="vc:#2e7d32"></span>🟩 Vert</button>
+    <button class="mi" data-act="vc:#ffd400"><span class="chk" data-chk="vc:#ffd400"></span>🟨 Jaune</button>
+    <button class="mi" data-act="reglages">🎨 Autres couleurs…</button>
+    <button class="mi" data-act="vr"><span class="chk" data-chk="videRayures"></span>Rayures sur la case vide</button>
   </div></div>
   <div class="menu"><button class="mtitle" data-i18n="m_affichage">Affichage</button><div class="mdrop">
     <div class="mlabel" data-i18n="l_theme">Thème</div>
@@ -364,7 +380,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 <script>
 "use strict";
 /* ================= Infos logiciel ================= */
-const APP = {nom:"TASSO' Jeux", version:"1.7.0", date:"19/12/2026", notes:"affichage de la version à l'ouverture et recherche automatique des mises à jour en ligne."};
+const APP = {nom:"TASSO' Jeux", version:"1.8.0", date:"20/12/2026", notes:"couleur de la case vide au choix (automatique, contrastée avec l'image, ou couleur choisie) et rayures, pour ne plus la confondre avec un fond clair."};
 
 /* ================= Traductions (français d'abord, anglais à venir) ================= */
 const I18N = { fr:{
@@ -390,7 +406,7 @@ const LS = {
   get(k,d){ try{ const v=localStorage.getItem("tassoJeux."+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem("tassoJeux."+k, JSON.stringify(v)); return true; }catch(e){ toast("⚠️ Mémoire du navigateur pleine : exportez une sauvegarde."); return false; } }
 };
-const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false, sons:true, effets:true,
+const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false, sons:true, effets:true, videCouleur:"auto", videRayures:true,
   tb:{ tbFichier:{dock:"top",x:20,y:120,visible:true}, tbPartie:{dock:"top",x:20,y:180,visible:true} }, win:{} };
 let prefs = structuredClone(DEF_PREFS);
 function savePrefs(){ if(USER) US.set("prefs",prefs); }
@@ -421,7 +437,9 @@ function applyPrefs(){
     if(k==="theme") on=prefs.theme===v; else if(k==="res") on=prefs.res===v;
     else if(k==="tb") on=prefs.tb[v].visible;
     else if(k==="fmt") on=!!(Puzzle.S&&Puzzle.S.cols+"x"+Puzzle.S.rows===v);
-    else if(k==="vide") on=!!(Puzzle.S&&Puzzle.S.vide===v); else on=!!prefs[k];
+    else if(k==="vide") on=!!(Puzzle.S&&Puzzle.S.vide===v);
+    else if(k==="vc") on=(prefs.videCouleur||"auto")===e.dataset.chk.slice(3);
+    else if(k==="videRayures") on=prefs.videRayures!==false; else on=!!prefs[k];
     e.textContent = on ? "✔" : "";
   });
   document.querySelectorAll("[data-tog]").forEach(e=>e.classList.toggle("on", e.dataset.tog==="voirImage" ? !!(Puzzle.S&&Puzzle.full) : !!prefs[e.dataset.tog]));
@@ -787,7 +805,8 @@ const Puzzle = {
     const e=this.emptyPos(), showAll=S.solved||!S.started;
     [...board.children].forEach((d,pos)=>{ const id=S.arr[pos], isE=(pos===e)&&!showAll;
       d.classList.toggle("vide",isE);
-      if(isE){ d.style.backgroundImage="none"; d.innerHTML=""; } else this.paint(d,id);
+      if(isE){ const v=this.videStyle(); d.style.backgroundImage=v.bg; d.style.backgroundSize=d.style.backgroundPosition=""; d.style.backgroundColor=v.base; d.style.setProperty("--vtxt",v.txt); d.innerHTML=""; }
+      else { d.style.backgroundColor=""; this.paint(d,id); }
       d.classList.toggle("good",id===pos); d.classList.toggle("movable",!showAll&&!isE&&this.adjacent(pos,e));
       d.classList.toggle("hintA",!!this.hint&&this.hint[0]===pos); d.classList.toggle("hintB",!!this.hint&&this.hint[1]===pos);
       if(!isE){ d.innerHTML=(prefs.coords?`<span class="num co">${this.coord(id)}</span>`:""); }
@@ -797,6 +816,22 @@ const Puzzle = {
       if(d&&f){ const dx=f.offsetLeft-d.offsetLeft, dy=f.offsetTop-d.offsetTop; d.style.transform=`translate(${dx}px,${dy}px)`; void d.offsetWidth;
         d.style.transition="transform .14s ease-out"; d.style.transform="translate(0,0)"; } }
   },
+  /* Couleur de la case vide : choisie, ou automatique (contraste avec l'image) */
+  moyenne(){ const S=this.S; if(!S.img) return [128,128,128]; const key=S.img.length+S.img.slice(-40);
+    if(this._avgKey===key) return this._avg||[128,128,128];
+    this._avgKey=key; const im=new Image(); im.onload=()=>{ const c=document.createElement("canvas"); c.width=c.height=16; const g=c.getContext("2d"); g.drawImage(im,0,0,16,16);
+      const d=g.getImageData(0,0,16,16).data; let r=0,gg=0,b=0; for(let i=0;i<d.length;i+=4){ r+=d[i]; gg+=d[i+1]; b+=d[i+2]; } const n=d.length/4;
+      this._avg=[r/n,gg/n,b/n]; this.render(); }; im.src=S.img; return this._avg||[128,128,128]; },
+  videStyle(){
+    let base=prefs.videCouleur||"auto";
+    if(base==="auto"){ const [r,g,b]=this.moyenne(); const mx=Math.max(r,g,b)/255, mn=Math.min(r,g,b)/255; let h=0;
+      if(mx!==mn){ const d=mx-mn; if(mx===r/255) h=((g-b)/255/d)%6; else if(mx===g/255) h=(b-r)/255/d+2; else h=(r-g)/255/d+4; h*=60; }
+      const lum=(.299*r+.587*g+.114*b)/255, hc=((h+180)%360+360)%360;           // teinte opposée, luminosité inverse
+      base=`hsl(${Math.round(hc)},85%,${lum>.55?28:62}%)`; if(mx-mn<.12) base=lum>.55?"#c2185b":"#ffd400"; }
+    const tmp=document.createElement("div"); tmp.style.color=base; document.body.appendChild(tmp); const m=getComputedStyle(tmp).color.match(/\d+/g).map(Number); tmp.remove();
+    const l=(.299*m[0]+.587*m[1]+.114*m[2])/255, txt=l>.55?"#111":"#fff", over=l>.55?"rgba(0,0,0,.22)":"rgba(255,255,255,.25)";
+    const bg=prefs.videRayures!==false?`repeating-linear-gradient(45deg,transparent 0 9px,${over} 9px 18px)`:"none";
+    return {base,bg,txt}; },
   coord(id){ return (Math.floor(id/this.S.cols)+1)+"."+(id%this.S.cols+1); },   // place d'origine : ligne.colonne
   paint(d,id){ const S=this.S, c=id%S.cols, r=Math.floor(id/S.cols);
     d.style.backgroundImage=`url(${S.img})`; d.style.backgroundSize=`${S.cols*100}% ${S.rows*100}%`;
@@ -1164,6 +1199,8 @@ async function action(a){
     case "voirImage": Puzzle.toggleFull(); break;
     case "pause": Puzzle.togglePause(); break;
     case "banque": Banque.open(); break;
+    case "vc": prefs.videCouleur=a.slice(3); savePrefs(); applyPrefs(); Puzzle.render(); break;
+    case "vr": prefs.videRayures=prefs.videRayures===false; savePrefs(); applyPrefs(); Puzzle.render(); break;
     case "sons": prefs.sons=!prefs.sons; savePrefs(); applyPrefs(); if(prefs.sons) SND.place(); break;
     case "effets": prefs.effets=!prefs.effets; savePrefs(); applyPrefs(); if(prefs.effets) FX.confetti(60); break;
     case "format": case "reglages": reglagesDialog(); break;
@@ -1188,6 +1225,7 @@ async function action(a){
     case "majs": LS.set("majIgnoree",""); MAJ.verifier(true); break;
   }
 }
+const VIDE_COULEURS=[["auto","Automatique (contraste avec l'image)"],["#111111","Noir"],["#ffffff","Blanc"],["#d32f2f","Rouge"],["#1565c0","Bleu"],["#2e7d32","Vert"],["#ffd400","Jaune"],["#ef6c00","Orange"],["#7b1fa2","Violet"],["#e91e63","Rose"]];
 async function reglagesDialog(){
   if(!USER) return; const S=Puzzle.S;
   const opts=n=>Array.from({length:9},(_,i)=>i+2).map(v=>`<option ${v===n?"selected":""}>${v}</option>`).join("");
@@ -1202,13 +1240,19 @@ async function reglagesDialog(){
     <p class="ni"><label><input type="checkbox" id="rgAp" ${prefs.apercu?"checked":""}> Miniature du modèle dans un coin</label></p>
     <p class="ni"><label><input type="checkbox" id="rgSo" ${prefs.sons!==false?"checked":""}> Sons et vibrations</label></p>
     <p class="ni"><label><input type="checkbox" id="rgFx" ${prefs.effets!==false?"checked":""}> Paillettes et animations</label></p>
+    <p class="ni"><b>Couleur de la case vide</b></p>
+    <div class="vc-sw">${VIDE_COULEURS.map(([v,n])=>`<label title="${n}"><input type="radio" name="rgVc" value="${v}" ${(prefs.videCouleur||"auto")===v?"checked":""}><span style="${v==="auto"?"background:conic-gradient(#e8456b,#ffd400,#1aa34a,#1f6fd1,#ae3ec9,#e8456b);color:#fff;font-weight:700":"background:"+v}">${v==="auto"?"Auto":""}</span></label>`).join("")}
+      <label title="Couleur personnalisée"><input type="radio" name="rgVc" value="perso" ${VIDE_COULEURS.some(x=>x[0]===(prefs.videCouleur||"auto"))?"":"checked"}><span>🎨 <input type="color" id="rgVcP" value="${/^#/.test(prefs.videCouleur||"")?prefs.videCouleur:"#ff00aa"}" style="width:28px;height:24px;border:0;padding:0;background:none"></span></label></div>
+    <p class="ni"><label><input type="checkbox" id="rgVr" ${prefs.videRayures!==false?"checked":""}> Rayures sur la case vide</label> <small>(« Auto » choisit une couleur qui contraste avec l'image)</small></p>
     <p class="ni"><b>Partie en cours</b></p>
     <p class="ni">Format ${S.cols} × ${S.rows} (${S.cols*S.rows} cases dont une vide) — Suggestions utilisées : <b>${S.hints}</b>${S.started&&!S.solved?"":" — aucune partie en cours"}</p>
     <p class="ni"><small>Changer le découpage ou la case vide recommence la partie.</small></p>`,
     [{l:t("annuler"),v:false},{l:t("appliquer"),v:true,pri:true}]);
   if(!ok) return;
   const c=+$("#rgC").value, r=+$("#rgR").value, v=$("#rgV").value;
-  prefs.coords=$("#rgCo").checked; prefs.apercu=$("#rgAp").checked; prefs.sons=$("#rgSo").checked; prefs.effets=$("#rgFx").checked; savePrefs();
+  prefs.coords=$("#rgCo").checked; prefs.apercu=$("#rgAp").checked; prefs.sons=$("#rgSo").checked; prefs.effets=$("#rgFx").checked;
+  { const vc=(document.querySelector('input[name="rgVc"]:checked')||{}).value||"auto"; prefs.videCouleur = vc==="perso" ? $("#rgVcP").value : vc; prefs.videRayures=$("#rgVr").checked; }
+  savePrefs();
   if(!WM.wins.puzzle) Puzzle.open();
   await Puzzle.setFormat(c,r,v); applyPrefs(); Puzzle.render();
 }
@@ -1228,6 +1272,7 @@ function reglesDialog(){
   <p>Pour jouer, touchez la pièce voisine ou glissez-la dans la case vide. ↶ annule le dernier glissement, ↷ le rétablit.</p>
   <p>💡 encadre en jaune la pièce à faire glisser ; « Jouer ce coup » le fait pour vous. En suivant les suggestions, on arrive toujours au bout.</p>
   <p>« 1.1 » affiche les coordonnées de chaque pièce : ligne puis colonne de sa place dans l'image de base (affichées en bas à droite de chaque pièce ; 1.1 = en haut à gauche, 1.2 = première ligne, deuxième colonne…). La case vide indique aussi sa position actuelle. Les coordonnées s'affichent en vert quand la pièce est à sa place.</p>
+  <p>La case vide a une couleur bien visible, avec des rayures : en « Automatique », l'application choisit une couleur qui contraste avec la photo (pratique quand l'image a un fond blanc). On peut choisir une autre couleur dans Réglages.</p>
   <p>Quand une pièce tombe à sa place, elle brille et lance des paillettes. La barre sous le score montre la progression. À la fin : image complète qui brille, confettis, feux d'artifice, étoiles (★★★ sans suggestion) et proposition de passer à un format plus difficile. ⏸️ met la partie en pause et cache l'image (touche P). Sons, vibrations et paillettes se coupent dans Réglages.</p>
   <p>👁️ « Voir l'image » affiche l'image de base en grand ; touchez-la pour revenir au jeu. 🔍 garde une miniature dans un coin. La partie est enregistrée en continu.</p>  <p class="ni" style="text-align:center"><button class="btn" onclick="this.closest('.dlg').querySelector('.f .btn').click();setTimeout(()=>action('majs'),50)">🔄 Rechercher les mises à jour</button></p>`);
 }
