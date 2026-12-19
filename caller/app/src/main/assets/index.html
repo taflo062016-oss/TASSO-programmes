@@ -1132,11 +1132,14 @@ function choisirMasques(){
   const m = new Set(etat.reglages.masquesTB||[]);
   const vus=new Set(), liste=etat.contacts.filter(k=>{ const c=cleNum(k.num); if(!c||vus.has(c)) return false; vus.add(c); return true; }).sort((a,b)=>a.nom.localeCompare(b.nom,"fr"));
   const zone=h("div",{style:"max-height:55vh;overflow:auto"});
-  const rech=h("input",{placeholder:"🔍 Rechercher…"});
-  const dess=()=>{ zone.innerHTML=""; liste.filter(k=>trouve(rech.value.trim(),k.nom,k.num)).forEach(k=>{ const c=cleNum(k.num);
+  let qv="";
+  const rech=champRecherche({id:"rechMasques",placeholder:"🔍 Nom ou numéro…",valeur:"",
+    surSaisie:v=>{ qv=v; dess(); },
+    surChoix:cand=>{ const c=cleNum(cand.num); if(c){ m.add(c); toast("🙈 "+cand.nom+" sera masqué"); } dess(); }});
+  const dess=()=>{ zone.innerHTML=""; liste.filter(k=>trouve(qv.trim(),k.nom,k.num)).forEach(k=>{ const c=cleNum(k.num);
     const cb=h("input",{type:"checkbox",style:"width:auto"}); cb.checked=m.has(c); cb.onchange=()=>{ cb.checked?m.add(c):m.delete(c); };
-    zone.append(h("label",{class:"ligne",style:"gap:10px"}, cb, avatar(k.num,k.nom), h("div",{class:"info"},h("div",{},k.nom),h("small",{},k.num)))); }); };
-  rech.oninput=dess; dess();
+    zone.append(h("label",{class:"ligne",style:"gap:10px"}, cb, avatar(k.num,k.nom), h("div",{class:"info"},h("div",{},surligner(k.nom,qv)),h("small",{},k.num)))); }); };
+  dess();
   dialogue(h("h3",{},"🙈 Contacts masqués du tableau de bord"), rech, zone,
     h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"),
       h("button",{class:"btn p",onclick:()=>{ etat.reglages.masquesTB=[...m]; const nm=etat.reglages.nomsMasquesTB=etat.reglages.nomsMasquesTB||{};
@@ -1861,7 +1864,8 @@ function vHistorique(c){
   });
 }
 function vContacts(c){
-  const r = champRecherche({placeholder:"🔍 Rechercher un contact…",valeur:vContacts.q||"",surSaisie:v=>{ vContacts.q=v; liste(); }});
+  const r = champRecherche({id:"rechContacts",placeholder:"🔍 Rechercher un contact…",valeur:vContacts.q||"",surSaisie:v=>{ vContacts.q=v; liste(); },
+    surChoix:cand=>{ const k=contactParNum(cand.num); if(k) ouvrirFicheContact(k); }});
   const zone = h("div");
   c.append(h("div",{class:"rangee"}, r, h("button",{class:"btn p",onclick:()=>dlgContact()},"➕ Nouveau"), h("button",{class:"btn",onclick:dlgGroupe},"📣 Message groupé"), h("button",{class:"btn",title:"Lieu de stockage et doublons",onclick:()=>{ FICHES=null; ouvrir("stockage"); }},"🗂️ Doublons")), zone);
   function liste(){
@@ -1872,7 +1876,7 @@ function vContacts(c){
       .forEach(k=>{ const l=h("div",{class:"ligne cliquable",title:"Toucher : ouvrir le contact · appui long : copier le numéro",
           onclick:e=>{ if(e.target.closest("button")) return; ouvrirFicheContact(k); }},
         avatar(k.num, k.nom),
-        h("div",{class:"info"}, h("div",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num), k.etiq?h("span",{class:"etiq"},k.etiq):""),
+        h("div",{class:"info"}, h("div",{},(k.fav?"⭐ ":""), surligner(k.nom,q)), h("small",{},k.num), k.etiq?h("span",{class:"etiq"},k.etiq):""),
         h("button",{class:"btn",title:"Modifier ici",onclick:()=>dlgContact(k)},"✏️"),
         h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(k.id,k.num,"sortant")},"📞"));
         appuiLong(l, e=>{ if(!e.target.closest("button")) copierNumero(k.num); });
@@ -2081,7 +2085,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.63 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.64 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2260,22 +2264,23 @@ function afficherAppel(){
 
   /* --- Contacts pendant l'appel (trouver et communiquer un numéro) --- */
   function pContacts(){
-    const r = h("input",{placeholder:"🔍 Nom, numéro ou étiquette (sans accents)…"});
+    let qv="";
+    const r = champRecherche({id:"rechContactsAppel",placeholder:"🔍 Nom, numéro ou étiquette (sans accents)…",valeur:"",surSaisie:v=>{ qv=v; maj(); }});
     const liste = h("div",{style:"max-height:46vh;overflow:auto;margin-top:6px"});
-    const maj = ()=>{ liste.innerHTML=""; const q=r.value.trim();
+    const maj = ()=>{ liste.innerHTML=""; const q=qv.trim();
       etat.contacts.filter(k=>trouve(q, k.nom, k.num, k.etiq||"")).sort((a,b)=>(correspond(b.nom,q)-correspond(a.nom,q))||(b.fav-a.fav)||a.nom.localeCompare(b.nom,"fr"))
         .forEach(k=> liste.append(h("div",{class:"ligne",style:"flex-wrap:wrap"},
           avatar(k.num, k.nom),
-          h("div",{class:"info"}, h("b",{},(k.fav?"⭐ ":"")+k.nom), h("small",{},k.num)),
+          h("div",{class:"info"}, h("b",{},(k.fav?"⭐ ":""), surligner(k.nom,q)), h("small",{},k.num)),
           h("div",{class:"rangee",style:"width:100%;margin:4px 0 0"},
             h("button",{class:"btn",onclick:()=>{ copier(k.num); toast("📋 Numéro copié : "+k.num); }},"📋 Copier"),
             h("button",{class:"btn p",onclick:()=>{ if(NATIF) A.sms(appel.num, `${k.nom} : ${k.num}`); else toast(`💬 SMS préparé pour ${nom} : « ${k.nom} : ${k.num} »`); }},"💬 Envoyer par SMS"),
             h("button",{class:"btn",onclick:()=>{ ajouterNote(`👤 ${k.nom} : ${k.num}`); toast("Ajouté au bloc-notes"); }},"📝 Noter")))));
       if(!liste.children.length) liste.append(h("div",{class:"vide"},"Aucun contact trouvé.")); };
-    r.addEventListener("input",maj); maj();
+    maj();
     ouvrirPanneau(titrePanneau("👥 Contacts"), r, liste,
       h("div",{style:"font-size:12px;color:var(--texte2);margin-top:4px"},"Vous pouvez aussi simplement lire le numéro à votre interlocuteur : l'appel continue pendant la recherche."));
-    setTimeout(()=>r.focus(),30);
+    setTimeout(()=>r.querySelector("input")?.focus(),30);
   }
 
   /* --- Fiche de l'appelant --- */
@@ -3177,13 +3182,21 @@ function dlgGroupe(){
   const sel = h("select",{}, h("option",{value:""},"— Choisir une étiquette —"), etat.etiquettes.map(e=>h("option",{value:e},e)), h("option",{value:"*fav"},"⭐ Favoris"));
   const zone = h("textarea",{rows:"4",placeholder:"Votre message…"});
   const infos = h("div",{class:"astuce"});
-  const dest = ()=> etat.contacts.filter(k=> sel.value==="*fav" ? k.fav : (sel.value && k.etiq===sel.value));
-  sel.addEventListener("change",()=>{ const d=dest(); infos.textContent = d.length ? `${d.length} destinataire(s) : ${d.map(k=>k.nom).join(", ")}` : "Aucun contact avec cette étiquette."; });
-  dialogue(h("h3",{},"📣 Message groupé"), h("label",{class:"champ"},h("span",{},"Destinataires"),sel), infos, h("label",{class:"champ"},h("span",{},"Message"),zone),
+  const choisis = new Map();   // destinataires ajoutés un à un par la recherche
+  const dest = ()=>{ const l=etat.contacts.filter(k=> sel.value==="*fav" ? k.fav : (sel.value && k.etiq===sel.value)); const vus=new Set(l.map(k=>cleNum(k.num)));
+    choisis.forEach(k=>{ if(!vus.has(cleNum(k.num))){ vus.add(cleNum(k.num)); l.push(k); } }); return l; };
+  const puces = h("div",{class:"rangee",style:"margin:4px 0"});
+  const majInfos = ()=>{ const d=dest(); infos.textContent = d.length ? `${d.length} destinataire(s) : ${d.map(k=>k.nom).join(", ")}` : "Aucun destinataire pour l'instant.";
+    puces.innerHTML=""; choisis.forEach((k,c)=>puces.append(h("button",{class:"btn",title:"Retirer",onclick:()=>{ choisis.delete(c); majInfos(); }},`${k.nom} ✕`))); };
+  sel.addEventListener("change",majInfos);
+  const ajout = champRecherche({id:"rechGroupe",placeholder:"🔍 Ajouter un contact (nom ou numéro)…",valeur:"",surSaisie:()=>{},
+    surChoix:cand=>{ const k=contactParNum(cand.num)||{nom:cand.nom,num:cand.num}; choisis.set(cleNum(k.num),k); majInfos();
+      const i=ajout.querySelector("input"); i.value=""; ajout.querySelector(".effaceRech")?.classList.remove("on"); }});
+  dialogue(h("h3",{},"📣 Message groupé"), h("label",{class:"champ"},h("span",{},"Destinataires par étiquette"),sel), ajout, puces, infos, h("label",{class:"champ"},h("span",{},"Message"),zone),
     h("div",{style:"display:flex;flex-direction:column;gap:8px"},
-      h("button",{class:"btn p",onclick:()=>{ const d=dest(); if(!d.length||!zone.value.trim()) return toast("Choisissez une étiquette et écrivez le message");
+      h("button",{class:"btn p",onclick:()=>{ const d=dest(); if(!d.length||!zone.value.trim()) return toast("Choisissez des destinataires et écrivez le message");
         fermerDlg(); if(NATIF) A.smsGroupe(d.map(k=>k.num).join(","), zone.value); else toast(`💬 SMS groupé préparé pour ${d.length} contact(s) (simulation)`); }},"💬 Un SMS à tous (dans Messages)"),
-      h("button",{class:"btn wa avecIco",style:"justify-content:center",onclick:()=>{ const d=dest(); if(!d.length||!zone.value.trim()) return toast("Choisissez une étiquette et écrivez le message");
+      h("button",{class:"btn wa avecIco",style:"justify-content:center",onclick:()=>{ const d=dest(); if(!d.length||!zone.value.trim()) return toast("Choisissez des destinataires et écrivez le message");
         fermerDlg(); envoiWAunParUn(d, zone.value); }}, icoWA(18), "WhatsApp, contact par contact"),
       h("button",{class:"btn",onclick:()=>confirmerAbandon()},"Annuler")));
 }
