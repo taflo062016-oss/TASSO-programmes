@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TASSO' Jeux</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b3a52">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+/* ===== Variables : thèmes et résolutions ===== */
+:root{
+  --bg:#e9edf2; --desk:#dfe5ec; --fg:#1d2330; --muted:#5d6675; --panel:#ffffff; --panel2:#f4f6f9;
+  --border:#c4ccd6; --accent:#1f6fd1; --accent-fg:#fff; --title:#2b3a52; --title-fg:#fff;
+  --hl:#ffd400; --ok:#1aa34a; --danger:#c62828; --shadow:0 6px 24px rgba(0,0,0,.18);
+  --fs:15px; --btn:36px; --icon:18px; --pad:8px;
+}
+body.th-sombre{
+  --bg:#15181e; --desk:#1b1f27; --fg:#e7eaf0; --muted:#9aa3b2; --panel:#232833; --panel2:#2b313d;
+  --border:#3a4250; --accent:#4c9bff; --accent-fg:#0b1220; --title:#0f1219; --title-fg:#e7eaf0; --shadow:0 6px 24px rgba(0,0,0,.5);
+}
+body.th-bleu{
+  --bg:#dce8f7; --desk:#cfe0f4; --fg:#0f2540; --muted:#46607f; --panel:#f7fbff; --panel2:#e7f0fb;
+  --border:#9fbbe0; --accent:#0b4f9c; --accent-fg:#fff; --title:#0b3d78; --title-fg:#fff;
+}
+body.res-compact{--fs:13px; --btn:28px; --icon:15px; --pad:5px;}
+body.res-grand{--fs:18px; --btn:46px; --icon:23px; --pad:11px;}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font:var(--fs)/1.35 "Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+button{font:inherit;color:inherit}
+
+/* ===== Barre de menus ===== */
+#menubar{position:fixed;left:0;right:0;z-index:900;display:flex;flex-wrap:wrap;align-items:center;background:var(--panel);border-bottom:1px solid var(--border);min-height:calc(var(--btn) + 4px);padding:2px 4px;row-gap:2px}
+#menubar.dock-bottom{border-bottom:0;border-top:1px solid var(--border)}
+.grip{cursor:grab;color:var(--muted);padding:0 6px;font-size:calc(var(--fs) + 2px);letter-spacing:-3px;touch-action:none;align-self:stretch;display:flex;align-items:center}
+.menu{position:relative}
+.mtitle{background:none;border:0;padding:0 calc(var(--pad) + 4px);height:var(--btn);border-radius:4px;cursor:pointer}
+.menu.open .mtitle,.mtitle:hover{background:var(--panel2)}
+.mdrop{display:none;position:absolute;left:0;top:100%;max-height:75vh;overflow-y:auto;min-width:240px;background:var(--panel);border:1px solid var(--border);border-radius:6px;box-shadow:var(--shadow);padding:4px 0;z-index:1000}
+#menubar.dock-bottom .mdrop{top:auto;bottom:100%}
+@media (hover:hover){.menu:hover .mdrop{display:block}}
+.menu.open .mdrop{display:block}
+.mi{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;padding:calc(var(--pad) - 1px) 14px;cursor:pointer;white-space:nowrap}
+.mi:hover{background:var(--accent);color:var(--accent-fg)}
+.mi[disabled]{opacity:.45;pointer-events:none}
+.mi .k{margin-left:auto;opacity:.6;font-size:.85em;padding-left:16px}
+.mi .chk{width:1.1em;display:inline-block;text-align:center}
+.msep{height:1px;background:var(--border);margin:4px 0}
+.mlabel{padding:4px 14px 2px;font-size:.8em;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.appname{margin-left:auto;padding-right:8px;font-weight:600;color:var(--muted);white-space:nowrap}
+
+/* ===== Barres d'outils ===== */
+.toolbar{position:fixed;z-index:850;display:flex;align-items:center;gap:2px;background:var(--panel2);border:1px solid var(--border);padding:2px}
+.toolbar.vertical{flex-direction:column}
+.toolbar.vertical .grip{transform:rotate(90deg);align-self:center;padding:6px 0}
+.toolbar.floating{border-radius:8px;box-shadow:var(--shadow)}
+.toolbar.hidden{display:none}
+.tb{width:var(--btn);height:var(--btn);border:1px solid transparent;border-radius:5px;background:none;cursor:pointer;font-size:var(--icon);display:flex;align-items:center;justify-content:center;padding:0}
+.tb:hover{background:var(--panel);border-color:var(--border)}
+.tb.on{background:var(--accent);color:var(--accent-fg)}
+.tb[disabled]{opacity:.35;pointer-events:none}
+.tbsep{width:1px;height:calc(var(--btn) - 8px);background:var(--border);margin:0 3px}
+.toolbar.vertical .tbsep{width:calc(var(--btn) - 8px);height:1px;margin:3px 0}
+.tbclose{width:calc(var(--btn) * .6);height:calc(var(--btn) * .6);border:0;background:none;cursor:pointer;color:var(--muted);border-radius:4px;font-size:calc(var(--fs) - 1px)}
+.tbclose:hover{background:var(--danger);color:#fff}
+
+/* ===== Bureau, accueil, barre des tâches ===== */
+#desktop{position:fixed;background:var(--desk);overflow:hidden}
+#home{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:flex-start;gap:18px;padding:24px}
+.dicon{width:120px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:10px;cursor:pointer;background:none;border:1px solid transparent;text-align:center}
+.dicon:hover{background:var(--panel);border-color:var(--border)}
+.dicon .ic{font-size:calc(var(--icon) * 2.6)}
+.dicon.soon{opacity:.5}
+.homehead{width:100%}
+.homehead h1{margin:0 0 4px;font-size:1.5em}
+.homehead p{margin:0;color:var(--muted)}
+#taskbar{display:none!important;position:fixed;left:0;right:0;bottom:0;z-index:880;height:calc(var(--btn) + 6px);display:flex;align-items:center;gap:4px;padding:0 4px;background:var(--panel);border-top:1px solid var(--border);overflow-x:auto}
+.task{height:var(--btn);border:1px solid var(--border);background:var(--panel2);border-radius:5px;padding:0 10px;cursor:pointer;white-space:nowrap}
+.task.active{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.task.min{opacity:.65;font-style:italic}
+
+/* ===== Fenêtres ===== */
+.win{position:absolute;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow);min-width:280px;min-height:200px;overflow:hidden}
+.win.maxi{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}
+.win.mini{display:none}
+.wtitle{display:flex;align-items:center;gap:6px;background:var(--title);color:var(--title-fg);height:calc(var(--btn) + 2px);padding-left:10px;cursor:move;touch-action:none;flex:none}
+.wtitle .t{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbtn{width:calc(var(--btn) + 6px);height:100%;border:0;background:none;color:inherit;cursor:pointer;font-size:var(--fs)}
+.wbtn:hover{background:rgba(255,255,255,.18)}
+.wbtn.x:hover{background:var(--danger);color:#fff}
+.wbody{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+.wres{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--border) 50%)}
+.win.maxi .wres{display:none}
+@media (max-width:700px){
+  .win{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0}
+  .wres{display:none}
+  .appname{display:none}
+  .mtitle{padding:0 calc(var(--pad) + 1px)}
+}
+
+/* ===== Puzzle ===== */
+.pz-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:var(--pad);border-bottom:1px solid var(--border);background:var(--panel2)}
+.pz-ctrl label{display:flex;align-items:center;gap:4px}
+select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--panel);border-radius:5px;padding:0 10px;cursor:pointer;color:var(--fg);font:inherit}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.pz-stats{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px var(--pad);font-size:.92em;color:var(--muted)}
+.pz-stats b{color:var(--fg)}
+.pz-msg{min-height:1.6em;padding:2px var(--pad);font-size:.92em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pz-msg .btn{height:calc(var(--btn) * .8)}
+.pz-wrap{flex:1;min-height:160px;position:relative;display:flex;align-items:center;justify-content:center;padding:6px}
+.pz-board{display:grid;gap:1px;background:var(--border);touch-action:none;position:relative}
+.pz-board.solved{gap:0;box-shadow:0 0 0 3px var(--ok)}
+.piece{background-repeat:no-repeat;cursor:pointer;position:relative;touch-action:none}
+.piece.ok-place{}
+.piece.sel{outline:3px solid var(--accent);outline-offset:-3px;z-index:2}
+.piece.dragging{opacity:.35}
+.piece.hintA{outline:4px solid var(--hl);outline-offset:-4px;z-index:3;animation:pulse 1s infinite}
+.piece.hintB{outline:4px dashed var(--ok);outline-offset:-4px;z-index:3;animation:pulse 1s infinite}
+@keyframes pulse{50%{outline-color:transparent}}
+.piece .num{position:absolute;left:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:0 4px;border-radius:3px;pointer-events:none}
+.piece.good .num{background:rgba(26,163,74,.85)}
+.piece .num.co{font-size:9px;line-height:1.2;padding:0 3px;left:auto;top:auto;right:2px;bottom:2px}
+.vcoord{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px;pointer-events:none;text-align:center}
+.ghost{position:fixed;pointer-events:none;z-index:5000;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:.9;background-repeat:no-repeat}
+.pz-empty{text-align:center;max-width:420px;padding:16px}
+.pz-empty .big{font-size:56px}
+.pz-empty .row{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.pz-prev{position:absolute;right:10px;bottom:10px;max-width:32%;max-height:32%;border:2px solid var(--panel);box-shadow:var(--shadow);border-radius:4px;display:none;z-index:5}
+.pz-prev.show{display:block}
+.piece.vide{background:var(--panel2)!important;box-shadow:inset 0 0 0 2px var(--border);cursor:default}
+.piece.movable{cursor:pointer}
+@media (hover:hover){.piece.movable:hover{filter:brightness(1.15)}}
+.piece.shake{animation:shake .3s}
+@keyframes shake{25%{translate:-5px 0}50%{translate:5px 0}75%{translate:-3px 0}}
+.pz-full{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;background:var(--panel);cursor:pointer;padding:6px;gap:6px}
+.pz-full.show{display:flex}
+.pz-full img{max-width:100%;max-height:calc(100% - 2.2em);object-fit:contain;box-shadow:var(--shadow)}
+.pz-full span{font-size:.9em;color:var(--muted)}
+.pz-btns{display:flex;flex-wrap:nowrap;gap:6px;padding:var(--pad);border-top:1px solid var(--border);justify-content:center}
+.btn.ib{flex:0 1 calc(var(--btn) * 1.5);min-width:0;padding:0;font-size:var(--icon);display:flex;align-items:center;justify-content:center}
+.btn.ib.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+
+/* ===== Dialogues et notifications ===== */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:6000;display:none;align-items:center;justify-content:center;padding:12px}
+#modal.show{display:flex}
+.dlg{background:var(--panel);color:var(--fg);border-radius:10px;box-shadow:var(--shadow);max-width:520px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.dlg h3{margin:0;padding:12px 16px;background:var(--title);color:var(--title-fg);font-size:1.05em}
+.dlg .c{padding:14px 16px;overflow:auto;user-select:text}
+.dlg .c p{margin:0 0 8px;text-indent:1.5em}
+.dlg .c p.ni{text-indent:0}
+.dlg .f{display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+.dlg table{border-collapse:collapse;width:100%}
+.dlg td,.dlg th{border:1px solid var(--border);padding:4px 8px;text-align:left}
+#login{position:fixed;inset:0;z-index:5500;background:var(--bg);display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#login.show{display:flex}
+.lg-box{background:var(--panel);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:20px;max-width:480px;width:100%;text-align:center;display:flex;flex-direction:column;gap:12px}
+.lg-box h2{margin:0}
+.lg-box p{margin:0;color:var(--muted)}
+.lg-users{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.lg-u{width:110px;padding:10px 4px;border:1px solid var(--border);border-radius:10px;background:var(--panel2);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.lg-u:hover{border-color:var(--accent)}
+.av{font-size:calc(var(--icon) * 2.2);line-height:1}
+.lg-pin{display:flex;flex-direction:column;gap:10px;align-items:center}
+.lg-pin[hidden],.lg-users[hidden],#lgNew[hidden]{display:none}
+.lg-pin .who{font-weight:600;font-size:1.1em}
+.lg-err{color:var(--danger);min-height:1.2em;font-size:.9em}
+.lg-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#lgCode,.inp{height:var(--btn);border:1px solid var(--border);border-radius:6px;padding:0 10px;font:inherit;background:var(--panel);color:var(--fg);width:100%;max-width:260px}
+#lgCode{text-align:center;font-size:1.3em;letter-spacing:.3em}
+.avs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.avs input{display:none}
+.avs span{display:inline-block;font-size:1.6em;padding:3px 6px;border:2px solid transparent;border-radius:8px;cursor:pointer}
+.avs input:checked+span{border-color:var(--accent);background:var(--panel2)}
+.usertag{margin-left:auto;color:var(--accent);font-weight:600;background:none;border:1px solid var(--border);border-radius:16px;padding:2px 10px;cursor:pointer;white-space:nowrap}
+.appname+.usertag{margin-left:0}
+.usertag:empty{display:none}
+[data-admin][hidden]{display:none}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--title);color:var(--title-fg);padding:8px 16px;border-radius:20px;z-index:7000;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body class="th-clair res-normal">
+
+<!-- ===== Barre de menus ===== -->
+<div id="menubar" class="dock-top">
+  <span class="grip" data-drag="menubar" title="Déplacer la barre de menus (haut ou bas)">⋮⋮</span>
+  <div class="menu"><button class="mtitle" data-i18n="m_fichier">Fichier</button><div class="mdrop">
+    <button class="mi" data-act="photo">📷 <span data-i18n="a_photo">Prendre une photo</span></button>
+    <button class="mi" data-act="galerie">🖼️ <span data-i18n="a_galerie">Choisir une image</span></button>
+    <button class="mi" data-act="exemple">🎨 <span data-i18n="a_exemple">Image d'exemple</span></button>
+    <div class="msep"></div>
+    <button class="mi" data-act="export">💾 <span data-i18n="a_export">Exporter la sauvegarde</span></button>
+    <button class="mi" data-act="import">📂 <span data-i18n="a_import">Importer une sauvegarde</span></button>
+    <div class="msep"></div>
+    <button class="mi" data-act="quitter">⏻ <span data-i18n="a_quitter">Quitter</span></button>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_jeux">Jeux</button><div class="mdrop">
+    <button class="mi" data-act="accueil">🏠 <span data-i18n="a_accueil">Accueil</span></button>
+    <button class="mi" data-act="puzzle">🧩 <span data-i18n="g_puzzle">Puzzle photo</span></button>
+    <div class="msep"></div>
+    <button class="mi" disabled>➕ <span data-i18n="g_soon">Autres jeux (à venir)</span></button>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_partie">Partie</button><div class="mdrop">
+    <button class="mi" data-act="melanger">🔀 <span data-i18n="a_melanger">Mélanger</span></button>
+    <button class="mi" data-act="annuler">↶ <span data-i18n="a_annuler">Annuler le déplacement</span><span class="k">Ctrl+Z</span></button>
+    <button class="mi" data-act="retablir">↷ <span data-i18n="a_retablir">Rétablir</span><span class="k">Ctrl+Y</span></button>
+    <div class="msep"></div>
+    <button class="mi" data-act="suggestion">💡 <span data-i18n="a_suggestion">Suggérer un coup</span><span class="k">H</span></button>
+    <button class="mi" data-act="jouerSugg">▶️ <span data-i18n="a_jouer">Jouer le coup suggéré</span></button>
+    <div class="msep"></div>
+    <button class="mi" data-act="resoudre">✔️ <span data-i18n="a_resoudre">Abandonner et voir la solution</span></button>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_reglages">Réglages</button><div class="mdrop">
+    <button class="mi" data-act="reglages">⚙️ <span data-i18n="a_reglages">Réglages du jeu en cours…</span></button>
+    <div class="msep"></div>
+    <div class="mlabel">Découpage (colonnes × lignes)</div>
+    <button class="mi" data-act="fmt:2x2"><span class="chk" data-chk="fmt:2x2"></span>2 × 2</button>
+    <button class="mi" data-act="fmt:2x3"><span class="chk" data-chk="fmt:2x3"></span>2 × 3</button>
+    <button class="mi" data-act="fmt:3x3"><span class="chk" data-chk="fmt:3x3"></span>3 × 3</button>
+    <button class="mi" data-act="fmt:3x4"><span class="chk" data-chk="fmt:3x4"></span>3 × 4</button>
+    <button class="mi" data-act="fmt:3x5"><span class="chk" data-chk="fmt:3x5"></span>3 × 5</button>
+    <button class="mi" data-act="fmt:4x4"><span class="chk" data-chk="fmt:4x4"></span>4 × 4</button>
+    <button class="mi" data-act="fmt:5x5"><span class="chk" data-chk="fmt:5x5"></span>5 × 5</button>
+    <button class="mi" data-act="fmt:6x6"><span class="chk" data-chk="fmt:6x6"></span>6 × 6</button>
+    <button class="mi" data-act="fmt:8x8"><span class="chk" data-chk="fmt:8x8"></span>8 × 8</button>
+    <button class="mi" data-act="fmt:10x10"><span class="chk" data-chk="fmt:10x10"></span>10 × 10</button>
+    <div class="msep"></div>
+    <div class="mlabel">Case vide</div>
+    <button class="mi" data-act="vide:bd"><span class="chk" data-chk="vide:bd"></span>En bas à droite</button>
+    <button class="mi" data-act="vide:hg"><span class="chk" data-chk="vide:hg"></span>En haut à gauche</button>
+    <div class="msep"></div>
+    <button class="mi" data-act="coords"><span class="chk" data-chk="coords"></span><span data-i18n="a_coords">Coordonnées des pièces (ligne.colonne)</span><span class="k">C</span></button>
+    <button class="mi" data-act="apercu"><span class="chk" data-chk="apercu"></span><span data-i18n="a_apercu">Miniature du modèle dans un coin</span></button>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_affichage">Affichage</button><div class="mdrop">
+    <div class="mlabel" data-i18n="l_theme">Thème</div>
+    <button class="mi" data-act="theme:clair"><span class="chk" data-chk="theme:clair"></span>Clair</button>
+    <button class="mi" data-act="theme:sombre"><span class="chk" data-chk="theme:sombre"></span>Sombre</button>
+    <button class="mi" data-act="theme:bleu"><span class="chk" data-chk="theme:bleu"></span>Bleu professionnel</button>
+    <div class="msep"></div>
+    <div class="mlabel" data-i18n="l_res">Résolution</div>
+    <button class="mi" data-act="res:compact"><span class="chk" data-chk="res:compact"></span>Compact</button>
+    <button class="mi" data-act="res:normal"><span class="chk" data-chk="res:normal"></span>Normal</button>
+    <button class="mi" data-act="res:grand"><span class="chk" data-chk="res:grand"></span>Grand</button>
+    <div class="msep"></div>
+    <div class="mlabel" data-i18n="l_barres">Barres d'outils</div>
+    <button class="mi" data-act="tb:tbFichier"><span class="chk" data-chk="tb:tbFichier"></span>Barre Fichier</button>
+    <button class="mi" data-act="tb:tbPartie"><span class="chk" data-chk="tb:tbPartie"></span>Barre Partie</button>
+    <button class="mi" data-act="resetBarres">↺ Replacer les barres</button>
+    <div class="msep"></div>
+    <button class="mi" data-act="voirImage">👁️ <span data-i18n="a_voir">Prévisualiser l'image de base</span><span class="k">V</span></button>
+    <button class="mi" data-act="pleinEcran">⛶ <span data-i18n="a_plein">Plein écran</span></button>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_outils">Outils</button><div class="mdrop">
+    <button class="mi" data-act="resetPrefs">⚙️ <span data-i18n="a_resetPrefs">Réinitialiser l'affichage</span></button>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_session">Session</button><div class="mdrop">
+    <button class="mi" data-act="profil">👤 <span data-i18n="a_profil">Mon profil et mon code</span></button>
+    <button class="mi" data-act="verrouiller">🔒 <span data-i18n="a_verrou">Verrouiller ma session</span><span class="k">L</span></button>
+    <button class="mi" data-act="changerJoueur">🔁 <span data-i18n="a_changer">Changer de joueur</span></button>
+    <div class="msep"></div>
+    <button class="mi" data-act="scores">🏆 <span data-i18n="a_scores">Mes meilleurs scores</span></button>
+    <button class="mi" data-act="classement">🏅 <span data-i18n="a_classement">Classement des joueurs</span></button>
+    <div data-admin hidden><div class="msep"></div><button class="mi" data-act="joueurs">👥 <span data-i18n="a_joueurs">Gérer les joueurs (admin)</span></button></div>
+  </div></div>
+  <div class="menu"><button class="mtitle" data-i18n="m_aide">Aide</button><div class="mdrop">
+    <button class="mi" data-act="regles">❓ <span data-i18n="a_regles">Comment jouer</span></button>
+    <button class="mi" data-act="apropos">ℹ️ <span data-i18n="a_apropos">À propos</span></button>
+  </div></div>
+  <span class="appname">TASSO' Jeux</span><button class="usertag" id="userTag" data-act="profil" title="Mon profil"></button>
+</div>
+
+<!-- ===== Barres d'outils ===== -->
+<div class="toolbar" id="tbFichier">
+  <span class="grip" data-drag="tbFichier" title="Déplacer la barre">⋮⋮</span>
+  <button class="tb" data-act="accueil" title="Accueil">🏠</button>
+  <button class="tb" data-act="photo" title="Prendre une photo">📷</button>
+  <button class="tb" data-act="galerie" title="Choisir une image">🖼️</button>
+  <button class="tb" data-act="exemple" title="Image d'exemple">🎨</button>
+  <span class="tbsep"></span>
+  <button class="tb" data-act="export" title="Exporter ma sauvegarde">💾</button>
+  <button class="tb" data-act="verrouiller" title="Verrouiller ma session (L)">🔒</button>
+  <button class="tb" data-act="changerJoueur" title="Changer de joueur">🔁</button>
+  <button class="tbclose" data-act="tb:tbFichier" title="Fermer la barre">✕</button>
+</div>
+<div class="toolbar" id="tbPartie">
+  <span class="grip" data-drag="tbPartie" title="Déplacer la barre">⋮⋮</span>
+  <button class="tb" data-act="melanger" title="Mélanger">🔀</button>
+  <button class="tb" data-act="annuler" title="Annuler le déplacement (Ctrl+Z)">↶</button>
+  <button class="tb" data-act="retablir" title="Rétablir (Ctrl+Y)">↷</button>
+  <button class="tb" data-act="suggestion" title="Suggérer un coup (H)">💡</button>
+  <span class="tbsep"></span>
+  <button class="tb" data-act="voirImage" data-tog="voirImage" title="Prévisualiser l'image de base (V)">👁️</button>
+  <button class="tb" data-act="apercu" data-tog="apercu" title="Miniature du modèle dans un coin">🔍</button>
+  <button class="tb" data-act="coords" data-tog="coords" title="Coordonnées des pièces : ligne.colonne (C)" style="font-size:calc(var(--icon) * .75);font-weight:700">1.1</button>
+  <button class="tb" data-act="reglages" title="Réglages du jeu en cours">⚙️</button>
+  <button class="tbclose" data-act="tb:tbPartie" title="Fermer la barre">✕</button>
+</div>
+
+<!-- ===== Bureau ===== -->
+<div id="desktop">
+  <div id="home">
+    <div class="homehead"><h1>TASSO' Jeux</h1><p data-i18n="home_sub">Choisissez un jeu pour commencer.</p></div>
+    <button class="dicon" data-act="puzzle"><span class="ic">🧩</span><span data-i18n="g_puzzle">Puzzle photo</span></button>
+    <button class="dicon soon" disabled><span class="ic">🎲</span><span data-i18n="g_soon2">Bientôt</span></button>
+  </div>
+</div>
+<div id="taskbar"><button class="task" data-act="accueil">🏠 <span data-i18n="a_accueil">Accueil</span></button><span id="tasks"></span></div>
+
+<div id="login"><div class="lg-box"></div></div>
+<div id="modal"></div>
+<div id="toast"></div>
+<input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
+<input type="file" id="fGalerie" accept="image/*" hidden>
+<input type="file" id="fImport" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ================= Infos logiciel ================= */
+const APP = {nom:"TASSO' Jeux", version:"1.4.0", date:"19/12/2026"};
+
+/* ================= Traductions (français d'abord, anglais à venir) ================= */
+const I18N = { fr:{
+  m_fichier:"Fichier", m_jeux:"Jeux", m_partie:"Partie", m_affichage:"Affichage", m_outils:"Outils", m_reglages:"Réglages", a_reglages:"Réglages du jeu en cours…", m_session:"Session", m_aide:"Aide", a_profil:"Mon profil et mon code", a_verrou:"Verrouiller ma session", a_changer:"Changer de joueur", a_classement:"Classement des joueurs", a_joueurs:"Gérer les joueurs (admin)",
+  a_photo:"Prendre une photo", a_galerie:"Choisir une image", a_exemple:"Image d'exemple", a_export:"Exporter la sauvegarde",
+  a_import:"Importer une sauvegarde", a_quitter:"Quitter", a_accueil:"Accueil", g_puzzle:"Puzzle photo", g_soon:"Autres jeux (à venir)", g_soon2:"Bientôt",
+  a_melanger:"Mélanger", a_annuler:"Annuler le déplacement", a_retablir:"Rétablir", a_suggestion:"Suggérer un coup", a_jouer:"Jouer le coup suggéré",
+  a_format:"Format de découpage…", a_resoudre:"Abandonner et voir la solution", l_theme:"Thème", l_res:"Résolution", l_barres:"Barres d'outils",
+  a_apercu:"Miniature du modèle dans un coin", a_voir:"Prévisualiser l'image de base", a_coords:"Coordonnées des pièces (ligne.colonne)", a_plein:"Plein écran", a_scores:"Mes meilleurs scores", a_resetPrefs:"Réinitialiser l'affichage",
+  a_regles:"Comment jouer", a_apropos:"À propos", home_sub:"Choisissez un jeu pour commencer.",
+  colonnes:"Colonnes", lignes:"Lignes", appliquer:"Appliquer", coups:"Coups", temps:"Temps", places:"Bien placées", sugg:"Suggestions",
+  noimg_t:"Aucune image pour l'instant", noimg_p:"Prenez une photo ou choisissez une image : elle sera découpée selon le format choisi.",
+  pret:"Image prête. Appuyez sur « Mélanger » pour commencer.", gagne:"Bravo ! Puzzle terminé.",
+   rienAnnuler:"Rien à annuler.", rienRetablir:"Rien à rétablir.",
+  pasPartie:"Mélangez d'abord pour commencer une partie.", ok:"OK", annuler:"Annuler", oui:"Oui", non:"Non", fermer:"Fermer"
+}};
+let LANG = "fr";
+const t = k => (I18N[LANG] && I18N[LANG][k]) || I18N.fr[k] || k;
+function applyI18n(){ document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=t(e.dataset.i18n)); }
+
+/* ================= Stockage local ================= */
+const LS = {
+  get(k,d){ try{ const v=localStorage.getItem("tassoJeux."+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set(k,v){ try{ localStorage.setItem("tassoJeux."+k, JSON.stringify(v)); return true; }catch(e){ toast("⚠️ Mémoire du navigateur pleine : exportez une sauvegarde."); return false; } }
+};
+const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false,
+  tb:{ tbFichier:{dock:"top",x:20,y:120,visible:true}, tbPartie:{dock:"top",x:20,y:180,visible:true} }, win:{} };
+let prefs = structuredClone(DEF_PREFS);
+function savePrefs(){ if(USER) US.set("prefs",prefs); }
+
+/* ================= Utilitaires ================= */
+const $ = s => document.querySelector(s);
+function toast(m){ const e=$("#toast"); e.textContent=m; e.classList.add("show"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("show"),2600); }
+function dialog(title, html, buttons=[{l:t("ok"),v:true,pri:true}]){
+  return new Promise(res=>{
+    const m=$("#modal");
+    m.innerHTML=`<div class="dlg"><h3></h3><div class="c">${html}</div><div class="f"></div></div>`;
+    m.querySelector("h3").textContent=title;
+    const f=m.querySelector(".f");
+    buttons.forEach(b=>{ const x=document.createElement("button"); x.className="btn"+(b.pri?" pri":""); x.textContent=b.l;
+      x.onclick=()=>{ m.classList.remove("show"); res(b.v); }; f.appendChild(x); });
+    m.classList.add("show");
+  });
+}
+const confirmer = (title,msg) => dialog(title,msg,[{l:t("non"),v:false},{l:t("oui"),v:true,pri:true}]);
+const fmtTime = s => { s=Math.floor(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ================= Thèmes, résolutions, cases à cocher ================= */
+function applyPrefs(){
+  document.body.className = "th-"+prefs.theme+" res-"+prefs.res;
+  document.querySelectorAll("[data-chk]").forEach(e=>{
+    const [k,v]=e.dataset.chk.split(":"); let on;
+    if(k==="theme") on=prefs.theme===v; else if(k==="res") on=prefs.res===v;
+    else if(k==="tb") on=prefs.tb[v].visible;
+    else if(k==="fmt") on=!!(Puzzle.S&&Puzzle.S.cols+"x"+Puzzle.S.rows===v);
+    else if(k==="vide") on=!!(Puzzle.S&&Puzzle.S.vide===v); else on=!!prefs[k];
+    e.textContent = on ? "✔" : "";
+  });
+  document.querySelectorAll("[data-tog]").forEach(e=>e.classList.toggle("on", e.dataset.tog==="voirImage" ? !!(Puzzle.S&&Puzzle.full) : !!prefs[e.dataset.tog]));
+  requestAnimationFrame(layout);
+}
+
+/* ================= Disposition : barres ancrées ================= */
+function layout(){
+  const vw=innerWidth, vh=innerHeight, mb=$("#menubar"), tbk=$("#taskbar");
+  let top=0, bottom=tbk.offsetHeight, left=0, right=0;
+  mb.classList.toggle("dock-bottom", prefs.menubar==="bottom");
+  if(prefs.menubar==="top"){ mb.style.top="0"; mb.style.bottom=""; top+=mb.offsetHeight; }
+  else { mb.style.top=""; mb.style.bottom=bottom+"px"; bottom+=mb.offsetHeight; }
+  const ids=["tbFichier","tbPartie"];
+  ids.forEach(id=>{ const el=$("#"+id), p=prefs.tb[id]; el.classList.toggle("hidden",!p.visible);
+    el.classList.toggle("vertical", p.dock==="left"||p.dock==="right"); el.classList.toggle("floating",p.dock==="float");
+    el.style.left=el.style.top=el.style.right=el.style.bottom=el.style.width=el.style.height=""; });
+  // ancrages horizontaux en haut puis en bas
+  ids.forEach(id=>{ const el=$("#"+id),p=prefs.tb[id]; if(!p.visible) return;
+    if(p.dock==="top"){ el.style.left="0"; el.style.right="0"; el.style.top=top+"px"; top+=el.offsetHeight; }
+    else if(p.dock==="bottom"){ el.style.left="0"; el.style.right="0"; el.style.bottom=bottom+"px"; bottom+=el.offsetHeight; } });
+  // ancrages verticaux
+  ids.forEach(id=>{ const el=$("#"+id),p=prefs.tb[id]; if(!p.visible) return;
+    if(p.dock==="left"){ el.style.top=top+"px"; el.style.bottom=bottom+"px"; el.style.left=left+"px"; left+=el.offsetWidth; }
+    else if(p.dock==="right"){ el.style.top=top+"px"; el.style.bottom=bottom+"px"; el.style.right=right+"px"; right+=el.offsetWidth; }
+    else if(p.dock==="float"){ el.style.left=Math.max(0,Math.min(p.x,vw-el.offsetWidth))+"px"; el.style.top=Math.max(0,Math.min(p.y,vh-el.offsetHeight))+"px"; } });
+  const d=$("#desktop"); d.style.top=top+"px"; d.style.bottom=bottom+"px"; d.style.left=left+"px"; d.style.right=right+"px";
+  Puzzle.fit && Puzzle.fit();
+}
+addEventListener("resize", layout);
+
+/* Glisser une barre (menus : haut/bas ; outils : 4 bords ou flottante) */
+document.addEventListener("pointerdown", e=>{
+  const g=e.target.closest(".grip[data-drag]"); if(!g) return;
+  e.preventDefault(); const id=g.dataset.drag, el=id==="menubar"?$("#menubar"):$("#"+id);
+  const r=el.getBoundingClientRect(), ox=e.clientX-r.left, oy=e.clientY-r.top;
+  el.style.opacity=".75";
+  if(id!=="menubar"){ prefs.tb[id].dock="float"; prefs.tb[id].x=r.left; prefs.tb[id].y=r.top; layout(); }
+  const mv=ev=>{ if(id!=="menubar"){ prefs.tb[id].x=ev.clientX-ox; prefs.tb[id].y=ev.clientY-oy; el.style.left=prefs.tb[id].x+"px"; el.style.top=prefs.tb[id].y+"px"; } };
+  const up=ev=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); el.style.opacity="";
+    const x=ev.clientX, y=ev.clientY, W=innerWidth, H=innerHeight;
+    if(id==="menubar") prefs.menubar = y>H/2 ? "bottom":"top";
+    else { const p=prefs.tb[id];
+      if(y<70) p.dock="top"; else if(y>H-90) p.dock="bottom"; else if(x<50) p.dock="left"; else if(x>W-50) p.dock="right"; else p.dock="float"; }
+    savePrefs(); layout(); };
+  addEventListener("pointermove",mv); addEventListener("pointerup",up);
+});
+
+/* ================= Menus : survol (souris) ou toucher ================= */
+document.addEventListener("click", e=>{
+  const mt=e.target.closest(".mtitle");
+  if(mt){ const m=mt.parentElement, was=m.classList.contains("open");
+    document.querySelectorAll(".menu.open").forEach(x=>x.classList.remove("open")); if(!was) m.classList.add("open"); return; }
+  if(!e.target.closest(".mdrop")) document.querySelectorAll(".menu.open").forEach(x=>x.classList.remove("open"));
+  const a=e.target.closest("[data-act]");
+  if(a && !a.disabled){ document.querySelectorAll(".menu.open").forEach(x=>x.classList.remove("open"));
+    if(matchMedia("(hover:hover)").matches){ const md=a.closest(".mdrop"); if(md){ md.style.display="none"; setTimeout(()=>md.style.display="",250);} }
+    action(a.dataset.act); }
+});
+
+document.querySelectorAll(".menu").forEach(m=>{ const fix=()=>{ const d=m.querySelector(".mdrop"); d.style.left=""; d.style.right="";
+  requestAnimationFrame(()=>{ const r=d.getBoundingClientRect(); if(r.right>innerWidth-2){ d.style.left="auto"; d.style.right="0"; const r2=d.getBoundingClientRect(); if(r2.left<0){ d.style.right="auto"; d.style.left=(-m.getBoundingClientRect().left+4)+"px"; } } }); };
+  m.addEventListener("mouseenter",fix); m.addEventListener("click",fix); });
+/* ================= Gestionnaire de fenêtres ================= */
+const WM = {
+  wins:{}, z:10,
+  open(id,title,buildFn,geo){
+    if(this.wins[id]){ this.restore(id); return this.wins[id]; }
+    const g=Object.assign({x:30,y:20,w:720,h:620}, geo||{}, prefs.win[id]||{});
+    const D=$("#desktop"); g.w=Math.min(g.w,D.clientWidth-10); g.h=Math.min(g.h,D.clientHeight-10); g.x=Math.max(0,Math.min(g.x,D.clientWidth-g.w)); g.y=Math.max(0,Math.min(g.y,D.clientHeight-g.h));
+    const w=document.createElement("div"); w.className="win"+(g.max?" maxi":""); w.id="win-"+id;
+    w.style.left=g.x+"px"; w.style.top=g.y+"px"; w.style.width=g.w+"px"; w.style.height=g.h+"px";
+    w.innerHTML=`<div class="wtitle"><span class="t"></span><button class="wbtn" title="Réduire">─</button><button class="wbtn" title="Agrandir">☐</button><button class="wbtn x" title="Fermer">✕</button></div><div class="wbody"></div><div class="wres"></div>`;
+    w.querySelector(".t").textContent=title;
+    const [bMin,bMax,bX]=w.querySelectorAll(".wbtn");
+    bMin.onclick=()=>this.minimize(id); bMax.onclick=()=>this.toggleMax(id); bX.onclick=()=>this.close(id);
+    w.querySelector(".wtitle").ondblclick=e=>{ if(!e.target.closest(".wbtn")) this.toggleMax(id); };
+    w.addEventListener("pointerdown",()=>this.focus(id));
+    this.dragify(w,id); $("#desktop").appendChild(w);
+    this.wins[id]={el:w,title,onClose:null}; buildFn(w.querySelector(".wbody"), this.wins[id]);
+    this.focus(id); this.renderTasks(); return this.wins[id];
+  },
+  dragify(w,id){
+    const tb=w.querySelector(".wtitle"), rs=w.querySelector(".wres");
+    tb.addEventListener("pointerdown",e=>{ if(e.target.closest(".wbtn")||w.classList.contains("maxi")||innerWidth<=700) return;
+      e.preventDefault(); const sx=e.clientX, sy=e.clientY, ox=w.offsetLeft, oy=w.offsetTop;
+      const mv=ev=>{ w.style.left=Math.max(-w.offsetWidth+80,ox+ev.clientX-sx)+"px"; w.style.top=Math.max(0,oy+ev.clientY-sy)+"px"; };
+      const up=()=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); this.saveGeo(id); };
+      addEventListener("pointermove",mv); addEventListener("pointerup",up); });
+    rs.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); const sx=e.clientX, sy=e.clientY, ow=w.offsetWidth, oh=w.offsetHeight;
+      const mv=ev=>{ w.style.width=Math.max(280,ow+ev.clientX-sx)+"px"; w.style.height=Math.max(200,oh+ev.clientY-sy)+"px"; Puzzle.fit(); };
+      const up=()=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); this.saveGeo(id); };
+      addEventListener("pointermove",mv); addEventListener("pointerup",up); });
+  },
+  saveGeo(id){ const w=this.wins[id].el; prefs.win[id]={x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight,max:w.classList.contains("maxi")}; savePrefs(); },
+  focus(id){ const o=this.wins[id]; if(!o) return; o.el.style.zIndex=++this.z; this.active=id; this.renderTasks(); },
+  minimize(id){ this.wins[id].el.classList.add("mini"); this.active=null; this.renderTasks(); toast("Fenêtre réduite : rouvrez-la depuis le menu Jeux."); },
+  restore(id){ this.wins[id].el.classList.remove("mini"); this.focus(id); Puzzle.fit(); },
+  toggleMax(id){ this.wins[id].el.classList.toggle("maxi"); this.saveGeo(id); setTimeout(()=>Puzzle.fit(),30); },
+  async close(id){ const o=this.wins[id]; if(!o) return;
+    if(o.onClose && !(await o.onClose())) return;
+    o.el.remove(); delete this.wins[id]; this.renderTasks(); },
+  minimizeAll(){ Object.keys(this.wins).forEach(id=>this.wins[id].el.classList.add("mini")); this.active=null; this.renderTasks(); },
+  renderTasks(){ const c=$("#tasks"); c.innerHTML="";
+    Object.entries(this.wins).forEach(([id,o])=>{ const b=document.createElement("button");
+      b.className="task"+(this.active===id&&!o.el.classList.contains("mini")?" active":"")+(o.el.classList.contains("mini")?" min":"");
+      b.textContent=o.title; b.onclick=()=>{ if(o.el.classList.contains("mini")) this.restore(id); else if(this.active===id) this.minimize(id); else this.focus(id); };
+      c.appendChild(b); }); }
+};
+
+/* ================= Jeu : Puzzle photo (taquin à case vide) ================= */
+const Puzzle = {
+  S:null, body:null, hint:null, timer:null, anim:null, full:false,
+  blank(){ return {v:2,img:null,iw:0,ih:0,cols:3,rows:3,vide:"bd",arr:[],trail:[],moves:0,elapsed:0,hints:0,started:false,solved:false,undo:[],redo:[]}; },
+  load(){ const s=US.get("puzzle",{}); this.S=Object.assign(this.blank(), s.v===2?s:{img:s.img,iw:s.iw,ih:s.ih,cols:s.cols||3,rows:s.rows||3});
+    if(this.S.arr.length!==this.S.cols*this.S.rows) this.reset(true); },
+  save(){ if(USER&&this.S) US.set("puzzle",this.S); },
+  inProgress(){ return this.S && this.S.started && !this.S.solved && this.S.moves>0; },
+  n(){ return this.S.cols*this.S.rows; },
+  videId(){ return this.S.vide==="hg" ? 0 : this.n()-1; },          // la pièce retirée = la case vide
+  emptyPos(){ return this.S.arr.indexOf(this.videId()); },
+  rc(p){ return [Math.floor(p/this.S.cols), p%this.S.cols]; },
+  adjacent(a,b){ const [r1,c1]=this.rc(a),[r2,c2]=this.rc(b); return Math.abs(r1-r2)+Math.abs(c1-c2)===1; },
+  neighbors(p){ const [r,c]=this.rc(p), C=this.S.cols, R=this.S.rows, o=[];
+    if(r>0)o.push(p-C); if(r<R-1)o.push(p+C); if(c>0)o.push(p-1); if(c<C-1)o.push(p+1); return o; },
+
+  open(){
+    WM.open("puzzle","🧩 "+t("g_puzzle"),(b,o)=>{
+      this.body=b;
+      o.onClose=async()=>{ if(this.inProgress()) return confirmer("Fermer le puzzle","<p>La partie en cours est enregistrée automatiquement : vous la retrouverez en rouvrant le puzzle. Fermer la fenêtre ?</p>"); return true; };
+      this.build();
+    },{x:20,y:16,w:Math.min(760,innerWidth-60),h:Math.min(700,innerHeight-150)});
+  },
+
+  build(){
+    const opts=n=>Array.from({length:9},(_,i)=>i+2).map(v=>`<option ${v===n?"selected":""}>${v}</option>`).join("");
+    this.body.innerHTML=`
+      <div class="pz-stats">
+        <span>${t("coups")} : <b id="pzMoves">0</b></span><span>${t("temps")} : <b id="pzTime">0:00</b></span>
+        <span>${t("places")} : <b id="pzGood">0/0</b></span>
+      </div>
+      <div class="pz-msg" id="pzMsg"></div>
+      <div class="pz-wrap" id="pzWrap"></div>
+      <div class="pz-btns">
+        <button class="btn ib pri" data-act="melanger" title="${t("a_melanger")}">🔀</button>
+        <button class="btn ib" data-act="annuler" id="pzU" title="${t("a_annuler")}">↶</button>
+        <button class="btn ib" data-act="retablir" id="pzRe" title="${t("a_retablir")}">↷</button>
+        <button class="btn ib" data-act="suggestion" title="${t("a_suggestion")}">💡</button>
+        <button class="btn ib" data-act="voirImage" id="pzSee" title="${t("a_voir")}">👁️</button>
+        <button class="btn ib" data-act="reglages" title="${t("a_reglages")}">⚙️</button>
+      </div>`;
+    new ResizeObserver(()=>this.fit()).observe(this.body.querySelector("#pzWrap"));
+    this.render(); this.runTimer();
+  },
+
+  async setFormat(c,r,v){
+    v=v||this.S.vide;
+    if(c===this.S.cols&&r===this.S.rows&&v===this.S.vide) return;
+    if(this.inProgress() && !(await confirmer("Changer le format",`<p>La partie en cours sera abandonnée. Passer à ${c} colonnes × ${r} lignes ?</p>`))){ return; }
+    this.S.cols=c; this.S.rows=r; this.S.vide=v; this.reset(); applyPrefs(); toast(`Format : ${c} × ${r} = ${c*r} cases, dont une vide`);
+  },
+  reset(quiet){ const n=this.n(); Object.assign(this.S,{arr:[...Array(n).keys()],trail:[],moves:0,elapsed:0,hints:0,started:false,solved:false,undo:[],redo:[]});
+    this.hint=null; this.full=false; if(!quiet){ this.save(); this.render(); } },
+
+  setImage(dataUrl,w,h){ this.S.img=dataUrl; this.S.iw=w; this.S.ih=h; this.reset(); if(!WM.wins.puzzle) this.open(); else WM.restore("puzzle");
+    this.msg(t("pret")); },
+
+  async shuffle(){
+    if(!this.S.img){ toast(t("noimg_t")); return; }
+    if(this.inProgress() && !(await confirmer("Mélanger","<p>Recommencer une nouvelle partie avec la même image ?</p>"))) return;
+    // Mélange par glissements réels depuis l'image reconstituée : la partie a toujours une solution.
+    const n=this.n(), a=[...Array(n).keys()]; let e=a.indexOf(this.videId()), prev=-1; const trail=[e];
+    const steps=Math.max(40, n*20);
+    for(let k=0;k<steps;k++){ const nb=this.neighbors(e).filter(p=>p!==prev); const p=nb[Math.floor(Math.random()*nb.length)];
+      [a[e],a[p]]=[a[p],a[e]]; prev=e; e=p; this.trailPush(trail,e); }
+    if(a.every((v,i)=>v===i)) return this.shuffle();
+    Object.assign(this.S,{arr:a,trail,moves:0,elapsed:0,hints:0,started:true,solved:false,undo:[],redo:[]});
+    this.hint=null; this.full=false; this.save(); this.render();
+    this.msg("Partie lancée : touchez une pièce voisine de la case vide (ou glissez-la dedans).");
+  },
+  trailPush(tr,p){ if(tr.length>1 && tr[tr.length-2]===p) tr.pop(); else tr.push(p); },
+
+  // Déplacer la pièce située en « pos » vers la case vide (seul mouvement autorisé)
+  tryMove(pos){
+    if(!this.S.started||this.S.solved){ toast(this.S.solved?t("gagne"):t("pasPartie")); return false; }
+    const e=this.emptyPos();
+    if(pos===e) return false;
+    if(!this.adjacent(pos,e)){ this.refuse(pos); return false; }
+    this.slide(pos,"jeu"); return true;
+  },
+  refuse(pos){ const d=this.body&&this.body.querySelector(`.piece[data-pos="${pos}"]`);
+    if(d){ d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); }
+    toast(`Refusé : la pièce ${this.coord(this.S.arr[pos])} ne touche pas la case vide.`); },
+  slide(pos,mode){ // la pièce en pos glisse dans la case vide
+    const S=this.S, e=this.emptyPos();
+    [S.arr[e],S.arr[pos]]=[S.arr[pos],S.arr[e]];
+    this.trailPush(S.trail,pos);
+    if(mode==="jeu"){ S.undo.push(e); S.redo=[]; S.moves++; }        // on mémorise où était la case vide
+    else if(mode==="undo"){ S.redo.push(e); S.moves=Math.max(0,S.moves-1); }
+    else { S.undo.push(e); S.moves++; }
+    this.anim={to:e,from:pos}; this.hint=null; this.msg("");
+    this.save(); this.render();
+    if(S.started && S.arr.every((v,i)=>v===i)) this.win();
+  },
+  undo(){ if(!this.check()) return; const p=this.S.undo.pop(); if(p===undefined){ toast(t("rienAnnuler")); return; } this.slide(p,"undo"); },
+  redo(){ if(!this.check()) return; const p=this.S.redo.pop(); if(p===undefined){ toast(t("rienRetablir")); return; } this.slide(p,"redo"); },
+  check(){ if(!this.S.started||this.S.solved){ toast(this.S.solved?t("gagne"):t("pasPartie")); return false; } return true; },
+
+  /* Suggestion : recherche du chemin le plus court (petits formats), sinon chemin de retour garanti */
+  search(){
+    const S=this.S, n=this.n(); if(n>16) return null;
+    const C=S.cols, vid=this.videId(), goal=[...Array(n).keys()];
+    const h=a=>{ let s=0; for(let p=0;p<n;p++){ const v=a[p]; if(v===vid) continue; s+=Math.abs(Math.floor(v/C)-Math.floor(p/C))+Math.abs(v%C-p%C); } return s; };
+    const w = n<=9 ? 1 : 1.6, LIM = n<=9 ? 200000 : 60000, t0=performance.now();
+    const start=S.arr.slice(), sk=start.join(","), heap=[], seen=new Map([[sk,0]]), par=new Map();
+    const push=x=>{ heap.push(x); let i=heap.length-1; while(i>0){ const j=(i-1)>>1; if(heap[j].f<=heap[i].f) break; [heap[i],heap[j]]=[heap[j],heap[i]]; i=j; } };
+    const pop=()=>{ const top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; let i=0; for(;;){ let l=2*i+1,r=l+1,m=i;
+      if(l<heap.length&&heap[l].f<heap[m].f)m=l; if(r<heap.length&&heap[r].f<heap[m].f)m=r; if(m===i)break; [heap[i],heap[m]]=[heap[m],heap[i]]; i=m; } } return top; };
+    push({a:start,k:sk,g:0,f:w*h(start),e:start.indexOf(vid)}); let cnt=0;
+    while(heap.length){ const cur=pop(); if(++cnt>LIM||performance.now()-t0>700) return null;
+      if(cur.g>seen.get(cur.k)) continue;
+      if(cur.a.every((v,i)=>v===i)){ const path=[]; let k=cur.k; while(par.has(k)){ const [pk,mv]=par.get(k); path.unshift(mv); k=pk; } return path; }
+      for(const p of this.neighbors(cur.e)){ const b=cur.a.slice(); [b[cur.e],b[p]]=[b[p],b[cur.e]]; const bk=b.join(","), g=cur.g+1;
+        if(seen.has(bk)&&seen.get(bk)<=g) continue; seen.set(bk,g); par.set(bk,[cur.k,p]); push({a:b,k:bk,g,f:g+w*h(b),e:p}); } }
+    return null;
+  },
+  suggest(){
+    if(!this.check()) return;
+    const tr=this.S.trail, path=this.search();
+    let pos, len;
+    if(path && (path.length < tr.length-1 || tr.length<2)){ pos=path[0]; len=path.length; }
+    else { pos=tr[tr.length-2]; len=tr.length-1; }
+    if(pos===undefined) return;
+    this.hint=[pos,this.emptyPos()]; this.S.hints++; this.save(); this.render();
+    this.msg(`💡 Faites glisser la pièce ${this.coord(this.S.arr[pos])} (encadrée en jaune) dans la case vide. Encore environ ${len} coup${len>1?"s":""} pour finir en suivant les suggestions.`,true);
+  },
+  playHint(){ if(!this.hint) this.suggest(); if(this.hint) this.slide(this.hint[0],"jeu"); },
+
+  async solve(){ if(!this.check()) return;
+    if(!(await confirmer("Abandonner","<p>Afficher la solution ? La partie ne sera pas comptée dans les scores.</p>"))) return;
+    Object.assign(this.S,{arr:[...Array(this.n()).keys()],trail:[],solved:true,started:false,undo:[],redo:[]}); this.save(); this.render(); this.msg("Solution affichée."); },
+
+  win(){
+    const S=this.S; S.solved=true; this.save(); this.render();
+    const key=S.cols+"x"+S.rows, sc=US.get("scores",{}), old=sc[key]; let rec=[];
+    const cur={moves:S.moves,time:Math.floor(S.elapsed),hints:S.hints,date:new Date().toLocaleDateString("fr-FR")};
+    if(!old){ sc[key]={best_moves:cur,best_time:cur}; rec.push("premier score pour ce format"); }
+    else { if(cur.moves<old.best_moves.moves){ old.best_moves=cur; rec.push("record de coups"); } if(cur.time<old.best_time.time){ old.best_time=cur; rec.push("record de temps"); } }
+    US.set("scores",sc);
+    this.msg("🎉 "+t("gagne"));
+    const html=`<p class="ni">Format <b>${S.cols} × ${S.rows}</b> (${S.cols*S.rows} cases)</p>
+      <p class="ni">Coups : <b>${S.moves}</b> — Temps : <b>${fmtTime(S.elapsed)}</b> — Suggestions : <b>${S.hints}</b></p>
+      ${rec.length?`<p class="ni">🏆 Nouveau : ${rec.join(", ")} !</p>`:""}`;
+    setTimeout(()=>dialog("🎉 "+t("gagne"),html,[{l:t("fermer"),v:0},{l:"🔀 Rejouer",v:1,pri:true}]).then(v=>{ if(v) this.shuffle(); }),450);
+  },
+
+  toggleFull(force){ if(!this.S.img){ toast(t("noimg_t")); return; } if(!WM.wins.puzzle) this.open();
+    this.full = force===undefined ? !this.full : force; this.render(); },
+
+  msg(m,withBtn){ const e=this.body&&this.body.querySelector("#pzMsg"); if(!e) return; e.textContent=m;
+    if(withBtn){ const b=document.createElement("button"); b.className="btn"; b.textContent="▶️ Jouer ce coup"; b.onclick=()=>this.playHint(); e.appendChild(b); } },
+
+  runTimer(){ clearInterval(this.timer); this.timer=setInterval(()=>{
+      if(USER&&!LOCKED&&this.S&&this.S.started&&!this.S.solved&&!document.hidden&&WM.wins.puzzle&&!WM.wins.puzzle.el.classList.contains("mini")){
+        this.S.elapsed++; const e=$("#pzTime"); if(e) e.textContent=fmtTime(this.S.elapsed); if(this.S.elapsed%5===0) this.save(); } },1000); },
+
+  render(){
+    if(!this.body) return; const S=this.S, wrap=this.body.querySelector("#pzWrap");
+    $("#pzMoves").textContent=S.moves; $("#pzTime").textContent=fmtTime(S.elapsed);
+    const vid=this.videId(), good=S.arr.filter((v,i)=>v===i&&v!==vid).length; $("#pzGood").textContent=`${good}/${S.arr.length-1}`;
+    const pu=this.body.querySelector("#pzU"), pr=this.body.querySelector("#pzRe"), ps=this.body.querySelector("#pzSee");
+    if(pu) pu.disabled=!S.undo.length||!S.started||S.solved; if(pr) pr.disabled=!S.redo.length||!S.started||S.solved;
+    if(ps) ps.classList.toggle("on",this.full);
+    document.querySelectorAll('[data-tog="voirImage"]').forEach(x=>x.classList.toggle("on",this.full));
+    if(!S.img){ wrap.innerHTML=`<div class="pz-empty"><div class="big">🧩</div><h3>${t("noimg_t")}</h3><p>${t("noimg_p")}</p>
+      <div class="row"><button class="btn pri" data-act="photo">📷 ${t("a_photo")}</button><button class="btn" data-act="galerie">🖼️ ${t("a_galerie")}</button><button class="btn" data-act="exemple">🎨 ${t("a_exemple")}</button></div></div>`; return; }
+    let board=wrap.querySelector(".pz-board");
+    if(!board){ wrap.innerHTML=`<div class="pz-board"></div><img class="pz-prev" alt="Miniature"><div class="pz-full"><img alt="Image de base"><span>Image de base — touchez pour revenir au jeu</span></div>`;
+      board=wrap.querySelector(".pz-board"); this.bindBoard(board); wrap.querySelector(".pz-full").onclick=()=>this.toggleFull(false); }
+    const prev=wrap.querySelector(".pz-prev"); if(prev.src!==S.img) prev.src=S.img; prev.classList.toggle("show",!!prefs.apercu&&!this.full);
+    const full=wrap.querySelector(".pz-full"), fi=full.querySelector("img"); if(fi.src!==S.img) fi.src=S.img; full.classList.toggle("show",this.full);
+    board.classList.toggle("solved",S.solved);
+    board.style.gridTemplateColumns=`repeat(${S.cols},1fr)`; board.style.gridTemplateRows=`repeat(${S.rows},1fr)`;
+    const n=S.arr.length; if(board.children.length!==n){ board.innerHTML=""; for(let i=0;i<n;i++){ const d=document.createElement("div"); d.className="piece"; d.dataset.pos=i; board.appendChild(d);} }
+    const e=this.emptyPos(), showAll=S.solved||!S.started;
+    [...board.children].forEach((d,pos)=>{ const id=S.arr[pos], isE=(pos===e)&&!showAll;
+      d.classList.toggle("vide",isE);
+      if(isE){ d.style.backgroundImage="none"; d.innerHTML=""; } else this.paint(d,id);
+      d.classList.toggle("good",id===pos); d.classList.toggle("movable",!showAll&&!isE&&this.adjacent(pos,e));
+      d.classList.toggle("hintA",!!this.hint&&this.hint[0]===pos); d.classList.toggle("hintB",!!this.hint&&this.hint[1]===pos);
+      if(!isE){ d.innerHTML=(prefs.coords?`<span class="num co">${this.coord(id)}</span>`:""); }
+      else if(prefs.coords){ d.innerHTML=`<span class="vcoord">case ${this.coord(pos)}</span>`; } d.style.transition=""; d.style.transform=""; });
+    this.fit();
+    if(this.anim){ const {to,from}=this.anim; this.anim=null; const d=board.children[to], f=board.children[from];
+      if(d&&f){ const dx=f.offsetLeft-d.offsetLeft, dy=f.offsetTop-d.offsetTop; d.style.transform=`translate(${dx}px,${dy}px)`; void d.offsetWidth;
+        d.style.transition="transform .14s ease-out"; d.style.transform="translate(0,0)"; } }
+  },
+  coord(id){ return (Math.floor(id/this.S.cols)+1)+"."+(id%this.S.cols+1); },   // place d'origine : ligne.colonne
+  paint(d,id){ const S=this.S, c=id%S.cols, r=Math.floor(id/S.cols);
+    d.style.backgroundImage=`url(${S.img})`; d.style.backgroundSize=`${S.cols*100}% ${S.rows*100}%`;
+    d.style.backgroundPosition=`${S.cols>1?c/(S.cols-1)*100:0}% ${S.rows>1?r/(S.rows-1)*100:0}%`; },
+  fit(){ if(!this.body||!this.S.img) return; const wrap=this.body.querySelector("#pzWrap"), b=wrap&&wrap.querySelector(".pz-board"); if(!b) return;
+    const cw=wrap.clientWidth-12, ch=wrap.clientHeight-12, ar=this.S.iw/this.S.ih; if(cw<=0||ch<=0) return;
+    let w=cw, h=w/ar; if(h>ch){ h=ch; w=h*ar; } b.style.width=Math.floor(w)+"px"; b.style.height=Math.floor(h)+"px"; },
+
+  bindBoard(board){
+    board.addEventListener("pointerdown",e=>{
+      const p=e.target.closest(".piece"); if(!p) return; e.preventDefault();
+      if(!this.S.started||this.S.solved){ toast(this.S.solved?t("gagne"):t("pasPartie")); return; }
+      const from=+p.dataset.pos; if(from===this.emptyPos()) return;
+      const sx=e.clientX, sy=e.clientY; let ghost=null;
+      const mv=ev=>{ if(!ghost && Math.hypot(ev.clientX-sx,ev.clientY-sy)>8){ const r=p.getBoundingClientRect();
+          ghost=document.createElement("div"); ghost.className="ghost"; ghost.style.width=r.width+"px"; ghost.style.height=r.height+"px";
+          this.paint(ghost,this.S.arr[from]); document.body.appendChild(ghost); p.classList.add("dragging"); ghost._ox=sx-r.left; ghost._oy=sy-r.top; }
+        if(ghost){ ghost.style.left=(ev.clientX-ghost._ox)+"px"; ghost.style.top=(ev.clientY-ghost._oy)+"px"; } };
+      const up=ev=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); removeEventListener("pointercancel",up);
+        if(ghost){ ghost.remove(); p.classList.remove("dragging");
+          const tEl=document.elementFromPoint(ev.clientX,ev.clientY), tp=tEl&&tEl.closest(".pz-board .piece");
+          if(!tp || +tp.dataset.pos===from) return;
+          if(+tp.dataset.pos!==this.emptyPos()){ this.refuse(from); return; }   // pas de chevauchement : seule la case vide accepte
+          this.tryMove(from); return; }
+        this.tryMove(from); };
+      addEventListener("pointermove",mv); addEventListener("pointerup",up); addEventListener("pointercancel",up);
+    });
+  }
+};
+
+/* ================= Chargement d'image (copie conservée dans l'application) ================= */
+function loadImageFile(file){
+  if(!file) return; const fr=new FileReader();
+  fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const M=1400, k=Math.min(1,M/Math.max(im.width,im.height));
+      const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height); Puzzle.setImage(c.toDataURL("image/jpeg",.85),c.width,c.height); };
+    im.onerror=()=>toast("Image illisible."); im.src=fr.result; };
+  fr.readAsDataURL(file);
+}
+function exampleImage(){
+  const c=document.createElement("canvas"); c.width=1200; c.height=900; const g=c.getContext("2d");
+  const gr=g.createLinearGradient(0,0,1200,900); gr.addColorStop(0,"#ff9a3c"); gr.addColorStop(.5,"#e8456b"); gr.addColorStop(1,"#3b5bdb"); g.fillStyle=gr; g.fillRect(0,0,1200,900);
+  g.fillStyle="#ffe066"; g.beginPath(); g.arc(950,200,120,0,7); g.fill();
+  const cols=["#2b8a3e","#1c7ed6","#f08c00","#ae3ec9","#0ca678","#e03131"];
+  for(let i=0;i<26;i++){ g.globalAlpha=.55; g.fillStyle=cols[i%6]; g.beginPath(); g.arc((i*173)%1200,(i*97)%900+40,40+(i*13)%70,0,7); g.fill(); }
+  g.globalAlpha=1; g.fillStyle="#1b4332"; g.beginPath(); g.moveTo(0,900); g.lineTo(0,650); g.lineTo(300,520); g.lineTo(560,700); g.lineTo(850,540); g.lineTo(1200,690); g.lineTo(1200,900); g.fill();
+  g.fillStyle="#fff"; g.font="bold 110px Arial"; g.textAlign="center"; g.fillText("TASSO' Jeux",600,420);
+  g.font="bold 54px Arial"; g.fillText("Puzzle photo",600,500);
+  Puzzle.setImage(c.toDataURL("image/jpeg",.88),1200,900);
+}
+$("#fPhoto").onchange=e=>{ loadImageFile(e.target.files[0]); e.target.value=""; };
+$("#fGalerie").onchange=e=>{ loadImageFile(e.target.files[0]); e.target.value=""; };
+
+/* ================= Sauvegarde : exporter / importer ================= */
+function exporter(){
+  const data={application:APP.nom,version:APP.version,exporte_le:new Date().toISOString(),joueur:USER.name,prefs,puzzle:Puzzle.S,scores:US.get("scores",{})};
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download="TASSO-Jeux-"+sansAccent(USER.name).replace(/[^a-z0-9]+/g,"-")+"-"+new Date().toISOString().slice(0,10)+".json"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast("Sauvegarde exportée (dossier Téléchargements).");
+}
+$("#fImport").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; const fr=new FileReader();
+  fr.onload=async()=>{ try{ const d=JSON.parse(fr.result); if(d.application!==APP.nom) throw 0;
+      if(!(await confirmer("Importer",`<p>Remplacer la partie, les scores et l'affichage de <b>${esc(USER.name)}</b> par ceux de cette sauvegarde${d.joueur?` (joueur : ${esc(d.joueur)})`:""} ?</p>`))) return;
+      prefs=Object.assign(structuredClone(DEF_PREFS),d.prefs||{}); prefs.tb=Object.assign(structuredClone(DEF_PREFS.tb),prefs.tb||{}); savePrefs(); US.set("scores",d.scores||{}); Puzzle.S=Object.assign(Puzzle.blank(),d.puzzle||{}); Puzzle.save();
+      applyPrefs(); if(WM.wins.puzzle) Puzzle.build(); else Puzzle.open(); toast("Sauvegarde importée.");
+    }catch(x){ dialog("Importer","<p>Ce fichier n'est pas une sauvegarde de TASSO' Jeux.</p>"); } };
+  fr.readAsText(f); };
+
+/* ================= Sessions des joueurs ================= */
+/* SHA-256 en JavaScript pur (fonctionne hors ligne, même sans contexte sécurisé) */
+function sha256(str){
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const b=new TextEncoder().encode(str), l=b.length, n=((l+9+63)>>6)<<6, m=new Uint8Array(n); m.set(b); m[l]=0x80;
+  const dv=new DataView(m.buffer); dv.setUint32(n-4,l*8>>>0); dv.setUint32(n-8,Math.floor(l/0x20000000));
+  let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]; const w=new Uint32Array(64), r=(x,y)=>(x>>>y)|(x<<(32-y));
+  for(let o=0;o<n;o+=64){ for(let i=0;i<16;i++) w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){ const s0=r(w[i-15],7)^r(w[i-15],18)^(w[i-15]>>>3), s1=r(w[i-2],17)^r(w[i-2],19)^(w[i-2]>>>10); w[i]=(w[i-16]+s0+w[i-7]+s1)|0; }
+    let [a,bb,c,d,e,f,g,h]=H;
+    for(let i=0;i<64;i++){ const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+w[i])|0, t2=((r(a,2)^r(a,13)^r(a,22))+((a&bb)^(a&c)^(bb&c)))|0;
+      h=g; g=f; f=e; e=(d+t1)|0; d=c; c=bb; bb=a; a=(t1+t2)|0; }
+    H=H.map((v,i)=>(v+[a,bb,c,d,e,f,g,h][i])|0); }
+  return H.map(v=>(v>>>0).toString(16).padStart(8,"0")).join("");
+}
+function hashPin(salt,pin){ let h=salt+":"+pin; for(let i=0;i<2000;i++) h=sha256(h+salt); return h; }
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sansAccent=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const AVATARS=["😀","😎","🦁","🐯","🐼","🦊","🐸","🐵","⚽","🎮","🌟","👑","🚀","🌺","🎵","🦋"];
+const AUTOLOCK_MIN=15;
+
+let USER=null, LOCKED=false, lastActivity=Date.now();
+const users=()=>LS.get("users",[]);
+const saveUsers=u=>LS.set("users",u);
+const US={ get:(k,d)=>LS.get("u."+USER.id+"."+k,d), set:(k,v)=>LS.set("u."+USER.id+"."+k,v) };
+function setUserField(id,patch){ const u=users(), x=u.find(y=>y.id===id); if(x){ Object.assign(x,patch); saveUsers(u); } return x; }
+
+function showLogin(preselect){
+  const L=$("#login"); L.classList.add("show");
+  const list=users(); const box=L.querySelector(".lg-box");
+  if(!list.length){
+    box.innerHTML=`<h2>🎮 TASSO' Jeux</h2><p>Bienvenue ! Créez le premier joueur. Il sera <b>administrateur</b> : il pourra supprimer des joueurs et remettre à zéro un code oublié.</p>
+      <button class="btn pri" id="lgNew">➕ Créer le premier joueur</button>`;
+    box.querySelector("#lgNew").onclick=()=>createUser(true); return;
+  }
+  box.innerHTML=`<h2>🎮 TASSO' Jeux</h2><p>Qui joue ? Touchez votre nom.</p>
+    <div class="lg-users">${list.map(u=>`<button class="lg-u" data-id="${u.id}"><span class="av">${u.avatar}</span><span>${esc(u.name)}${u.admin?" <small>(admin)</small>":""}</span></button>`).join("")}</div>
+    <div class="lg-pin" hidden><div class="who"></div>
+      <input type="password" id="lgCode" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Code secret">
+      <div class="lg-err"></div>
+      <div class="lg-row"><button class="btn" id="lgBack">← Autre joueur</button><button class="btn pri" id="lgOk">Ouvrir ma session</button></div></div>
+    <button class="btn" id="lgNew">➕ Nouveau joueur</button>`;
+  box.querySelectorAll(".lg-u").forEach(b=>b.onclick=()=>pick(b.dataset.id));
+  box.querySelector("#lgNew").onclick=()=>createUser(false);
+  box.querySelector("#lgBack").onclick=()=>{ if(LOCKED){ changerJoueur(true); } else showLogin(); };
+  const pick=id=>{ const u=users().find(x=>x.id===id); if(!u) return;
+    box.querySelector(".lg-users").hidden=true; box.querySelector("#lgNew").hidden=true; const p=box.querySelector(".lg-pin"); p.hidden=false;
+    p.querySelector(".who").innerHTML=`<span class="av">${u.avatar}</span> ${esc(u.name)}${LOCKED?"<br><small>Session verrouillée</small>":""}`;
+    const inp=p.querySelector("#lgCode"); inp.value=""; setTimeout(()=>inp.focus(),50);
+    const go=()=>tryLogin(u.id,inp.value,p.querySelector(".lg-err"));
+    box.querySelector("#lgOk").onclick=go; inp.onkeydown=e=>{ if(e.key==="Enter") go(); }; };
+  if(preselect) pick(preselect);
+}
+function tryLogin(id,pin,err){
+  const u=users().find(x=>x.id===id); if(!u) return;
+  const now=Date.now();
+  if(u.lockUntil&&u.lockUntil>now){ err.textContent=`Trop d'essais. Réessayez dans ${Math.ceil((u.lockUntil-now)/1000)} s.`; return; }
+  if(hashPin(u.salt,pin)!==u.hash){
+    const fails=(u.fails||0)+1, patch={fails};
+    if(fails>=5){ patch.lockUntil=now+60000*Math.pow(2,Math.min(fails-5,5)); err.textContent=`Code incorrect. Session bloquée ${Math.round((patch.lockUntil-now)/60000)} min.`; }
+    else err.textContent=`Code incorrect (${fails}/5 essais).`;
+    setUserField(id,patch); $("#lgCode").value=""; return;
+  }
+  setUserField(id,{fails:0,lockUntil:0,lastLogin:new Date().toISOString()});
+  if(LOCKED && USER && USER.id===id){ LOCKED=false; $("#login").classList.remove("show"); lastActivity=Date.now(); toast("Session déverrouillée."); return; }
+  openSession(id);
+}
+function openSession(id){
+  USER=users().find(x=>x.id===id); LOCKED=false; LS.set("lastUser",id);
+  prefs=Object.assign(structuredClone(DEF_PREFS), US.get("prefs",{})); prefs.tb=Object.assign(structuredClone(DEF_PREFS.tb), prefs.tb||{});
+  Puzzle.load(); applyPrefs(); $("#login").classList.remove("show"); lastActivity=Date.now();
+  $("#userTag").textContent=USER.avatar+" "+USER.name;
+  document.querySelectorAll("[data-admin]").forEach(e=>e.hidden=!USER.admin);
+  toast("Bonjour "+USER.name+" !");
+  if(Puzzle.S.img && Puzzle.S.started && !Puzzle.S.solved) Puzzle.open();
+}
+function closeAllWindows(){ Object.keys(WM.wins).forEach(id=>{ WM.wins[id].el.remove(); delete WM.wins[id]; }); WM.renderTasks(); Puzzle.body=null; }
+function verrouiller(){ if(!USER) return; Puzzle.save(); LOCKED=true; $("#modal").classList.remove("show"); showLogin(USER.id); }
+async function changerJoueur(skipAsk){
+  if(!USER){ showLogin(); return; }
+  if(!skipAsk && Object.keys(WM.wins).length && !(await confirmer("Changer de joueur",`<p class="ni">Fermer la session de <b>${esc(USER.name)}</b> ? Les parties sont enregistrées et seront retrouvées à la prochaine connexion.</p>`))) return;
+  Puzzle.save(); closeAllWindows(); USER=null; LOCKED=false; $("#userTag").textContent=""; showLogin();
+}
+async function createUser(first){
+  const html=(msg,v={})=>`${msg?`<p class="ni" style="color:var(--danger)">${msg}</p>`:""}
+    <p class="ni"><label>Nom du joueur<br><input id="cuName" class="inp" maxlength="24" value="${esc(v.name||"")}"></label></p>
+    <p class="ni">Avatar</p><div class="avs">${AVATARS.map(a=>`<label><input type="radio" name="cuAv" value="${a}" ${a===(v.av||AVATARS[0])?"checked":""}><span>${a}</span></label>`).join("")}</div>
+    <p class="ni"><label>Code secret (4 à 8 chiffres)<br><input id="cuPin" class="inp" type="password" inputmode="numeric" maxlength="8"></label></p>
+    <p class="ni"><label>Confirmer le code<br><input id="cuPin2" class="inp" type="password" inputmode="numeric" maxlength="8"></label></p>
+    ${first?`<p class="ni"><small>Ce premier joueur est l'administrateur.</small></p>`:""}`;
+  let msg="", v={};
+  for(;;){
+    const ok=await dialog(first?"Premier joueur (administrateur)":"Nouveau joueur",html(msg,v),[{l:t("annuler"),v:false},{l:"Créer",v:true,pri:true}]);
+    if(!ok) return;
+    const name=$("#cuName").value.trim(), av=(document.querySelector('input[name="cuAv"]:checked')||{}).value||AVATARS[0], p1=$("#cuPin").value, p2=$("#cuPin2").value;
+    v={name,av};
+    if(name.length<2){ msg="Le nom doit avoir au moins 2 lettres."; continue; }
+    if(users().some(u=>sansAccent(u.name)===sansAccent(name))){ msg="Ce nom existe déjà."; continue; }
+    if(!/^\d{4,8}$/.test(p1)){ msg="Le code doit contenir 4 à 8 chiffres."; continue; }
+    if(p1!==p2){ msg="Les deux codes ne sont pas identiques."; continue; }
+    const salt=newId()+newId(), u={id:newId(),name,avatar:av,salt,hash:hashPin(salt,p1),admin:!!first||!users().length,created:new Date().toISOString(),fails:0,lockUntil:0};
+    const list=users(); list.push(u); saveUsers(list);
+    if(u.admin && list.length===1){ // reprise des données de la version sans sessions
+      ["puzzle","scores","prefs"].forEach(k=>{ const old=LS.get(k,null); if(old!==null){ LS.set("u."+u.id+"."+k,old); try{localStorage.removeItem("tassoJeux."+k);}catch(e){} } }); }
+    openSession(u.id); return;
+  }
+}
+async function monProfil(){
+  if(!USER) return; let msg="";
+  for(;;){
+    const r=await dialog("👤 Mon profil",`${msg?`<p class="ni" style="color:var(--danger)">${msg}</p>`:""}
+      <p class="ni"><label>Nom<br><input id="mpName" class="inp" maxlength="24" value="${esc(USER.name)}"></label></p>
+      <p class="ni">Avatar</p><div class="avs">${AVATARS.map(a=>`<label><input type="radio" name="mpAv" value="${a}" ${a===USER.avatar?"checked":""}><span>${a}</span></label>`).join("")}</div>
+      <p class="ni"><b>Changer le code secret</b> (laisser vide pour le garder)</p>
+      <p class="ni"><label>Code actuel<br><input id="mpOld" class="inp" type="password" inputmode="numeric" maxlength="8"></label></p>
+      <p class="ni"><label>Nouveau code (4 à 8 chiffres)<br><input id="mpNew" class="inp" type="password" inputmode="numeric" maxlength="8"></label></p>
+      <p class="ni"><small>La session se verrouille seule après ${AUTOLOCK_MIN} minutes sans activité.</small></p>`,
+      [{l:"🗑️ Supprimer ma session",v:"del"},{l:t("annuler"),v:false},{l:"Enregistrer",v:"ok",pri:true}]);
+    if(!r) return;
+    if(r==="del"){ await supprimerMoi(); return; }
+    const name=$("#mpName").value.trim(), av=(document.querySelector('input[name="mpAv"]:checked')||{}).value||USER.avatar, o=$("#mpOld").value, n=$("#mpNew").value;
+    if(name.length<2){ msg="Le nom doit avoir au moins 2 lettres."; continue; }
+    if(users().some(u=>u.id!==USER.id&&sansAccent(u.name)===sansAccent(name))){ msg="Ce nom existe déjà."; continue; }
+    const patch={name,avatar:av};
+    if(n||o){ if(hashPin(USER.salt,o)!==USER.hash){ msg="Le code actuel est incorrect."; continue; }
+      if(!/^\d{4,8}$/.test(n)){ msg="Le nouveau code doit contenir 4 à 8 chiffres."; continue; }
+      patch.salt=newId()+newId(); patch.hash=hashPin(patch.salt,n); }
+    USER=setUserField(USER.id,patch); $("#userTag").textContent=USER.avatar+" "+USER.name; toast("Profil enregistré."); return;
+  }
+}
+function effacerDonnees(id){ const pre="tassoJeux.u."+id+"."; Object.keys(localStorage).filter(k=>k.startsWith(pre)).forEach(k=>localStorage.removeItem(k)); }
+async function supprimerMoi(){
+  const others=users().filter(u=>u.id!==USER.id);
+  if(USER.admin && others.length && !others.some(u=>u.admin)){ dialog("Supprimer ma session","<p>Vous êtes le seul administrateur. Nommez d'abord un autre administrateur dans « Gérer les joueurs », ou supprimez les autres joueurs.</p>"); return; }
+  const ok=await dialog("Supprimer ma session",`<p class="ni">Toutes vos parties et vos scores seront effacés définitivement. Tapez votre code pour confirmer.</p>
+    <p class="ni"><input id="dmPin" class="inp" type="password" inputmode="numeric" maxlength="8"></p>`,[{l:t("annuler"),v:false},{l:"Supprimer",v:true,pri:true}]);
+  if(!ok) return;
+  if(hashPin(USER.salt,$("#dmPin").value)!==USER.hash){ dialog("Supprimer ma session","<p>Code incorrect : rien n'a été supprimé.</p>"); return; }
+  const id=USER.id; closeAllWindows(); effacerDonnees(id); saveUsers(users().filter(u=>u.id!==id)); USER=null; LOCKED=false; $("#userTag").textContent=""; showLogin(); toast("Session supprimée.");
+}
+async function gererJoueurs(){
+  if(!USER||!USER.admin) return;
+  const list=users();
+  const r=await dialog("👥 Gérer les joueurs",`<table><tr><th>Joueur</th><th>Dernière connexion</th><th>Actions</th></tr>${list.map(u=>`<tr><td>${u.avatar} ${esc(u.name)}${u.admin?" <small>(admin)</small>":""}${u.lockUntil>Date.now()?"<br><small>🔒 bloqué</small>":""}</td>
+    <td><small>${u.lastLogin?new Date(u.lastLogin).toLocaleString("fr-FR"):"—"}</small></td>
+    <td>${u.id===USER.id?"<small>vous</small>":`<button class="btn" onclick="document.getElementById('modal').dataset.g='pin:${u.id}';this.closest('.dlg').querySelector('.f .btn').click()">🔑 Code</button>
+      <button class="btn" onclick="document.getElementById('modal').dataset.g='adm:${u.id}';this.closest('.dlg').querySelector('.f .btn').click()">${u.admin?"Retirer admin":"Nommer admin"}</button>
+      <button class="btn" onclick="document.getElementById('modal').dataset.g='del:${u.id}';this.closest('.dlg').querySelector('.f .btn').click()">🗑️</button>`}</td></tr>`).join("")}</table>`,[{l:t("fermer"),v:0}]);
+  const g=$("#modal").dataset.g; delete $("#modal").dataset.g; if(!g) return;
+  const [op,id]=g.split(":"), u=list.find(x=>x.id===id); if(!u) return;
+  if(op==="pin"){ const ok=await dialog("Nouveau code pour "+u.name,`<p class="ni">Le joueur a oublié son code ? Donnez-lui un nouveau code (4 à 8 chiffres). Ses parties sont conservées.</p><p class="ni"><input id="gpPin" class="inp" type="password" inputmode="numeric" maxlength="8"></p>`,[{l:t("annuler"),v:false},{l:"Enregistrer",v:true,pri:true}]);
+    if(ok){ const p=$("#gpPin").value; if(!/^\d{4,8}$/.test(p)) toast("Code invalide : 4 à 8 chiffres."); else { const salt=newId()+newId(); setUserField(id,{salt,hash:hashPin(salt,p),fails:0,lockUntil:0}); toast("Code de "+u.name+" remplacé."); } } }
+  else if(op==="adm"){ setUserField(id,{admin:!u.admin}); toast(u.name+(u.admin?" n'est plus administrateur.":" est administrateur.")); }
+  else if(op==="del"){ if(await confirmer("Supprimer "+u.name,`<p class="ni">Supprimer définitivement la session de <b>${esc(u.name)}</b>, avec ses parties et ses scores ?</p>`)){ effacerDonnees(id); saveUsers(users().filter(x=>x.id!==id)); toast("Joueur supprimé."); } }
+  gererJoueurs();
+}
+function classement(){
+  const rows={};
+  users().forEach(u=>{ const sc=LS.get("u."+u.id+".scores",{}); Object.entries(sc).forEach(([k,s])=>{ const r=rows[k]||(rows[k]={});
+    if(!r.m||s.best_moves.moves<r.m.moves) r.m={...s.best_moves,who:u.avatar+" "+u.name};
+    if(!r.t||s.best_time.time<r.t.time) r.t={...s.best_time,who:u.avatar+" "+u.name}; }); });
+  const keys=Object.keys(rows).sort((a,b)=>{const[x1,y1]=a.split("x").map(Number),[x2,y2]=b.split("x").map(Number);return x1*y1-x2*y2;});
+  dialog("🏅 Classement des joueurs — Puzzle", keys.length?`<table><tr><th>Format</th><th>Moins de coups</th><th>Plus rapide</th></tr>${keys.map(k=>`<tr><td>${k.replace("x"," × ")}</td>
+    <td>${esc(rows[k].m.who)}<br><b>${rows[k].m.moves}</b> coups</td><td>${esc(rows[k].t.who)}<br><b>${fmtTime(rows[k].t.time)}</b></td></tr>`).join("")}</table>`:"<p class='ni'>Aucun puzzle terminé pour l'instant.</p>");
+}
+["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{ lastActivity=Date.now(); },true));
+setInterval(()=>{ if(USER&&!LOCKED&&Date.now()-lastActivity>AUTOLOCK_MIN*60000){ verrouiller(); toast("Session verrouillée après "+AUTOLOCK_MIN+" min sans activité."); } },30000);
+
+/* ================= Actions ================= */
+async function action(a){
+  const [k,v]=a.split(":");
+  switch(k){
+    case "photo": $("#fPhoto").click(); break;
+    case "galerie": $("#fGalerie").click(); break;
+    case "exemple": if(Puzzle.inProgress() && !(await confirmer("Nouvelle image","<p>Abandonner la partie en cours ?</p>"))) return; exampleImage(); break;
+    case "export": exporter(); break;
+    case "import": $("#fImport").click(); break;
+    case "quitter": quitter(); break;
+    case "accueil": WM.minimizeAll(); break;
+    case "puzzle": Puzzle.open(); break;
+    case "melanger": if(!WM.wins.puzzle) Puzzle.open(); Puzzle.shuffle(); break;
+    case "annuler": Puzzle.undo(); break;
+    case "retablir": Puzzle.redo(); break;
+    case "suggestion": Puzzle.suggest(); break;
+    case "jouerSugg": if(Puzzle.check()) Puzzle.playHint(); break;
+    case "resoudre": Puzzle.solve(); break;
+    case "voirImage": Puzzle.toggleFull(); break;
+    case "format": case "reglages": reglagesDialog(); break;
+    case "fmt": { if(!WM.wins.puzzle) Puzzle.open(); const [c,r]=v.split("x").map(Number); await Puzzle.setFormat(c,r,Puzzle.S.vide); applyPrefs(); break; }
+    case "vide": { if(!WM.wins.puzzle) Puzzle.open(); await Puzzle.setFormat(Puzzle.S.cols,Puzzle.S.rows,v); applyPrefs(); break; }
+    case "theme": prefs.theme=v; savePrefs(); applyPrefs(); break;
+    case "res": prefs.res=v; savePrefs(); applyPrefs(); break;
+    case "tb": prefs.tb[v].visible=!prefs.tb[v].visible; savePrefs(); applyPrefs(); if(!prefs.tb[v].visible) toast("Barre fermée : rouvrez-la dans Affichage › Barres d'outils."); break;
+    case "resetBarres": prefs.tb=structuredClone(DEF_PREFS.tb); prefs.menubar="top"; savePrefs(); applyPrefs(); break;
+    case "apercu": prefs.apercu=!prefs.apercu; savePrefs(); applyPrefs(); Puzzle.render(); break;
+    case "coords": prefs.coords=!prefs.coords; savePrefs(); applyPrefs(); Puzzle.render(); break;
+    case "pleinEcran": if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>toast("Plein écran non disponible.")); break;
+    case "scores": scoresDialog(); break;
+    case "classement": classement(); break;
+    case "profil": monProfil(); break;
+    case "verrouiller": verrouiller(); break;
+    case "changerJoueur": changerJoueur(); break;
+    case "joueurs": gererJoueurs(); break;
+    case "resetPrefs": if(await confirmer("Réinitialiser","<p>Revenir au thème, à la résolution et à la disposition d'origine ?</p>")){ const w=prefs.win; prefs=structuredClone(DEF_PREFS); savePrefs(); applyPrefs(); } break;
+    case "regles": reglesDialog(); break;
+    case "apropos": aproposDialog(); break;
+  }
+}
+async function reglagesDialog(){
+  if(!USER) return; const S=Puzzle.S;
+  const opts=n=>Array.from({length:9},(_,i)=>i+2).map(v=>`<option ${v===n?"selected":""}>${v}</option>`).join("");
+  const ok=await dialog("⚙️ Réglages du jeu en cours — Puzzle",`
+    <p class="ni"><b>Découpage</b></p>
+    <p class="ni" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label>${t("colonnes")} <select id="rgC">${opts(S.cols)}</select></label>
+      <label>${t("lignes")} <select id="rgR">${opts(S.rows)}</select></label></p>
+    <p class="ni"><label>Case vide <select id="rgV"><option value="bd" ${S.vide==="bd"?"selected":""}>en bas à droite</option><option value="hg" ${S.vide==="hg"?"selected":""}>en haut à gauche</option></select></label></p>
+    <p class="ni"><b>Affichage du jeu</b></p>
+    <p class="ni"><label><input type="checkbox" id="rgCo" ${prefs.coords?"checked":""}> Coordonnées des pièces (ligne.colonne)</label></p>
+    <p class="ni"><label><input type="checkbox" id="rgAp" ${prefs.apercu?"checked":""}> Miniature du modèle dans un coin</label></p>
+    <p class="ni"><b>Partie en cours</b></p>
+    <p class="ni">Format ${S.cols} × ${S.rows} (${S.cols*S.rows} cases dont une vide) — Suggestions utilisées : <b>${S.hints}</b>${S.started&&!S.solved?"":" — aucune partie en cours"}</p>
+    <p class="ni"><small>Changer le découpage ou la case vide recommence la partie.</small></p>`,
+    [{l:t("annuler"),v:false},{l:t("appliquer"),v:true,pri:true}]);
+  if(!ok) return;
+  const c=+$("#rgC").value, r=+$("#rgR").value, v=$("#rgV").value;
+  prefs.coords=$("#rgCo").checked; prefs.apercu=$("#rgAp").checked; savePrefs();
+  if(!WM.wins.puzzle) Puzzle.open();
+  await Puzzle.setFormat(c,r,v); applyPrefs(); Puzzle.render();
+}
+function scoresDialog(){
+  const sc=US.get("scores",{}), keys=Object.keys(sc).sort((a,b)=>{const[x1,y1]=a.split("x").map(Number),[x2,y2]=b.split("x").map(Number);return x1*y1-x2*y2;});
+  dialog("🏆 Mes meilleurs scores — "+USER.name, keys.length?`<table><tr><th>Format</th><th>Moins de coups</th><th>Plus rapide</th></tr>${keys.map(k=>{const s=sc[k];
+    return `<tr><td>${k.replace("x"," × ")}</td><td>${s.best_moves.moves} coups<br><small>${s.best_moves.date}</small></td><td>${fmtTime(s.best_time.time)}<br><small>${s.best_time.date}</small></td></tr>`;}).join("")}</table>`
+    :"<p class='ni'>Aucun puzzle terminé pour l'instant.</p>");
+}
+function reglesDialog(){
+  dialog("Comment jouer",`
+  <p>Chaque joueur a sa propre session, protégée par un code secret de 4 à 8 chiffres : ses parties, ses scores et ses réglages d'affichage ne sont visibles que par lui. 🔒 verrouille la session (elle se verrouille seule après ${AUTOLOCK_MIN} minutes sans activité), 🔁 change de joueur. Après 5 codes faux, la session est bloquée un moment. Un code oublié est remis à zéro par l'administrateur (Session › Gérer les joueurs).</p>
+  <p>Prenez une photo (📷) ou choisissez une image (🖼️). Elle est copiée dans l'application : vous pouvez supprimer l'original sans perdre la partie.</p>
+  <p>Le menu Réglages (ou le bouton ⚙️) regroupe tous les réglages du jeu en cours : découpage de 2 à 10 colonnes et de 2 à 10 lignes, position de la case vide, coordonnées et miniature.</p>
+  <p>Touchez « Mélanger » : une pièce est retirée et laisse une case vide. Seule une pièce qui touche la case vide (à gauche, à droite, au-dessus ou au-dessous) peut y glisser. Tout autre déplacement est refusé : aucune pièce ne peut en chevaucher une autre.</p>
+  <p>Pour jouer, touchez la pièce voisine ou glissez-la dans la case vide. ↶ annule le dernier glissement, ↷ le rétablit.</p>
+  <p>💡 encadre en jaune la pièce à faire glisser ; « Jouer ce coup » le fait pour vous. En suivant les suggestions, on arrive toujours au bout.</p>
+  <p>« 1.1 » affiche les coordonnées de chaque pièce : ligne puis colonne de sa place dans l'image de base (affichées en bas à droite de chaque pièce ; 1.1 = en haut à gauche, 1.2 = première ligne, deuxième colonne…). La case vide indique aussi sa position actuelle. Les coordonnées s'affichent en vert quand la pièce est à sa place.</p>
+  <p>👁️ « Voir l'image » affiche l'image de base en grand ; touchez-la pour revenir au jeu. 🔍 garde une miniature dans un coin. La partie est enregistrée en continu.</p>`);
+}
+function aproposDialog(){
+  dialog("À propos de "+APP.nom,`
+  <p class="ni"><b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br>Module disponible : Puzzle photo (taquin à case vide).<br>Sessions de joueurs protégées par code secret.</p>
+  <p class="ni"><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
+  <p class="ni"><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
+  <p class="ni"><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), dépôt TASSO-programmes, dossier jeux, publié avec GitHub Pages. Installable sur le téléphone et utilisable hors ligne.</p>
+  <p class="ni"><b>Licence :</b> à définir.</p>
+  <p class="ni"><b>Bibliothèques tierces :</b> aucune (HTML, CSS et JavaScript seuls). Fonctionne hors ligne.</p>`);
+}
+async function quitter(){
+  const open=Object.values(WM.wins).map(o=>o.title);
+  if(open.length && !(await confirmer("Quitter",`<p class="ni">Fenêtres encore ouvertes : <b>${open.map(esc).join(", ")}</b>.</p><p class="ni">La partie est enregistrée. Fermer toutes les fenêtres ?</p>`))) return;
+  Object.keys(WM.wins).forEach(id=>{ WM.wins[id].el.remove(); delete WM.wins[id]; }); WM.renderTasks(); toast("Vous pouvez fermer l'onglet ou l'application.");
+}
+addEventListener("beforeunload",e=>{ if(USER) Puzzle.save(); if(Object.keys(WM.wins).length){ e.preventDefault(); e.returnValue=""; } });
+
+/* Raccourcis clavier */
+addEventListener("keydown",e=>{
+  if($("#modal").classList.contains("show")||$("#login").classList.contains("show")||!USER) return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==="z"){ e.preventDefault(); Puzzle.undo(); }
+  else if((e.ctrlKey||e.metaKey)&&(k==="y"||(e.shiftKey&&k==="z"))){ e.preventDefault(); Puzzle.redo(); }
+  else if(k==="h"&&!e.ctrlKey){ Puzzle.suggest(); }
+  else if(k==="v"&&!e.ctrlKey){ Puzzle.toggleFull(); }
+  else if(k==="c"&&!e.ctrlKey){ action("coords"); }
+  else if(k==="l"&&!e.ctrlKey){ verrouiller(); }
+  else if(k==="escape"&&Puzzle.full){ Puzzle.toggleFull(false); }
+});
+
+/* ================= Démarrage ================= */
+applyI18n(); applyPrefs(); showLogin();
+</script>
+<script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
