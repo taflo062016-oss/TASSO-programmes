@@ -180,6 +180,23 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 .appname+.usertag{margin-left:0}
 .usertag:empty{display:none}
 [data-admin][hidden]{display:none}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6500}
+.pz-prog{height:6px;margin:0 var(--pad) 2px;background:var(--panel2);border-radius:3px;overflow:hidden;flex:none}
+.pz-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
+.pz-prog.full i{background:linear-gradient(90deg,#ffd400,#ff9a3c,#ffd400);background-size:200% 100%;animation:shine 1.2s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+.piece.placed{animation:placed .6s ease-out}
+@keyframes placed{0%{filter:brightness(1.9);box-shadow:inset 0 0 0 3px #ffd400}100%{filter:none;box-shadow:inset 0 0 0 0 transparent}}
+.pz-board.victoire{animation:victoire 1.6s ease-out}
+@keyframes victoire{0%{transform:scale(.96)}30%{transform:scale(1.03);box-shadow:0 0 0 4px #ffd400,0 0 40px 10px rgba(255,212,0,.7)}100%{transform:scale(1);box-shadow:0 0 0 3px var(--ok)}}
+.pz-pause{position:absolute;inset:0;z-index:15;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--panel);cursor:pointer;text-align:center}
+.pz-pause.show{display:flex}
+.pz-pause div{font-size:56px}
+.pz-pause span{color:var(--muted)}
+.stars{text-align:center;font-size:44px;color:#ffc107;letter-spacing:6px;text-shadow:0 2px 6px rgba(0,0,0,.25);animation:pop .6s ease-out}
+.stars span{color:var(--border)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.rec{color:var(--ok);font-weight:700}
 #toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--title);color:var(--title-fg);padding:8px 16px;border-radius:20px;z-index:7000;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 </style>
@@ -212,6 +229,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
     <div class="msep"></div>
     <button class="mi" data-act="suggestion">💡 <span data-i18n="a_suggestion">Suggérer un coup</span><span class="k">H</span></button>
     <button class="mi" data-act="jouerSugg">▶️ <span data-i18n="a_jouer">Jouer le coup suggéré</span></button>
+    <button class="mi" data-act="pause">⏸️ <span>Pause / reprendre</span><span class="k">P</span></button>
     <div class="msep"></div>
     <button class="mi" data-act="resoudre">✔️ <span data-i18n="a_resoudre">Abandonner et voir la solution</span></button>
   </div></div>
@@ -236,6 +254,9 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
     <div class="msep"></div>
     <button class="mi" data-act="coords"><span class="chk" data-chk="coords"></span><span data-i18n="a_coords">Coordonnées des pièces (ligne.colonne)</span><span class="k">C</span></button>
     <button class="mi" data-act="apercu"><span class="chk" data-chk="apercu"></span><span data-i18n="a_apercu">Miniature du modèle dans un coin</span></button>
+    <div class="msep"></div>
+    <button class="mi" data-act="sons"><span class="chk" data-chk="sons"></span>Sons et vibrations</button>
+    <button class="mi" data-act="effets"><span class="chk" data-chk="effets"></span>Paillettes et animations</button>
   </div></div>
   <div class="menu"><button class="mtitle" data-i18n="m_affichage">Affichage</button><div class="mdrop">
     <div class="mlabel" data-i18n="l_theme">Thème</div>
@@ -322,7 +343,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 <script>
 "use strict";
 /* ================= Infos logiciel ================= */
-const APP = {nom:"TASSO' Jeux", version:"1.4.0", date:"19/12/2026"};
+const APP = {nom:"TASSO' Jeux", version:"1.5.0", date:"19/12/2026"};
 
 /* ================= Traductions (français d'abord, anglais à venir) ================= */
 const I18N = { fr:{
@@ -348,7 +369,7 @@ const LS = {
   get(k,d){ try{ const v=localStorage.getItem("tassoJeux."+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem("tassoJeux."+k, JSON.stringify(v)); return true; }catch(e){ toast("⚠️ Mémoire du navigateur pleine : exportez une sauvegarde."); return false; } }
 };
-const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false,
+const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false, sons:true, effets:true,
   tb:{ tbFichier:{dock:"top",x:20,y:120,visible:true}, tbPartie:{dock:"top",x:20,y:180,visible:true} }, win:{} };
 let prefs = structuredClone(DEF_PREFS);
 function savePrefs(){ if(USER) US.set("prefs",prefs); }
@@ -490,6 +511,57 @@ const WM = {
       c.appendChild(b); }); }
 };
 
+/* ================= Effets : paillettes, confettis, feux d'artifice ================= */
+const FX = {
+  cv:null, ctx:null, parts:[], run:false,
+  init(){ if(this.cv) return; this.cv=document.createElement("canvas"); this.cv.id="fx"; document.body.appendChild(this.cv);
+    this.ctx=this.cv.getContext("2d"); const rs=()=>{ this.cv.width=innerWidth*devicePixelRatio; this.cv.height=innerHeight*devicePixelRatio; }; rs(); addEventListener("resize",rs); },
+  on(){ return prefs.effets!==false && !matchMedia("(prefers-reduced-motion: reduce)").matches; },
+  add(p){ this.parts.push(p); if(!this.run){ this.run=true; requestAnimationFrame(t=>this.loop(t)); } },
+  // petites paillettes quand une pièce tombe à sa place
+  burst(x,y,n=16,cols=["#ffd400","#fff3a0","#ffffff","#ffb703"]){ if(!this.on()) return; this.init();
+    for(let i=0;i<n;i++){ const a=Math.random()*Math.PI*2, v=1.5+Math.random()*3.5;
+      this.add({k:"spark",x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:.05,life:40+Math.random()*25,age:0,s:2+Math.random()*2.5,c:cols[i%cols.length]}); } },
+  // paillettes scintillantes sur l'image terminée
+  glitter(rect,n=70){ if(!this.on()) return; this.init();
+    for(let i=0;i<n;i++) this.add({k:"star",x:rect.left+Math.random()*rect.width,y:rect.top+Math.random()*rect.height,vx:0,vy:-.2-Math.random()*.4,g:0,
+      life:90+Math.random()*90,age:-Math.random()*60,s:3+Math.random()*5,c:["#ffd400","#ffffff","#ffe58a"][i%3]}); },
+  confetti(n=220){ if(!this.on()) return; this.init(); const cols=["#e8456b","#ffd400","#1aa34a","#1f6fd1","#ae3ec9","#ff9a3c","#0ca678","#ffffff"];
+    for(let i=0;i<n;i++) this.add({k:"conf",x:Math.random()*innerWidth,y:-20-Math.random()*innerHeight*.6,vx:-1.5+Math.random()*3,vy:1.5+Math.random()*3,g:.03,
+      life:260+Math.random()*120,age:0,w:6+Math.random()*6,h:3+Math.random()*5,r:Math.random()*6,vr:-.2+Math.random()*.4,c:cols[i%cols.length]}); },
+  fireworks(k=6){ if(!this.on()) return; for(let i=0;i<k;i++) setTimeout(()=>{ const cols=[["#ffd400","#fff"],["#e8456b","#ffd1dc"],["#4c9bff","#fff"],["#1aa34a","#c8f7d0"],["#ae3ec9","#f3d1ff"]][i%5];
+      this.burst(innerWidth*(.15+Math.random()*.7), innerHeight*(.12+Math.random()*.4), 46, cols); SND.pop(); }, i*380); },
+  celebrate(rect){ this.confetti(); this.fireworks(); if(rect) this.glitter(rect); },
+  loop(){ const c=this.ctx, d=devicePixelRatio; c.setTransform(d,0,0,d,0,0); c.clearRect(0,0,innerWidth,innerHeight);
+    this.parts=this.parts.filter(p=>{ p.age++; if(p.age<0) return true; p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; if(p.k==="spark"){ p.vx*=.97; p.vy*=.97; }
+      const f=1-p.age/p.life; if(f<=0||p.y>innerHeight+30) return false;
+      c.globalAlpha=Math.min(1,f*1.5); c.fillStyle=p.c;
+      if(p.k==="conf"){ p.r+=p.vr; c.save(); c.translate(p.x,p.y); c.rotate(p.r); c.scale(1,Math.abs(Math.cos(p.age*.12))); c.fillRect(-p.w/2,-p.h/2,p.w,p.h); c.restore(); }
+      else if(p.k==="star"){ const s=p.s*(.5+.5*Math.abs(Math.sin(p.age*.15))); c.beginPath();
+        for(let i=0;i<8;i++){ const rr=i%2?s*.28:s, a=i*Math.PI/4; c.lineTo(p.x+Math.cos(a)*rr,p.y+Math.sin(a)*rr); } c.fill(); }
+      else { c.beginPath(); c.arc(p.x,p.y,p.s*f+.5,0,7); c.fill(); }
+      return true; });
+    c.globalAlpha=1;
+    if(this.parts.length) requestAnimationFrame(()=>this.loop()); else { this.run=false; c.clearRect(0,0,innerWidth,innerHeight); } }
+};
+/* ================= Sons (créés par l'application, sans fichier ni Internet) ================= */
+const SND = {
+  ac:null,
+  on(){ return prefs.sons!==false; },
+  ctx(){ if(!this.ac){ try{ this.ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } } if(this.ac.state==="suspended") this.ac.resume(); return this.ac; },
+  tone(f,dur,type="sine",vol=.15,when=0,f2){ if(!this.on()) return; const a=this.ctx(); if(!a) return; const t0=a.currentTime+when, o=a.createOscillator(), g=a.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+    g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+.01); g.gain.exponentialRampToValueAtTime(.0005,t0+dur);
+    o.connect(g).connect(a.destination); o.start(t0); o.stop(t0+dur+.02); },
+  slide(){ this.tone(520,.07,"triangle",.12,0,300); },
+  place(){ this.tone(1046,.12,"sine",.13); this.tone(1568,.22,"sine",.11,.07); },
+  refuse(){ this.tone(150,.16,"square",.07); if(prefs.sons!==false&&navigator.vibrate) navigator.vibrate(60); },
+  hint(){ this.tone(784,.12,"sine",.1); this.tone(988,.16,"sine",.1,.09); },
+  pop(){ this.tone(300+Math.random()*500,.25,"triangle",.06,0,80); },
+  win(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,.22,"triangle",.14,i*.13)); [523,659,784,1046].forEach(f=>this.tone(f,.9,"sine",.07,.6));
+    if(prefs.sons!==false&&navigator.vibrate) navigator.vibrate([80,60,80,60,160]); }
+};
+
 /* ================= Jeu : Puzzle photo (taquin à case vide) ================= */
 const Puzzle = {
   S:null, body:null, hint:null, timer:null, anim:null, full:false,
@@ -521,10 +593,12 @@ const Puzzle = {
         <span>${t("coups")} : <b id="pzMoves">0</b></span><span>${t("temps")} : <b id="pzTime">0:00</b></span>
         <span>${t("places")} : <b id="pzGood">0/0</b></span>
       </div>
+      <div class="pz-prog" title="Progression"><i id="pzBar"></i></div>
       <div class="pz-msg" id="pzMsg"></div>
       <div class="pz-wrap" id="pzWrap"></div>
       <div class="pz-btns">
         <button class="btn ib pri" data-act="melanger" title="${t("a_melanger")}">🔀</button>
+        <button class="btn ib" data-act="pause" id="pzP" title="Pause">⏸️</button>
         <button class="btn ib" data-act="annuler" id="pzU" title="${t("a_annuler")}">↶</button>
         <button class="btn ib" data-act="retablir" id="pzRe" title="${t("a_retablir")}">↷</button>
         <button class="btn ib" data-act="suggestion" title="${t("a_suggestion")}">💡</button>
@@ -556,6 +630,7 @@ const Puzzle = {
     for(let k=0;k<steps;k++){ const nb=this.neighbors(e).filter(p=>p!==prev); const p=nb[Math.floor(Math.random()*nb.length)];
       [a[e],a[p]]=[a[p],a[e]]; prev=e; e=p; this.trailPush(trail,e); }
     if(a.every((v,i)=>v===i)) return this.shuffle();
+    this.paused=false;
     Object.assign(this.S,{arr:a,trail,moves:0,elapsed:0,hints:0,started:true,solved:false,undo:[],redo:[]});
     this.hint=null; this.full=false; this.save(); this.render();
     this.msg("Partie lancée : touchez une pièce voisine de la case vide (ou glissez-la dedans).");
@@ -564,6 +639,7 @@ const Puzzle = {
 
   // Déplacer la pièce située en « pos » vers la case vide (seul mouvement autorisé)
   tryMove(pos){
+    if(this.paused){ this.togglePause(false); return false; }
     if(!this.S.started||this.S.solved){ toast(this.S.solved?t("gagne"):t("pasPartie")); return false; }
     const e=this.emptyPos();
     if(pos===e) return false;
@@ -572,7 +648,7 @@ const Puzzle = {
   },
   refuse(pos){ const d=this.body&&this.body.querySelector(`.piece[data-pos="${pos}"]`);
     if(d){ d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake"); }
-    toast(`Refusé : la pièce ${this.coord(this.S.arr[pos])} ne touche pas la case vide.`); },
+    SND.refuse(); toast(`Refusé : la pièce ${this.coord(this.S.arr[pos])} ne touche pas la case vide.`); },
   slide(pos,mode){ // la pièce en pos glisse dans la case vide
     const S=this.S, e=this.emptyPos();
     [S.arr[e],S.arr[pos]]=[S.arr[pos],S.arr[e]];
@@ -582,11 +658,17 @@ const Puzzle = {
     else { S.undo.push(e); S.moves++; }
     this.anim={to:e,from:pos}; this.hint=null; this.msg("");
     this.save(); this.render();
-    if(S.started && S.arr.every((v,i)=>v===i)) this.win();
+    const fini=S.started && S.arr.every((v,i)=>v===i);
+    if(mode!=="undo" && !fini){
+      if(S.arr[e]===e){ SND.place(); const d=this.body&&this.body.querySelector(`.piece[data-pos="${e}"]`);
+        if(d){ d.classList.remove("placed"); void d.offsetWidth; d.classList.add("placed"); setTimeout(()=>{ const r=d.getBoundingClientRect(); FX.burst(r.left+r.width/2,r.top+r.height/2); },140); } }
+      else SND.slide();
+    } else if(!fini) SND.slide();
+    if(fini) this.win();
   },
   undo(){ if(!this.check()) return; const p=this.S.undo.pop(); if(p===undefined){ toast(t("rienAnnuler")); return; } this.slide(p,"undo"); },
   redo(){ if(!this.check()) return; const p=this.S.redo.pop(); if(p===undefined){ toast(t("rienRetablir")); return; } this.slide(p,"redo"); },
-  check(){ if(!this.S.started||this.S.solved){ toast(this.S.solved?t("gagne"):t("pasPartie")); return false; } return true; },
+  check(){ if(this.paused){ toast("Partie en pause : touchez ▶️ pour reprendre."); return false; } if(!this.S.started||this.S.solved){ toast(this.S.solved?t("gagne"):t("pasPartie")); return false; } return true; },
 
   /* Suggestion : recherche du chemin le plus court (petits formats), sinon chemin de retour garanti */
   search(){
@@ -613,7 +695,7 @@ const Puzzle = {
     if(path && (path.length < tr.length-1 || tr.length<2)){ pos=path[0]; len=path.length; }
     else { pos=tr[tr.length-2]; len=tr.length-1; }
     if(pos===undefined) return;
-    this.hint=[pos,this.emptyPos()]; this.S.hints++; this.save(); this.render();
+    this.hint=[pos,this.emptyPos()]; this.S.hints++; this.save(); this.render(); SND.hint();
     this.msg(`💡 Faites glisser la pièce ${this.coord(this.S.arr[pos])} (encadrée en jaune) dans la case vide. Encore environ ${len} coup${len>1?"s":""} pour finir en suivant les suggestions.`,true);
   },
   playHint(){ if(!this.hint) this.suggest(); if(this.hint) this.slide(this.hint[0],"jeu"); },
@@ -622,20 +704,32 @@ const Puzzle = {
     if(!(await confirmer("Abandonner","<p>Afficher la solution ? La partie ne sera pas comptée dans les scores.</p>"))) return;
     Object.assign(this.S,{arr:[...Array(this.n()).keys()],trail:[],solved:true,started:false,undo:[],redo:[]}); this.save(); this.render(); this.msg("Solution affichée."); },
 
+  stars(){ const h=this.S.hints; return h===0?3:(h<=3?2:1); },
   win(){
-    const S=this.S; S.solved=true; this.save(); this.render();
+    const S=this.S; S.solved=true; this.paused=false; this.save(); this.render();
     const key=S.cols+"x"+S.rows, sc=US.get("scores",{}), old=sc[key]; let rec=[];
-    const cur={moves:S.moves,time:Math.floor(S.elapsed),hints:S.hints,date:new Date().toLocaleDateString("fr-FR")};
-    if(!old){ sc[key]={best_moves:cur,best_time:cur}; rec.push("premier score pour ce format"); }
-    else { if(cur.moves<old.best_moves.moves){ old.best_moves=cur; rec.push("record de coups"); } if(cur.time<old.best_time.time){ old.best_time=cur; rec.push("record de temps"); } }
+    const st=this.stars(), cur={moves:S.moves,time:Math.floor(S.elapsed),hints:S.hints,stars:st,date:new Date().toLocaleDateString("fr-FR")};
+    if(!old){ sc[key]={best_moves:cur,best_time:cur,wins:1}; rec.push("premier score pour ce format"); }
+    else { old.wins=(old.wins||1)+1; if(cur.moves<old.best_moves.moves){ old.best_moves=cur; rec.push("record de coups"); } if(cur.time<old.best_time.time){ old.best_time=cur; rec.push("record de temps"); } }
     US.set("scores",sc);
     this.msg("🎉 "+t("gagne"));
-    const html=`<p class="ni">Format <b>${S.cols} × ${S.rows}</b> (${S.cols*S.rows} cases)</p>
+    // fête : l'image se complète, brille, puis paillettes, confettis et feux d'artifice
+    const board=this.body&&this.body.querySelector(".pz-board");
+    if(board){ board.classList.remove("victoire"); void board.offsetWidth; board.classList.add("victoire"); }
+    SND.win(); setTimeout(()=>FX.celebrate(board&&board.getBoundingClientRect()),250);
+    const [nc,nr]=this.harder(), etoiles=`<div class="stars">${"★".repeat(st)}<span>${"★".repeat(3-st)}</span></div>`;
+    const bravo=["Magnifique !","Excellent travail !","Quel talent !","Superbe partie !"][Math.floor(Math.random()*4)];
+    const html=`${etoiles}<p class="ni" style="text-align:center;font-size:1.15em"><b>${bravo}</b> ${esc(USER?USER.name:"")}</p>
+      <p class="ni">Format <b>${S.cols} × ${S.rows}</b> (${S.cols*S.rows} cases)</p>
       <p class="ni">Coups : <b>${S.moves}</b> — Temps : <b>${fmtTime(S.elapsed)}</b> — Suggestions : <b>${S.hints}</b></p>
-      ${rec.length?`<p class="ni">🏆 Nouveau : ${rec.join(", ")} !</p>`:""}`;
-    setTimeout(()=>dialog("🎉 "+t("gagne"),html,[{l:t("fermer"),v:0},{l:"🔀 Rejouer",v:1,pri:true}]).then(v=>{ if(v) this.shuffle(); }),450);
+      <p class="ni"><small>★★★ sans suggestion, ★★ avec 1 à 3 suggestions, ★ au-delà.</small></p>
+      ${rec.length?`<p class="ni rec">🏆 Nouveau : ${rec.join(", ")} !</p>`:""}`;
+    const btns=[{l:t("fermer"),v:0},{l:"🔀 Rejouer",v:1}]; if(nc) btns.push({l:`⬆️ Plus difficile (${nc} × ${nr})`,v:2,pri:true}); else btns[1].pri=true;
+    setTimeout(()=>dialog("🎉 "+t("gagne"),html,btns).then(async v=>{ if(v===1) this.shuffle(); else if(v===2){ await this.setFormat(nc,nr,S.vide); applyPrefs(); this.shuffle(); } }),1400);
   },
-
+  harder(){ const {cols:c,rows:r}=this.S; if(c>=10&&r>=10) return []; return c<=r ? [Math.min(10,c+1),r] : [c,Math.min(10,r+1)]; },
+  togglePause(force){ const S=this.S; if(!S||!S.started||S.solved){ if(force!==false) toast(t("pasPartie")); return; }
+    this.paused = force===undefined ? !this.paused : force; this.render(); toast(this.paused?"⏸️ Partie en pause : le chrono est arrêté.":"▶️ La partie reprend."); },
   toggleFull(force){ if(!this.S.img){ toast(t("noimg_t")); return; } if(!WM.wins.puzzle) this.open();
     this.full = force===undefined ? !this.full : force; this.render(); },
 
@@ -643,12 +737,15 @@ const Puzzle = {
     if(withBtn){ const b=document.createElement("button"); b.className="btn"; b.textContent="▶️ Jouer ce coup"; b.onclick=()=>this.playHint(); e.appendChild(b); } },
 
   runTimer(){ clearInterval(this.timer); this.timer=setInterval(()=>{
-      if(USER&&!LOCKED&&this.S&&this.S.started&&!this.S.solved&&!document.hidden&&WM.wins.puzzle&&!WM.wins.puzzle.el.classList.contains("mini")){
+      if(USER&&!LOCKED&&!this.paused&&this.S&&this.S.started&&!this.S.solved&&!document.hidden&&WM.wins.puzzle&&!WM.wins.puzzle.el.classList.contains("mini")){
         this.S.elapsed++; const e=$("#pzTime"); if(e) e.textContent=fmtTime(this.S.elapsed); if(this.S.elapsed%5===0) this.save(); } },1000); },
 
   render(){
     if(!this.body) return; const S=this.S, wrap=this.body.querySelector("#pzWrap");
     $("#pzMoves").textContent=S.moves; $("#pzTime").textContent=fmtTime(S.elapsed);
+    { const vd=this.videId(), ok=S.arr.filter((v,i)=>v===i&&v!==vd).length, tot=Math.max(1,S.arr.length-1), bar=this.body.querySelector("#pzBar");
+      if(bar){ bar.style.width=(S.solved?100:Math.round(ok/tot*100))+"%"; bar.parentElement.classList.toggle("full",!!S.solved); } }
+    { const pb=this.body.querySelector("#pzP"); if(pb){ pb.textContent=this.paused?"▶️":"⏸️"; pb.title=this.paused?"Reprendre":"Pause"; pb.disabled=!S.started||S.solved; pb.classList.toggle("on",!!this.paused); } }
     const vid=this.videId(), good=S.arr.filter((v,i)=>v===i&&v!==vid).length; $("#pzGood").textContent=`${good}/${S.arr.length-1}`;
     const pu=this.body.querySelector("#pzU"), pr=this.body.querySelector("#pzRe"), ps=this.body.querySelector("#pzSee");
     if(pu) pu.disabled=!S.undo.length||!S.started||S.solved; if(pr) pr.disabled=!S.redo.length||!S.started||S.solved;
@@ -660,6 +757,8 @@ const Puzzle = {
     if(!board){ wrap.innerHTML=`<div class="pz-board"></div><img class="pz-prev" alt="Miniature"><div class="pz-full"><img alt="Image de base"><span>Image de base — touchez pour revenir au jeu</span></div>`;
       board=wrap.querySelector(".pz-board"); this.bindBoard(board); wrap.querySelector(".pz-full").onclick=()=>this.toggleFull(false); }
     const prev=wrap.querySelector(".pz-prev"); if(prev.src!==S.img) prev.src=S.img; prev.classList.toggle("show",!!prefs.apercu&&!this.full);
+    let pz=wrap.querySelector(".pz-pause"); if(!pz){ pz=document.createElement("div"); pz.className="pz-pause"; pz.innerHTML="<div>⏸️</div><b>Partie en pause</b><span>Touchez pour reprendre</span>"; pz.onclick=()=>this.togglePause(false); wrap.appendChild(pz); }
+    pz.classList.toggle("show",!!this.paused);
     const full=wrap.querySelector(".pz-full"), fi=full.querySelector("img"); if(fi.src!==S.img) fi.src=S.img; full.classList.toggle("show",this.full);
     board.classList.toggle("solved",S.solved);
     board.style.gridTemplateColumns=`repeat(${S.cols},1fr)`; board.style.gridTemplateRows=`repeat(${S.rows},1fr)`;
@@ -932,6 +1031,9 @@ async function action(a){
     case "jouerSugg": if(Puzzle.check()) Puzzle.playHint(); break;
     case "resoudre": Puzzle.solve(); break;
     case "voirImage": Puzzle.toggleFull(); break;
+    case "pause": Puzzle.togglePause(); break;
+    case "sons": prefs.sons=!prefs.sons; savePrefs(); applyPrefs(); if(prefs.sons) SND.place(); break;
+    case "effets": prefs.effets=!prefs.effets; savePrefs(); applyPrefs(); if(prefs.effets) FX.confetti(60); break;
     case "format": case "reglages": reglagesDialog(); break;
     case "fmt": { if(!WM.wins.puzzle) Puzzle.open(); const [c,r]=v.split("x").map(Number); await Puzzle.setFormat(c,r,Puzzle.S.vide); applyPrefs(); break; }
     case "vide": { if(!WM.wins.puzzle) Puzzle.open(); await Puzzle.setFormat(Puzzle.S.cols,Puzzle.S.rows,v); applyPrefs(); break; }
@@ -965,13 +1067,15 @@ async function reglagesDialog(){
     <p class="ni"><b>Affichage du jeu</b></p>
     <p class="ni"><label><input type="checkbox" id="rgCo" ${prefs.coords?"checked":""}> Coordonnées des pièces (ligne.colonne)</label></p>
     <p class="ni"><label><input type="checkbox" id="rgAp" ${prefs.apercu?"checked":""}> Miniature du modèle dans un coin</label></p>
+    <p class="ni"><label><input type="checkbox" id="rgSo" ${prefs.sons!==false?"checked":""}> Sons et vibrations</label></p>
+    <p class="ni"><label><input type="checkbox" id="rgFx" ${prefs.effets!==false?"checked":""}> Paillettes et animations</label></p>
     <p class="ni"><b>Partie en cours</b></p>
     <p class="ni">Format ${S.cols} × ${S.rows} (${S.cols*S.rows} cases dont une vide) — Suggestions utilisées : <b>${S.hints}</b>${S.started&&!S.solved?"":" — aucune partie en cours"}</p>
     <p class="ni"><small>Changer le découpage ou la case vide recommence la partie.</small></p>`,
     [{l:t("annuler"),v:false},{l:t("appliquer"),v:true,pri:true}]);
   if(!ok) return;
   const c=+$("#rgC").value, r=+$("#rgR").value, v=$("#rgV").value;
-  prefs.coords=$("#rgCo").checked; prefs.apercu=$("#rgAp").checked; savePrefs();
+  prefs.coords=$("#rgCo").checked; prefs.apercu=$("#rgAp").checked; prefs.sons=$("#rgSo").checked; prefs.effets=$("#rgFx").checked; savePrefs();
   if(!WM.wins.puzzle) Puzzle.open();
   await Puzzle.setFormat(c,r,v); applyPrefs(); Puzzle.render();
 }
@@ -990,6 +1094,7 @@ function reglesDialog(){
   <p>Pour jouer, touchez la pièce voisine ou glissez-la dans la case vide. ↶ annule le dernier glissement, ↷ le rétablit.</p>
   <p>💡 encadre en jaune la pièce à faire glisser ; « Jouer ce coup » le fait pour vous. En suivant les suggestions, on arrive toujours au bout.</p>
   <p>« 1.1 » affiche les coordonnées de chaque pièce : ligne puis colonne de sa place dans l'image de base (affichées en bas à droite de chaque pièce ; 1.1 = en haut à gauche, 1.2 = première ligne, deuxième colonne…). La case vide indique aussi sa position actuelle. Les coordonnées s'affichent en vert quand la pièce est à sa place.</p>
+  <p>Quand une pièce tombe à sa place, elle brille et lance des paillettes. La barre sous le score montre la progression. À la fin : image complète qui brille, confettis, feux d'artifice, étoiles (★★★ sans suggestion) et proposition de passer à un format plus difficile. ⏸️ met la partie en pause et cache l'image (touche P). Sons, vibrations et paillettes se coupent dans Réglages.</p>
   <p>👁️ « Voir l'image » affiche l'image de base en grand ; touchez-la pour revenir au jeu. 🔍 garde une miniature dans un coin. La partie est enregistrée en continu.</p>`);
 }
 function aproposDialog(){
@@ -1018,6 +1123,7 @@ addEventListener("keydown",e=>{
   else if(k==="v"&&!e.ctrlKey){ Puzzle.toggleFull(); }
   else if(k==="c"&&!e.ctrlKey){ action("coords"); }
   else if(k==="l"&&!e.ctrlKey){ verrouiller(); }
+  else if(k==="p"&&!e.ctrlKey){ Puzzle.togglePause(); }
   else if(k==="escape"&&Puzzle.full){ Puzzle.toggleFull(false); }
 });
 
