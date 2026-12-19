@@ -170,6 +170,11 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 .lg-pin .who{font-weight:600;font-size:1.1em}
 .lg-err{color:var(--danger);min-height:1.2em;font-size:.9em}
 .lg-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.lg-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:480px;width:100%}
+.lg-ver{font-size:.85em;color:var(--muted);text-align:center;line-height:1.5}
+.lg-ver.new span{color:var(--ok);font-weight:700}
+.lg-ver .btn{height:calc(var(--btn) * .8);margin-top:4px}
+.appver{font-weight:400;opacity:.8;margin-left:2px}
 #lgCode,.inp{height:var(--btn);border:1px solid var(--border);border-radius:6px;padding:0 10px;font:inherit;background:var(--panel);color:var(--fg);width:100%;max-width:260px}
 #lgCode{text-align:center;font-size:1.3em;letter-spacing:.3em}
 .avs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
@@ -305,9 +310,10 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
   </div></div>
   <div class="menu"><button class="mtitle" data-i18n="m_aide">Aide</button><div class="mdrop">
     <button class="mi" data-act="regles">❓ <span data-i18n="a_regles">Comment jouer</span></button>
+    <button class="mi" data-act="majs">🔄 <span data-i18n="a_majs">Rechercher les mises à jour</span></button>
     <button class="mi" data-act="apropos">ℹ️ <span data-i18n="a_apropos">À propos</span></button>
   </div></div>
-  <span class="appname">TASSO' Jeux</span><button class="usertag" id="userTag" data-act="profil" title="Mon profil"></button>
+  <span class="appname">TASSO' Jeux <small id="appVer" class="appver"></small></span><button class="usertag" id="userTag" data-act="profil" title="Mon profil"></button>
 </div>
 
 <!-- ===== Barres d'outils ===== -->
@@ -348,7 +354,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 </div>
 <div id="taskbar"><button class="task" data-act="accueil">🏠 <span data-i18n="a_accueil">Accueil</span></button><span id="tasks"></span></div>
 
-<div id="login"><div class="lg-box"></div></div>
+<div id="login"><div class="lg-wrap"><div class="lg-box"></div><div class="lg-ver" id="lgVer"></div></div></div>
 <div id="modal"></div>
 <div id="toast"></div>
 <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
@@ -358,7 +364,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 <script>
 "use strict";
 /* ================= Infos logiciel ================= */
-const APP = {nom:"TASSO' Jeux", version:"1.6.0", date:"19/12/2026"};
+const APP = {nom:"TASSO' Jeux", version:"1.7.0", date:"19/12/2026", notes:"affichage de la version à l'ouverture et recherche automatique des mises à jour en ligne."};
 
 /* ================= Traductions (français d'abord, anglais à venir) ================= */
 const I18N = { fr:{
@@ -368,7 +374,7 @@ const I18N = { fr:{
   a_melanger:"Mélanger", a_annuler:"Annuler le déplacement", a_retablir:"Rétablir", a_suggestion:"Suggérer un coup", a_jouer:"Jouer le coup suggéré",
   a_format:"Format de découpage…", a_resoudre:"Abandonner et voir la solution", l_theme:"Thème", l_res:"Résolution", l_barres:"Barres d'outils",
   a_apercu:"Miniature du modèle dans un coin", a_voir:"Prévisualiser l'image de base", a_coords:"Coordonnées des pièces (ligne.colonne)", a_plein:"Plein écran", a_scores:"Mes meilleurs scores", a_resetPrefs:"Réinitialiser l'affichage",
-  a_regles:"Comment jouer", a_apropos:"À propos", home_sub:"Choisissez un jeu pour commencer.",
+  a_regles:"Comment jouer", a_apropos:"À propos", a_majs:"Rechercher les mises à jour", home_sub:"Choisissez un jeu pour commencer.",
   colonnes:"Colonnes", lignes:"Lignes", appliquer:"Appliquer", coups:"Coups", temps:"Temps", places:"Bien placées", sugg:"Suggestions",
   noimg_t:"Aucune image pour l'instant", noimg_p:"Prenez une photo ou choisissez une image : elle sera découpée selon le format choisi.",
   pret:"Image prête. Appuyez sur « Mélanger » pour commencer.", gagne:"Bravo ! Puzzle terminé.",
@@ -1002,7 +1008,7 @@ function openSession(id){
   Puzzle.load(); applyPrefs(); $("#login").classList.remove("show"); lastActivity=Date.now();
   $("#userTag").textContent=USER.avatar+" "+USER.name;
   document.querySelectorAll("[data-admin]").forEach(e=>e.hidden=!USER.admin);
-  toast("Bonjour "+USER.name+" !");
+  toast("Bonjour "+USER.name+" ! — "+APP.nom+" "+APP.version);
   if(Puzzle.S.img && Puzzle.S.started && !Puzzle.S.solved) Puzzle.open();
 }
 function closeAllWindows(){ Object.keys(WM.wins).forEach(id=>{ WM.wins[id].el.remove(); delete WM.wins[id]; }); WM.renderTasks(); Puzzle.body=null; }
@@ -1097,6 +1103,46 @@ function classement(){
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{ lastActivity=Date.now(); },true));
 setInterval(()=>{ if(USER&&!LOCKED&&Date.now()-lastActivity>AUTOLOCK_MIN*60000){ verrouiller(); toast("Session verrouillée après "+AUTOLOCK_MIN+" min sans activité."); } },30000);
 
+/* ================= Version et mises à jour en ligne ================= */
+const MAJ = {
+  etat:"", code:null, dispo:null,
+  SOURCES:()=>[ "index.html?maj="+Date.now(),
+    "https://raw.githubusercontent.com/taflo062016-oss/TASSO-programmes/main/jeux/index.html?maj="+Date.now(),
+    "https://cdn.jsdelivr.net/gh/taflo062016-oss/TASSO-programmes@main/jeux/index.html" ],
+  show(txt,cls,btn){ this.etat=txt; const v=$("#lgVer"), a=$("#appVer");
+    if(v){ v.className="lg-ver "+(cls||""); v.innerHTML=`<b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br><span>${txt}</span>${btn?` <button class="btn" onclick="MAJ.proposer()">Mettre à jour</button>`:""}`; }
+    if(a){ a.textContent="v"+APP.version+(btn?" ⬆️":""); a.title=txt; } },
+  plusRecente(d){ const a=d.split(".").map(Number), b=APP.version.split(".").map(Number); for(let i=0;i<Math.max(a.length,b.length);i++){ const x=(a[i]||0)-(b[i]||0); if(x) return x>0; } return false; },
+  async verifier(manuelle){
+    if(location.protocol==="file:"){ this.show("Fichier de test : la recherche des mises à jour se fait dans l'application en ligne ou installée."); if(manuelle) dialog("Mises à jour",`<p class="ni">Version ${APP.version} (fichier de test). La recherche se fait dans l'application installée ou depuis le lien en ligne.</p>`); return; }
+    if(navigator.onLine===false){ this.show("Hors ligne : recherche des mises à jour impossible pour l'instant."); if(manuelle) toast("Pas de connexion : réessayez plus tard (ou activez WARP)."); return; }
+    this.show("🔄 Recherche des mises à jour en ligne…");
+    let txt=null;
+    for(const url of this.SOURCES()){ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),12000);
+      try{ const r=await fetch(url,{cache:"no-store",signal:ac.signal}); if(r.ok){ const x=await r.text(); if(/const APP = \{nom:"TASSO' Jeux", version:"/.test(x)){ txt=x; break; } } }catch(e){} finally{ clearTimeout(tm); } }
+    if(!txt){ this.show("Serveur des mises à jour injoignable (3 adresses essayées). Vérifiez Internet ou WARP."); if(manuelle) toast("Serveur des mises à jour injoignable."); return; }
+    const d=(txt.match(/const APP = \{nom:"TASSO' Jeux", version:"([^"]+)"/)||[])[1];
+    if(!d||!this.plusRecente(d)){ this.show("✅ Vous avez la dernière version."); if(manuelle) toast("✅ TASSO' Jeux est à jour (version "+APP.version+")."); return; }
+    this.code=txt; this.dispo=d; this.notes=(txt.match(/notes:"([^"]*)"/)||[])[1]||"";
+    this.show("⬆️ Nouvelle version "+d+" disponible.","new",true);
+    if(manuelle || LS.get("majIgnoree","")!==d) this.proposer();
+  },
+  async proposer(){
+    if(!this.code) return;
+    const v=await dialog("⬆️ Mise à jour disponible",`<p class="ni">Version installée : <b>${APP.version}</b><br>Nouvelle version : <b>${this.dispo}</b></p>
+      ${this.notes?`<p class="ni"><b>Nouveautés :</b> ${esc(this.notes)}</p>`:""}
+      <p class="ni">Vos joueurs, parties, scores et la banque d'images sont conservés. L'application redémarre après la mise à jour.</p>`,
+      [{l:"Ignorer cette version",v:"ign"},{l:"Plus tard",v:0},{l:"Mettre à jour",v:"ok",pri:true}]);
+    if(v==="ign"){ LS.set("majIgnoree",this.dispo); toast("Version "+this.dispo+" ignorée (Aide › Rechercher les mises à jour pour la reprendre)."); }
+    if(v!=="ok") return;
+    try{ if(USER) Puzzle.save(); }catch(e){}
+    try{ if("caches" in window) for(const k of await caches.keys()) if(k.startsWith("tasso-jeux-")){ const c=await caches.open(k);
+      await c.put(new URL("index.html",location.href).href,new Response(this.code,{headers:{"Content-Type":"text/html; charset=utf-8"}})); await c.put(new URL("./",location.href).href,new Response(this.code,{headers:{"Content-Type":"text/html; charset=utf-8"}})); } }catch(e){}
+    try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg) reg.update().catch(()=>{}); }catch(e){}
+    WM.wins={}; toast("Mise à jour installée : redémarrage…"); setTimeout(()=>location.reload(),500);
+  }
+};
+
 /* ================= Actions ================= */
 async function action(a){
   const [k,v]=a.split(":");
@@ -1139,6 +1185,7 @@ async function action(a){
     case "resetPrefs": if(await confirmer("Réinitialiser","<p>Revenir au thème, à la résolution et à la disposition d'origine ?</p>")){ const w=prefs.win; prefs=structuredClone(DEF_PREFS); savePrefs(); applyPrefs(); } break;
     case "regles": reglesDialog(); break;
     case "apropos": aproposDialog(); break;
+    case "majs": LS.set("majIgnoree",""); MAJ.verifier(true); break;
   }
 }
 async function reglagesDialog(){
@@ -1182,16 +1229,18 @@ function reglesDialog(){
   <p>💡 encadre en jaune la pièce à faire glisser ; « Jouer ce coup » le fait pour vous. En suivant les suggestions, on arrive toujours au bout.</p>
   <p>« 1.1 » affiche les coordonnées de chaque pièce : ligne puis colonne de sa place dans l'image de base (affichées en bas à droite de chaque pièce ; 1.1 = en haut à gauche, 1.2 = première ligne, deuxième colonne…). La case vide indique aussi sa position actuelle. Les coordonnées s'affichent en vert quand la pièce est à sa place.</p>
   <p>Quand une pièce tombe à sa place, elle brille et lance des paillettes. La barre sous le score montre la progression. À la fin : image complète qui brille, confettis, feux d'artifice, étoiles (★★★ sans suggestion) et proposition de passer à un format plus difficile. ⏸️ met la partie en pause et cache l'image (touche P). Sons, vibrations et paillettes se coupent dans Réglages.</p>
-  <p>👁️ « Voir l'image » affiche l'image de base en grand ; touchez-la pour revenir au jeu. 🔍 garde une miniature dans un coin. La partie est enregistrée en continu.</p>`);
+  <p>👁️ « Voir l'image » affiche l'image de base en grand ; touchez-la pour revenir au jeu. 🔍 garde une miniature dans un coin. La partie est enregistrée en continu.</p>  <p class="ni" style="text-align:center"><button class="btn" onclick="this.closest('.dlg').querySelector('.f .btn').click();setTimeout(()=>action('majs'),50)">🔄 Rechercher les mises à jour</button></p>`);
 }
 function aproposDialog(){
   dialog("À propos de "+APP.nom,`
   <p class="ni"><b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br>Module disponible : Puzzle photo (taquin à case vide).<br>Sessions de joueurs protégées par code secret. Banque d'images par joueur.</p>
   <p class="ni"><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
   <p class="ni"><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
-  <p class="ni"><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), dépôt TASSO-programmes, dossier jeux, publié avec GitHub Pages. Installable sur le téléphone et utilisable hors ligne.</p>
+  <p class="ni"><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), dépôt TASSO-programmes, dossier jeux, publié avec GitHub Pages. Installable sur le téléphone et utilisable hors ligne. Recherche des mises à jour en ligne à chaque ouverture (Aide › Rechercher les mises à jour).</p>
   <p class="ni"><b>Licence :</b> à définir.</p>
-  <p class="ni"><b>Bibliothèques tierces :</b> aucune (HTML, CSS et JavaScript seuls). Fonctionne hors ligne.</p>`);
+  <p class="ni"><b>Bibliothèques tierces :</b> aucune (HTML, CSS et JavaScript seuls). Fonctionne hors ligne.</p>
+  <p class="ni" id="aboutMaj">${MAJ.etat?esc(MAJ.etat):""}</p>
+  <p class="ni" style="text-align:center"><button class="btn" onclick="this.closest('.dlg').querySelector('.f .btn').click();setTimeout(()=>action('majs'),50)">🔄 Rechercher les mises à jour</button></p>`);
 }
 async function quitter(){
   const open=Object.values(WM.wins).map(o=>o.title);
@@ -1217,7 +1266,9 @@ addEventListener("keydown",e=>{
 });
 
 /* ================= Démarrage ================= */
-applyI18n(); applyPrefs(); showLogin();
+applyI18n(); applyPrefs(); showLogin(); MAJ.show("Ouverture…");
+setTimeout(()=>MAJ.verifier(false),1200);          // recherche automatique à l'ouverture
+addEventListener("online",()=>{ if(!MAJ.code) MAJ.verifier(false); });
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </body>
