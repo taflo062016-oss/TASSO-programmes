@@ -279,6 +279,14 @@ mark{background:#ffe082;color:inherit;border-radius:2px;padding:0 1px}
 .titreNum{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .codeNum{width:100%;font-size:1.3em;letter-spacing:6px;text-align:center;margin:4px 0}
 .codeNum.faux{border-color:var(--danger);animation:secoueAppel .4s}
+.enteteTB{flex-direction:row !important;align-items:center;justify-content:space-between}
+.persoAccueil{font-size:.75em;font-weight:400;padding:4px 10px}
+.salut{font-size:1.3em;font-weight:800;margin:2px 0}
+.ligneAcc{padding:4px 0;border-bottom:1px solid var(--bord)}
+.grilleRacc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.raccAcc{display:flex;flex-direction:column;align-items:center;padding:6px 2px;min-width:0}
+.raccAcc span{font-size:22px}.raccAcc small{font-size:.72em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carteAccueil textarea{width:100%}
 .carteNum{background:var(--surface2);border-radius:10px;padding:8px 10px;margin:6px 0}
 .carteNum small{color:var(--texte2)}
 .leNum{font-size:1.35em;font-weight:800;letter-spacing:.5px;margin:2px 0 4px}
@@ -497,7 +505,7 @@ const NATIF = !!A;
 /* ===================== Textes (prêt pour la version anglaise) ===================== */
 const TXT = {
   fr: {
-    clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements", operateurs:"Opérateurs",
+    stats:"Tableau de bord", clavier:"Clavier", journal:"Journal d'appels", contacts:"Contacts", biblio:"Enregistrements", operateurs:"Opérateurs",
     params:"Paramètres", apropos:"À propos", config:"Configuration", stockage:"Contacts du téléphone", rappels:"Rappels programmés", historique:"Historique du numéro", notes:"Bloc-notes d'appels", arnaques:"Arnaques signalées", accueil:"Accueil", aide:"Aide",
   }
 };
@@ -760,6 +768,8 @@ function construireMenus(){
       ["Journal d'appels", ()=>ouvrir("journal")],
       ["Contacts", ()=>ouvrir("contacts")],
       ["Opérateurs : numéros courts", ()=>ouvrir("operateurs")],
+      ["Tableau de bord 🔒", ()=>ouvrirStats()],
+      ["Personnaliser l'accueil", ()=>personnaliserAccueil()],
       ["🗂️ Contacts du téléphone (stockage, doublons)", ()=>{ FICHES=null; ouvrir("stockage"); }],
       "-",
       ["Bloc-notes d'appels", ()=>ouvrir("notes")],
@@ -949,7 +959,7 @@ function ouvrirMonNumero(){
   const ecranCode = ()=>{ corps.innerHTML="";
     if(!R.codeNumHash){   // première fois : choisir le code
       const a=champCode("Nouveau code (4 à 8 chiffres)"), b=champCode("Confirmez le code");
-      corps.append(h("div",{class:"astuce"},"Choisissez un code pour protéger l'affichage de vos numéros."), a, b,
+      corps.append(h("div",{class:"astuce"},"Choisissez le code de l'application : il protège « Mon numéro » et le tableau de bord."), a, b,
         h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn p",onclick:async()=>{
           if(!/^\d{4,8}$/.test(a.value)) return toast("Le code doit avoir de 4 à 8 chiffres");
           if(a.value!==b.value) return toast("Les deux codes diffèrent");
@@ -960,9 +970,9 @@ function ouvrirMonNumero(){
     const valider=async()=>{ if(await hacher("num:"+i.value)===R.codeNumHash) afficherNumeros(); else { i.value=""; i.classList.add("faux"); setTimeout(()=>i.classList.remove("faux"),600); toast("Code incorrect"); } };
     i.addEventListener("keydown",e=>{ if(e.key==="Enter") valider(); });
     i.addEventListener("input",()=>{ if(i.value.length>=4) hacher("num:"+i.value).then(x=>{ if(x===R.codeNumHash) afficherNumeros(); }); });
-    corps.append(h("div",{class:"astuce"},"Entrez votre code pour afficher vos numéros."), i,
+    corps.append(h("div",{class:"astuce"},"Entrez le code de l'application pour afficher vos numéros."), i,
       h("div",{class:"rangee",style:"justify-content:space-between"},
-        h("button",{class:"btn",onclick:()=>{ if(confirm("Code oublié : le code et les numéros saisis à la main seront effacés. Continuer ?")){ R.codeNumHash=null; etat.numerosSim={}; sauver(); ecranCode(); } }},"Code oublié ?"),
+        h("button",{class:"btn",onclick:()=>{ if(confirm("Code oublié : le code de l'application et les numéros saisis à la main seront effacés. Continuer ?")){ R.codeNumHash=null; etat.numerosSim={}; sauver(); ecranCode(); } }},"Code oublié ?"),
         h("button",{class:"btn p",onclick:valider},"Afficher")));
     i.focus();
   };
@@ -1030,7 +1040,7 @@ function basculerBarre(id){ etat.barres[id].ouverte=!etat.barres[id].ouverte; sa
 
 /* ===================== Fenêtres (mosaïque : elles se partagent l'écran) ===================== */
 const FEN = {};
-const ICONES = {operateurs:"📶",stockage:"🗂️",rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
+const ICONES = {stats:"📊",operateurs:"📶",stockage:"🗂️",rappels:"⏰",historique:"🗂️",config:"🛠️",clavier:"⌨️",journal:"🕘",contacts:"👥",biblio:"🎙️",params:"⚙️",apropos:"ℹ️",notes:"📝",arnaques:"🚫"};
 /* Ouverture : la nouvelle fenêtre se superpose (les autres passent dans la barre des tâches),
    sauf une sous-fenêtre ouverte depuis l'intérieur d'une fenêtre : elle s'affiche à côté de sa fenêtre mère. */
 const PILE = [];
@@ -1114,7 +1124,7 @@ function rafraichir(id){
   const f = FEN[id]; if(!f) return;
   const c = f.querySelector(".corps"); c.innerHTML="";
   if((id==="biblio"||id==="notes") && !deverrouille && etat.reglages.verrou) return ecranVerrou(c, toutRafraichir);
-  ({operateurs:vOperateurs,stockage:vStockage,rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
+  ({stats:vStats,operateurs:vOperateurs,stockage:vStockage,rappels:vRappels,historique:vHistorique,config:vConfig,clavier:vClavier,journal:vJournal,contacts:vContacts,biblio:vBiblio,params:vParams,apropos:vApropos,notes:vNotes,arnaques:vArnaques})[id](c);
 }
 const toutRafraichir = ()=>{ Object.keys(FEN).forEach(rafraichir); majTableau(); };
 
@@ -1125,7 +1135,115 @@ function majTableau(){
   const vide = !Object.values(FEN).some(f=>!f.classList.contains("reduite"));
   if(!vide){ tb?.remove(); return; }
   if(!tb){ tb=h("div",{id:"tableauBord"}); b.append(tb); }
-  const y=tb.scrollTop; tb.innerHTML=""; dessinerTableau(tb); tb.scrollTop=y;
+  const y=tb.scrollTop; tb.innerHTML=""; dessinerAccueil(tb); tb.scrollTop=y;
+}
+
+/* ===================== Code unique de l'application (Mon numéro, tableau de bord…) ===================== */
+function demanderCode(titre, ensuite){
+  const R=etat.reglages;
+  const champ=ph=>h("input",{type:"password",inputmode:"numeric",autocomplete:"off",placeholder:ph,maxlength:"8",class:"codeNum"});
+  if(!R.codeNumHash){
+    const a=champ("Nouveau code (4 à 8 chiffres)"), b=champ("Confirmez le code");
+    dialogue(h("h3",{},"🔐 "+titre), h("div",{class:"astuce"},"Choisissez le code de l'application : il protège « Mon numéro » et le tableau de bord."), a, b,
+      h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"),
+        h("button",{class:"btn p",onclick:async()=>{ if(!/^\d{4,8}$/.test(a.value)) return toast("Le code doit avoir de 4 à 8 chiffres");
+          if(a.value!==b.value) return toast("Les deux codes diffèrent");
+          R.codeNumHash=await hacher("num:"+a.value); sauver(); fermerDlg(); ensuite(); }},"Enregistrer")));
+    setTimeout(()=>a.focus(),50); return;
+  }
+  const i=champ("Code");
+  const ok=()=>{ fermerDlg(); ensuite(); };
+  const valider=async()=>{ if(await hacher("num:"+i.value)===R.codeNumHash) ok(); else { i.value=""; i.classList.add("faux"); setTimeout(()=>i.classList.remove("faux"),600); toast("Code incorrect"); } };
+  i.addEventListener("keydown",e=>{ if(e.key==="Enter") valider(); });
+  i.addEventListener("input",()=>{ if(i.value.length>=4) hacher("num:"+i.value).then(x=>{ if(x===R.codeNumHash) ok(); }); });
+  dialogue(h("h3",{},"🔐 "+titre), h("div",{class:"astuce"},"Entrez le code de l'application."), i,
+    h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"), h("button",{class:"btn p",onclick:valider},"Ouvrir")));
+  setTimeout(()=>i.focus(),50);
+}
+function ouvrirStats(){ demanderCode("Tableau de bord", ()=>ouvrir("stats")); }
+const vStats = c=>dessinerTableau(c);
+
+/* ===================== Accueil paramétrable ===================== */
+const BLOCS_ACCUEIL = {
+  bonjour:["👋","Bonjour (date, SIM)"], manques:["📵","Appels à rappeler"], favoris:["⭐","Favoris"], derniers:["🕘","Derniers appels"],
+  rappels:["⏰","Rappels à venir"], codes:["📶","Numéros courts"], enreg:["🎙️","Dernier enregistrement"], note:["📝","Note rapide"],
+  raccourcis:["🧭","Raccourcis"], stats:["🔒","Tableau de bord"]
+};
+const ACCUEIL_DEFAUT = ["bonjour","manques","favoris","derniers","stats"];
+const RACC_POSSIBLES = ["journal","clavier","contacts","operateurs","biblio","notes","rappels","historique","params"].filter(x=>x!=="historique");
+const blocsAccueil = ()=> (etat.reglages.accueil || ACCUEIL_DEFAUT).filter(b=>BLOCS_ACCUEIL[b]);
+function dessinerAccueil(z){
+  z.append(h("div",{class:"enteteTB"}, h("span",{},"🏠 Accueil"),
+    h("button",{class:"btn persoAccueil",onclick:personnaliserAccueil},"⚙️ Personnaliser")));
+  const g=h("div",{class:"grilleTB"}); z.append(g);
+  const carte=(id,...c)=>h("div",{class:"carteStat carteAccueil"}, h("div",{class:"titreStat"},BLOCS_ACCUEIL[id][0]+" "+BLOCS_ACCUEIL[id][1]), ...c);
+  const ligneAppel=j=>{ const nom=nomPour(j.contact,j.num)||j.num||"Numéro masqué";
+    return h("div",{class:"ligne ligneAcc"}, avatar(j.num,nom), h("div",{class:"info"}, h("div",{},`${(SENS[j.sens]||["•"])[0]} ${nom}`), h("small",{},fmtDate(j.date))),
+      j.num ? boutonAppelDirect(j) : ""); };
+  blocsAccueil().forEach(id=>{ try{
+    if(id==="bonjour"){
+      const hr=new Date().getHours(), sal = hr<12?"Bonjour":hr<18?"Bon après-midi":"Bonsoir";
+      const sims=simsActives();
+      g.append(h("div",{class:"carteStat carteAccueil"}, h("div",{class:"salut"}, sal+" 👋"), h("div",{class:"ligneStat"}, new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})),
+        sims.length ? h("div",{class:"ligneStat"}, sims.map(x=>`📶 SIM ${x.slot+1} : ${opParId(x.op)?.nom||x.nom||"?"}`).join(" · ")) : ""));
+    }
+    if(id==="manques"){
+      const J=etat.journal.slice().sort((a,b)=>b.date-a.date), vus=new Set(), l=[];
+      J.forEach(j=>{ const k=cleNum(j.num); if(!k||vus.has(k)) return; vus.add(k); if(j.sens==="manqué") l.push(j); });   // dernier échange = manqué
+      g.append(carte(id, ...(l.length ? l.slice(0,5).map(ligneAppel) : [h("div",{class:"ligneStat"},"✅ Aucun appel manqué en attente.")])));
+    }
+    if(id==="favoris") g.append(carte(id, (()=>{ const b=barreFavoris(); b.querySelector(".titreFav")?.remove(); return b; })()));
+    if(id==="derniers") g.append(carte(id, ...etat.journal.slice().sort((a,b)=>b.date-a.date).slice(0,5).map(ligneAppel),
+      h("button",{class:"btn",onclick:()=>ouvrir("journal")},"Tout le journal ›")));
+    if(id==="rappels"){
+      const l=(etat.rappels||[]).filter(r=>r.quand>Date.now()-3600e3).sort((a,b)=>a.quand-b.quand).slice(0,4);
+      g.append(carte(id, ...(l.length ? l.map(r=>h("div",{class:"ligneStat"},`⏰ ${fmtDate(r.quand)} · ${r.nom||r.num}${r.note?" — "+r.note:""}`)) : [h("div",{class:"ligneStat"},"Aucun rappel prévu.")])));
+    }
+    if(id==="codes"){
+      const f=codesFavoris();
+      g.append(carte(id, ...(f.liste.length ? f.liste.map(r=>h("button",{class:"btn codeRecent",onclick:()=>confirmerCode(r.op,{c:r.c,d:r.d})}, h("b",{},r.c), h("small",{},r.d)))
+        : [h("div",{class:"ligneStat"},"Aucun code utilisé pour l'instant.")]), h("button",{class:"btn",onclick:()=>ouvrir("operateurs")},"Tous les numéros courts ›")));
+    }
+    if(id==="enreg"){
+      const e=(etat.enreg||[]).slice().sort((a,b)=>(b.date||0)-(a.date||0))[0];
+      g.append(carte(id, e ? h("div",{class:"ligne ligneAcc"}, avatar(e.num,nomPour(e.contact,e.num)), h("div",{class:"info"},h("div",{},nomPour(e.contact,e.num)||e.num||"Enregistrement"),h("small",{},fmtDate(e.date))),
+        h("button",{class:"btn vert",title:"Écouter",onclick:()=>jouer(e)},"▶️")) : h("div",{class:"ligneStat"},"Aucun enregistrement.")));
+    }
+    if(id==="note"){
+      const t=h("textarea",{rows:"3",placeholder:"Écrivez ici un mot à garder sous la main…"}); t.value=etat.noteRapide||"";
+      t.addEventListener("input",()=>{ etat.noteRapide=t.value; clearTimeout(t._t); t._t=setTimeout(sauver,400); });
+      g.append(carte(id, t));
+    }
+    if(id==="raccourcis"){
+      const l=(etat.reglages.raccourcisAccueil||["contacts","operateurs","biblio","notes"]).filter(x=>T(x));
+      g.append(carte(id, h("div",{class:"grilleRacc"}, ...l.map(x=>h("button",{class:"btn raccAcc",onclick:()=>ouvrir(x)}, h("span",{},ICONES[x]||"•"), h("small",{},COURTS[x]||T(x)))))));
+    }
+    if(id==="stats") g.append(carte(id, h("button",{class:"btn p",style:"width:100%",onclick:ouvrirStats},"🔒 Ouvrir le tableau de bord")));
+  }catch(e){} });
+  if(!blocsAccueil().length) g.append(h("div",{class:"vide"},"Accueil vide : touchez ⚙️ Personnaliser pour choisir des blocs."));
+}
+function personnaliserAccueil(){
+  const R=etat.reglages; let l=blocsAccueil().slice();
+  const z=h("div"), zr=h("div");
+  const dess=()=>{ z.innerHTML="";
+    const tous=[...l, ...Object.keys(BLOCS_ACCUEIL).filter(b=>!l.includes(b))];
+    tous.forEach(b=>{ const actif=l.includes(b), i=l.indexOf(b);
+      const cb=h("input",{type:"checkbox",style:"width:auto"}); cb.checked=actif;
+      cb.onchange=()=>{ l = cb.checked ? [...l,b] : l.filter(x=>x!==b); dess(); };
+      z.append(h("div",{class:"ligne"}, cb, h("div",{class:"info"}, BLOCS_ACCUEIL[b][0]+" "+BLOCS_ACCUEIL[b][1]),
+        actif ? h("button",{class:"btn",title:"Monter",...(i===0?{disabled:true}:{}),onclick:()=>{ [l[i-1],l[i]]=[l[i],l[i-1]]; dess(); }},"▲") : "",
+        actif ? h("button",{class:"btn",title:"Descendre",...(i===l.length-1?{disabled:true}:{}),onclick:()=>{ [l[i+1],l[i]]=[l[i],l[i+1]]; dess(); }},"▼") : "")); });
+  };
+  const racc=new Set(R.raccourcisAccueil||["contacts","operateurs","biblio","notes"]);
+  RACC_POSSIBLES.forEach(x=>{ const cb=h("input",{type:"checkbox",style:"width:auto"}); cb.checked=racc.has(x); cb.onchange=()=>{ cb.checked?racc.add(x):racc.delete(x); };
+    zr.append(h("label",{class:"champ",style:"display:flex;align-items:center;gap:8px;margin:2px 0"}, cb, `${ICONES[x]||""} ${T(x)}`)); });
+  dess();
+  dialogue(h("h3",{},"⚙️ Personnaliser l'accueil"), h("div",{class:"astuce"},"Cochez les blocs à afficher et réglez leur ordre avec ▲ ▼."), z,
+    h("details",{}, h("summary",{},"🧭 Fenêtres du bloc « Raccourcis »"), zr),
+    h("div",{class:"rangee",style:"justify-content:space-between"},
+      h("button",{class:"btn",onclick:()=>{ l=ACCUEIL_DEFAUT.slice(); dess(); }},"Par défaut"),
+      h("span",{}, h("button",{class:"btn",onclick:fermerDlg},"Annuler"), " ",
+        h("button",{class:"btn p",onclick:()=>{ R.accueil=l; R.raccourcisAccueil=[...racc]; sauver(); fermerDlg(); majTableau(); toast("🏠 Accueil enregistré"); }},"Enregistrer"))));
 }
 const volCourt = s=>{ s=Math.round(s||0); const hh=Math.floor(s/3600), m=Math.floor(s%3600/60); return hh ? `${hh} h ${String(m).padStart(2,"0")}` : m ? `${m} min` : `${s} s`; };
 function choisirMasques(){
@@ -2085,7 +2203,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.64 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.65 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2887,7 +3005,7 @@ window.tasso = {
     const p=$("#panneauAppel.on"); if(p){ p.querySelector("button")?.click(); return "ok"; }
     if(appel) return "sortir";
     const ouvertes = Object.entries(FEN).filter(([id,f])=>!f.classList.contains("reduite")).sort((a,b)=>(b[1].dataset.actif?1:0)-(a[1].dataset.actif?1:0));
-    if(ouvertes.length && !(ouvertes.length===1 && ouvertes[0][0]==="journal")){ fermer(ouvertes[0][0]); if(!Object.keys(FEN).length) ouvrir("journal"); return "ok"; }
+    if(ouvertes.length){ fermer(ouvertes[0][0]); return "ok"; }   // retour : on revient vers l'accueil
     return "sortir";
   }
 };
@@ -3587,7 +3705,7 @@ construireBarres();
 /* Après chaque appel lancé, toutes les recherches se vident */
 function viderToutesRecherches(){ let vu=false; Object.keys(VUES_RECH).forEach(id=>{ const o=VUES_RECH[id](); if(o && o.q){ o.q=""; vu=true; } }); if(vu) toutRafraichir(); }
 { const lancer = demarrerAppel; demarrerAppel = function(...a){ viderToutesRecherches(); return lancer.apply(this, a); }; }
-ouvrir("journal");
+taches();   // démarrage sur l'accueil
 sauver();
 if(NATIF){
   if(!configOK()) ouvrir("config");
