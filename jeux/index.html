@@ -180,6 +180,19 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 .appname+.usertag{margin-left:0}
 .usertag:empty{display:none}
 [data-admin][hidden]{display:none}
+.bk-top{display:flex;gap:6px;padding:var(--pad);border-bottom:1px solid var(--border);background:var(--panel2);flex-wrap:wrap;align-items:center}
+.bk-q{flex:1;min-width:120px;max-width:none!important}
+.bk-info{padding:4px var(--pad);font-size:.85em;color:var(--muted)}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:var(--pad);overflow:auto}
+.bk-it{border:1px solid var(--border);border-radius:8px;background:var(--panel2);overflow:hidden;display:flex;flex-direction:column}
+.bk-it.cur{border:2px solid var(--accent)}
+.bk-img{border:0;padding:0;background:#0002;cursor:pointer;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+.bk-img img{max-width:100%;max-height:100%;object-fit:contain}
+.bk-nm{padding:4px 6px 0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk-meta{padding:0 6px;font-size:.75em;color:var(--muted)}
+.bk-act{display:flex;gap:3px;padding:5px}
+.bk-act .btn{flex:1;padding:0;height:calc(var(--btn) * .85)}
+.bk-vide{color:var(--muted);text-align:center;grid-column:1/-1;padding:20px}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6500}
 .pz-prog{height:6px;margin:0 var(--pad) 2px;background:var(--panel2);border-radius:3px;overflow:hidden;flex:none}
 .pz-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
@@ -210,6 +223,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
     <button class="mi" data-act="photo">📷 <span data-i18n="a_photo">Prendre une photo</span></button>
     <button class="mi" data-act="galerie">🖼️ <span data-i18n="a_galerie">Choisir une image</span></button>
     <button class="mi" data-act="exemple">🎨 <span data-i18n="a_exemple">Image d'exemple</span></button>
+    <button class="mi" data-act="banque">🗂️ <span data-i18n="a_banque">Banque d'images</span><span class="k">B</span></button>
     <div class="msep"></div>
     <button class="mi" data-act="export">💾 <span data-i18n="a_export">Exporter la sauvegarde</span></button>
     <button class="mi" data-act="import">📂 <span data-i18n="a_import">Importer une sauvegarde</span></button>
@@ -303,6 +317,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
   <button class="tb" data-act="photo" title="Prendre une photo">📷</button>
   <button class="tb" data-act="galerie" title="Choisir une image">🖼️</button>
   <button class="tb" data-act="exemple" title="Image d'exemple">🎨</button>
+  <button class="tb" data-act="banque" title="Banque d'images (B)">🗂️</button>
   <span class="tbsep"></span>
   <button class="tb" data-act="export" title="Exporter ma sauvegarde">💾</button>
   <button class="tb" data-act="verrouiller" title="Verrouiller ma session (L)">🔒</button>
@@ -343,12 +358,12 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 <script>
 "use strict";
 /* ================= Infos logiciel ================= */
-const APP = {nom:"TASSO' Jeux", version:"1.5.0", date:"19/12/2026"};
+const APP = {nom:"TASSO' Jeux", version:"1.6.0", date:"19/12/2026"};
 
 /* ================= Traductions (français d'abord, anglais à venir) ================= */
 const I18N = { fr:{
   m_fichier:"Fichier", m_jeux:"Jeux", m_partie:"Partie", m_affichage:"Affichage", m_outils:"Outils", m_reglages:"Réglages", a_reglages:"Réglages du jeu en cours…", m_session:"Session", m_aide:"Aide", a_profil:"Mon profil et mon code", a_verrou:"Verrouiller ma session", a_changer:"Changer de joueur", a_classement:"Classement des joueurs", a_joueurs:"Gérer les joueurs (admin)",
-  a_photo:"Prendre une photo", a_galerie:"Choisir une image", a_exemple:"Image d'exemple", a_export:"Exporter la sauvegarde",
+  a_photo:"Prendre une photo", a_galerie:"Choisir une image", a_exemple:"Image d'exemple", a_banque:"Banque d'images", a_export:"Exporter la sauvegarde",
   a_import:"Importer une sauvegarde", a_quitter:"Quitter", a_accueil:"Accueil", g_puzzle:"Puzzle photo", g_soon:"Autres jeux (à venir)", g_soon2:"Bientôt",
   a_melanger:"Mélanger", a_annuler:"Annuler le déplacement", a_retablir:"Rétablir", a_suggestion:"Suggérer un coup", a_jouer:"Jouer le coup suggéré",
   a_format:"Format de découpage…", a_resoudre:"Abandonner et voir la solution", l_theme:"Thème", l_res:"Résolution", l_barres:"Barres d'outils",
@@ -565,7 +580,7 @@ const SND = {
 /* ================= Jeu : Puzzle photo (taquin à case vide) ================= */
 const Puzzle = {
   S:null, body:null, hint:null, timer:null, anim:null, full:false,
-  blank(){ return {v:2,img:null,iw:0,ih:0,cols:3,rows:3,vide:"bd",arr:[],trail:[],moves:0,elapsed:0,hints:0,started:false,solved:false,undo:[],redo:[]}; },
+  blank(){ return {v:2,img:null,imgId:null,iw:0,ih:0,cols:3,rows:3,vide:"bd",arr:[],trail:[],moves:0,elapsed:0,hints:0,started:false,solved:false,undo:[],redo:[]}; },
   load(){ const s=US.get("puzzle",{}); this.S=Object.assign(this.blank(), s.v===2?s:{img:s.img,iw:s.iw,ih:s.ih,cols:s.cols||3,rows:s.rows||3});
     if(this.S.arr.length!==this.S.cols*this.S.rows) this.reset(true); },
   save(){ if(USER&&this.S) US.set("puzzle",this.S); },
@@ -618,7 +633,7 @@ const Puzzle = {
   reset(quiet){ const n=this.n(); Object.assign(this.S,{arr:[...Array(n).keys()],trail:[],moves:0,elapsed:0,hints:0,started:false,solved:false,undo:[],redo:[]});
     this.hint=null; this.full=false; if(!quiet){ this.save(); this.render(); } },
 
-  setImage(dataUrl,w,h){ this.S.img=dataUrl; this.S.iw=w; this.S.ih=h; this.reset(); if(!WM.wins.puzzle) this.open(); else WM.restore("puzzle");
+  setImage(dataUrl,w,h,id){ this.S.img=dataUrl; this.S.imgId=id||null; this.S.iw=w; this.S.ih=h; this.reset(); if(!WM.wins.puzzle) this.open(); else WM.restore("puzzle");
     this.msg(t("pret")); },
 
   async shuffle(){
@@ -752,7 +767,7 @@ const Puzzle = {
     if(ps) ps.classList.toggle("on",this.full);
     document.querySelectorAll('[data-tog="voirImage"]').forEach(x=>x.classList.toggle("on",this.full));
     if(!S.img){ wrap.innerHTML=`<div class="pz-empty"><div class="big">🧩</div><h3>${t("noimg_t")}</h3><p>${t("noimg_p")}</p>
-      <div class="row"><button class="btn pri" data-act="photo">📷 ${t("a_photo")}</button><button class="btn" data-act="galerie">🖼️ ${t("a_galerie")}</button><button class="btn" data-act="exemple">🎨 ${t("a_exemple")}</button></div></div>`; return; }
+      <div class="row"><button class="btn pri" data-act="photo">📷 ${t("a_photo")}</button><button class="btn" data-act="galerie">🖼️ ${t("a_galerie")}</button><button class="btn" data-act="banque">🗂️ Banque d'images</button><button class="btn" data-act="exemple">🎨 ${t("a_exemple")}</button></div></div>`; return; }
     let board=wrap.querySelector(".pz-board");
     if(!board){ wrap.innerHTML=`<div class="pz-board"></div><img class="pz-prev" alt="Miniature"><div class="pz-full"><img alt="Image de base"><span>Image de base — touchez pour revenir au jeu</span></div>`;
       board=wrap.querySelector(".pz-board"); this.bindBoard(board); wrap.querySelector(".pz-full").onclick=()=>this.toggleFull(false); }
@@ -806,12 +821,79 @@ const Puzzle = {
   }
 };
 
+/* ================= Banque d'images (IndexedDB, propre à chaque joueur) ================= */
+const IMG = {
+  db:null,
+  open(){ if(this.db) return Promise.resolve(this.db);
+    return new Promise((res,rej)=>{ const r=indexedDB.open("tassoJeux",1);
+      r.onupgradeneeded=()=>{ const s=r.result.createObjectStore("images",{keyPath:"id"}); s.createIndex("user","user"); };
+      r.onsuccess=()=>{ this.db=r.result; try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){} res(this.db); };
+      r.onerror=()=>rej(r.error); }); },
+  async tx(mode,fn){ const db=await this.open(); return new Promise((res,rej)=>{ const t=db.transaction("images",mode), s=t.objectStore("images"); let out; const q=fn(s);
+    if(q) q.onsuccess=()=>{ out=q.result; }; t.oncomplete=()=>res(out); t.onerror=()=>rej(t.error); }); },
+  list(){ return this.tx("readonly",s=>s.index("user").getAll(USER.id)).then(a=>(a||[]).sort((x,y)=>(y.lastUsed||y.date).localeCompare(x.lastUsed||x.date))); },
+  get(id){ return this.tx("readonly",s=>s.get(id)); },
+  put(rec){ return this.tx("readwrite",s=>s.put(rec)); },
+  del(id){ return this.tx("readwrite",s=>s.delete(id)); },
+  async delUser(uid){ const all=await this.tx("readonly",s=>s.index("user").getAllKeys(uid)); for(const k of all||[]) await this.del(k); },
+  thumb(dataUrl){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,240/Math.max(im.width,im.height)), c=document.createElement("canvas");
+    c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",.75)); }; im.onerror=()=>res(""); im.src=dataUrl; }); },
+  // Ajoute une copie protégée de l'image (sans doublon : même empreinte = même image)
+  async add(dataUrl,w,h,name){
+    const hash=sha256(dataUrl), list=await this.list(), same=list.find(x=>x.hash===hash);
+    if(same){ same.lastUsed=new Date().toISOString(); await this.put(same); return {rec:same,dup:true}; }
+    const rec={id:newId(),user:USER.id,name:(name||"Image").slice(0,60),date:new Date().toISOString(),lastUsed:new Date().toISOString(),w,h,size:Math.round(dataUrl.length*.75),hash,data:dataUrl,thumb:await this.thumb(dataUrl),uses:0};
+    await this.put(rec); return {rec,dup:false};
+  },
+  async use(id){ const r=await this.get(id); if(!r) return null;
+    if(sha256(r.data)!==r.hash){ await dialog("Banque d'images",`<p class="ni">⚠️ La copie de « ${esc(r.name)} » est abîmée (empreinte différente). Supprimez-la et ajoutez de nouveau la photo.</p>`); return null; }
+    r.uses=(r.uses||0)+1; r.lastUsed=new Date().toISOString(); await this.put(r); return r; }
+};
+const fmtSize=b=>b>1048576?(b/1048576).toFixed(1)+" Mo":Math.max(1,Math.round(b/1024))+" Ko";
+async function ajouterImage(dataUrl,w,h,name){
+  let res; try{ res=await IMG.add(dataUrl,w,h,name); }catch(e){ toast("⚠️ Impossible d'enregistrer l'image dans la banque."); Puzzle.setImage(dataUrl,w,h,null); return; }
+  toast(res.dup?`Image déjà dans la banque : « ${res.rec.name} »`:`Image ajoutée à la banque : « ${res.rec.name} »`);
+  if(Banque.ouverte()) Banque.render();
+  if(Banque.ajoutSeul){ Banque.ajoutSeul=false; return; }
+  Puzzle.setImage(res.rec.data,res.rec.w,res.rec.h,res.rec.id);
+}
+const Banque = {
+  body:null, filtre:"", ajoutSeul:false,
+  ouverte(){ return !!WM.wins.banque && this.body; },
+  open(){ WM.open("banque","🗂️ Banque d'images",(b,o)=>{ this.body=b; o.onClose=async()=>{ this.body=null; return true; };
+      b.innerHTML=`<div class="bk-top"><button class="btn pri" id="bkPhoto" title="Prendre une photo et la ranger">📷 Photo</button><button class="btn" id="bkGal" title="Choisir une image et la ranger">🖼️ Galerie</button>
+        <input class="inp bk-q" id="bkQ" placeholder="Rechercher une image…"><button class="btn" id="bkX" title="Vider">✕</button></div>
+        <div class="bk-info" id="bkInfo"></div><div class="bk-grid" id="bkGrid"></div>`;
+      b.querySelector("#bkPhoto").onclick=()=>{ this.ajoutSeul=true; $("#fPhoto").click(); };
+      b.querySelector("#bkGal").onclick=()=>{ this.ajoutSeul=true; $("#fGalerie").click(); };
+      const q=b.querySelector("#bkQ"); q.oninput=()=>{ this.filtre=q.value; this.render(); }; b.querySelector("#bkX").onclick=()=>{ q.value=""; this.filtre=""; this.render(); };
+      this.render(); },{x:40,y:30,w:Math.min(720,innerWidth-60),h:Math.min(640,innerHeight-150)}); },
+  async render(){ if(!this.body) return; const all=await IMG.list(), f=sansAccent(this.filtre);
+    const list=f?all.filter(x=>sansAccent(x.name).includes(f)):all, g=this.body.querySelector("#bkGrid");
+    this.body.querySelector("#bkInfo").textContent=`${all.length} image${all.length>1?"s":""} — ${fmtSize(all.reduce((s,x)=>s+(x.size||0),0))} — copies conservées dans l'application, propres à ${USER.name}`;
+    if(!list.length){ g.innerHTML=`<p class="bk-vide">${all.length?"Aucune image ne correspond.":"La banque est vide. Prenez une photo ou choisissez une image : elle sera rangée ici et pourra être rechargée à tout moment."}</p>`; return; }
+    g.innerHTML=list.map(x=>`<div class="bk-it${Puzzle.S&&Puzzle.S.imgId===x.id?" cur":""}" data-id="${x.id}">
+      <button class="bk-img" data-b="play" title="Jouer avec cette image"><img src="${x.thumb||x.data}" alt=""></button>
+      <div class="bk-nm" title="${esc(x.name)}">${esc(x.name)}</div>
+      <div class="bk-meta">${x.w}×${x.h} · ${fmtSize(x.size||0)} · ${new Date(x.date).toLocaleDateString("fr-FR")}${x.uses?` · joué ${x.uses}×`:""}</div>
+      <div class="bk-act"><button class="btn" data-b="play" title="Jouer">▶️</button><button class="btn" data-b="ren" title="Renommer">✏️</button><button class="btn" data-b="exp" title="Enregistrer sur l'appareil">💾</button><button class="btn" data-b="del" title="Supprimer">🗑️</button></div></div>`).join("");
+    g.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>this.act(b.dataset.b,b.closest(".bk-it").dataset.id)); },
+  async act(op,id){ const r=await IMG.get(id); if(!r) return;
+    if(op==="play"){ if(Puzzle.inProgress() && Puzzle.S.imgId!==id && !(await confirmer("Changer d'image","<p>Abandonner la partie en cours et jouer avec cette image ?</p>"))) return;
+      const u=await IMG.use(id); if(!u) return; Puzzle.setImage(u.data,u.w,u.h,u.id); this.render(); }
+    else if(op==="ren"){ const ok=await dialog("Renommer l'image",`<p class="ni"><input id="bkNom" class="inp" maxlength="60" value="${esc(r.name)}"></p>`,[{l:t("annuler"),v:false},{l:"Enregistrer",v:true,pri:true}]);
+      if(ok){ const n=$("#bkNom").value.trim(); if(n){ r.name=n; await IMG.put(r); this.render(); } } }
+    else if(op==="exp"){ const a=document.createElement("a"); a.href=r.data; a.download=(sansAccent(r.name).replace(/[^a-z0-9]+/g,"-")||"image")+".jpg"; a.click(); toast("Image enregistrée dans Téléchargements."); }
+    else if(op==="del"){ const cur=Puzzle.S&&Puzzle.S.imgId===id;
+      if(await confirmer("Supprimer l'image",`<p class="ni">Supprimer définitivement « <b>${esc(r.name)}</b> » de la banque ?${cur?" La partie en cours garde sa propre copie et continue.":""}</p>`)){ await IMG.del(id); if(cur) Puzzle.S.imgId=null, Puzzle.save(); this.render(); toast("Image supprimée."); } } }
+};
+
 /* ================= Chargement d'image (copie conservée dans l'application) ================= */
 function loadImageFile(file){
-  if(!file) return; const fr=new FileReader();
+  if(!file) return; const nom=(file.name||"Photo").replace(/\.[^.]+$/,"").replace(/^(IMG|PXL|DSC)[-_]?/i,"Photo ")||"Photo"; const fr=new FileReader();
   fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const M=1400, k=Math.min(1,M/Math.max(im.width,im.height));
       const c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
-      c.getContext("2d").drawImage(im,0,0,c.width,c.height); Puzzle.setImage(c.toDataURL("image/jpeg",.85),c.width,c.height); };
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height); ajouterImage(c.toDataURL("image/jpeg",.85),c.width,c.height,nom+" — "+new Date().toLocaleDateString("fr-FR")); };
     im.onerror=()=>toast("Image illisible."); im.src=fr.result; };
   fr.readAsDataURL(file);
 }
@@ -824,22 +906,25 @@ function exampleImage(){
   g.globalAlpha=1; g.fillStyle="#1b4332"; g.beginPath(); g.moveTo(0,900); g.lineTo(0,650); g.lineTo(300,520); g.lineTo(560,700); g.lineTo(850,540); g.lineTo(1200,690); g.lineTo(1200,900); g.fill();
   g.fillStyle="#fff"; g.font="bold 110px Arial"; g.textAlign="center"; g.fillText("TASSO' Jeux",600,420);
   g.font="bold 54px Arial"; g.fillText("Puzzle photo",600,500);
-  Puzzle.setImage(c.toDataURL("image/jpeg",.88),1200,900);
+  ajouterImage(c.toDataURL("image/jpeg",.88),1200,900,"Image d'exemple");
 }
-$("#fPhoto").onchange=e=>{ loadImageFile(e.target.files[0]); e.target.value=""; };
-$("#fGalerie").onchange=e=>{ loadImageFile(e.target.files[0]); e.target.value=""; };
+$("#fPhoto").onchange=e=>{ if(!e.target.files[0]) Banque.ajoutSeul=false; loadImageFile(e.target.files[0]); e.target.value=""; };
+$("#fGalerie").onchange=e=>{ if(!e.target.files[0]) Banque.ajoutSeul=false; loadImageFile(e.target.files[0]); e.target.value=""; };
 
 /* ================= Sauvegarde : exporter / importer ================= */
-function exporter(){
-  const data={application:APP.nom,version:APP.version,exporte_le:new Date().toISOString(),joueur:USER.name,prefs,puzzle:Puzzle.S,scores:US.get("scores",{})};
+async function exporter(){
+  let images=[]; try{ images=(await IMG.list()).map(({user,...x})=>x); }catch(e){}
+  const data={images,application:APP.nom,version:APP.version,exporte_le:new Date().toISOString(),joueur:USER.name,prefs,puzzle:Puzzle.S,scores:US.get("scores",{})};
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
   a.download="TASSO-Jeux-"+sansAccent(USER.name).replace(/[^a-z0-9]+/g,"-")+"-"+new Date().toISOString().slice(0,10)+".json"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   toast("Sauvegarde exportée (dossier Téléchargements).");
 }
 $("#fImport").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return; const fr=new FileReader();
   fr.onload=async()=>{ try{ const d=JSON.parse(fr.result); if(d.application!==APP.nom) throw 0;
-      if(!(await confirmer("Importer",`<p>Remplacer la partie, les scores et l'affichage de <b>${esc(USER.name)}</b> par ceux de cette sauvegarde${d.joueur?` (joueur : ${esc(d.joueur)})`:""} ?</p>`))) return;
+      if(!(await confirmer("Importer",`<p>Remplacer la partie, les scores et l'affichage de <b>${esc(USER.name)}</b> par ceux de cette sauvegarde (les images de la sauvegarde s'ajoutent à la banque)${d.joueur?` (joueur : ${esc(d.joueur)})`:""} ?</p>`))) return;
       prefs=Object.assign(structuredClone(DEF_PREFS),d.prefs||{}); prefs.tb=Object.assign(structuredClone(DEF_PREFS.tb),prefs.tb||{}); savePrefs(); US.set("scores",d.scores||{}); Puzzle.S=Object.assign(Puzzle.blank(),d.puzzle||{}); Puzzle.save();
+      let n=0; for(const x of d.images||[]){ try{ const ex=(await IMG.list()).some(y=>y.hash===x.hash); if(!ex){ await IMG.put({...x,id:newId(),user:USER.id}); n++; } }catch(e){} }
+      if(n) toast(n+" image(s) ajoutée(s) à la banque.");
       applyPrefs(); if(WM.wins.puzzle) Puzzle.build(); else Puzzle.open(); toast("Sauvegarde importée.");
     }catch(x){ dialog("Importer","<p>Ce fichier n'est pas une sauvegarde de TASSO' Jeux.</p>"); } };
   fr.readAsText(f); };
@@ -974,7 +1059,7 @@ async function monProfil(){
     USER=setUserField(USER.id,patch); $("#userTag").textContent=USER.avatar+" "+USER.name; toast("Profil enregistré."); return;
   }
 }
-function effacerDonnees(id){ const pre="tassoJeux.u."+id+"."; Object.keys(localStorage).filter(k=>k.startsWith(pre)).forEach(k=>localStorage.removeItem(k)); }
+function effacerDonnees(id){ const pre="tassoJeux.u."+id+"."; Object.keys(localStorage).filter(k=>k.startsWith(pre)).forEach(k=>localStorage.removeItem(k)); IMG.delUser(id).catch(()=>{}); }
 async function supprimerMoi(){
   const others=users().filter(u=>u.id!==USER.id);
   if(USER.admin && others.length && !others.some(u=>u.admin)){ dialog("Supprimer ma session","<p>Vous êtes le seul administrateur. Nommez d'abord un autre administrateur dans « Gérer les joueurs », ou supprimez les autres joueurs.</p>"); return; }
@@ -1032,6 +1117,7 @@ async function action(a){
     case "resoudre": Puzzle.solve(); break;
     case "voirImage": Puzzle.toggleFull(); break;
     case "pause": Puzzle.togglePause(); break;
+    case "banque": Banque.open(); break;
     case "sons": prefs.sons=!prefs.sons; savePrefs(); applyPrefs(); if(prefs.sons) SND.place(); break;
     case "effets": prefs.effets=!prefs.effets; savePrefs(); applyPrefs(); if(prefs.effets) FX.confetti(60); break;
     case "format": case "reglages": reglagesDialog(); break;
@@ -1088,6 +1174,7 @@ function scoresDialog(){
 function reglesDialog(){
   dialog("Comment jouer",`
   <p>Chaque joueur a sa propre session, protégée par un code secret de 4 à 8 chiffres : ses parties, ses scores et ses réglages d'affichage ne sont visibles que par lui. 🔒 verrouille la session (elle se verrouille seule après ${AUTOLOCK_MIN} minutes sans activité), 🔁 change de joueur. Après 5 codes faux, la session est bloquée un moment. Un code oublié est remis à zéro par l'administrateur (Session › Gérer les joueurs).</p>
+  <p>🗂️ La banque d'images range une copie de chaque photo ou image utilisée (propre à chaque joueur, sans doublon). On peut y recharger une image pour rejouer, la renommer, l'enregistrer sur l'appareil ou la supprimer. Les images sont incluses dans la sauvegarde exportée.</p>
   <p>Prenez une photo (📷) ou choisissez une image (🖼️). Elle est copiée dans l'application : vous pouvez supprimer l'original sans perdre la partie.</p>
   <p>Le menu Réglages (ou le bouton ⚙️) regroupe tous les réglages du jeu en cours : découpage de 2 à 10 colonnes et de 2 à 10 lignes, position de la case vide, coordonnées et miniature.</p>
   <p>Touchez « Mélanger » : une pièce est retirée et laisse une case vide. Seule une pièce qui touche la case vide (à gauche, à droite, au-dessus ou au-dessous) peut y glisser. Tout autre déplacement est refusé : aucune pièce ne peut en chevaucher une autre.</p>
@@ -1099,7 +1186,7 @@ function reglesDialog(){
 }
 function aproposDialog(){
   dialog("À propos de "+APP.nom,`
-  <p class="ni"><b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br>Module disponible : Puzzle photo (taquin à case vide).<br>Sessions de joueurs protégées par code secret.</p>
+  <p class="ni"><b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br>Module disponible : Puzzle photo (taquin à case vide).<br>Sessions de joueurs protégées par code secret. Banque d'images par joueur.</p>
   <p class="ni"><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
   <p class="ni"><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
   <p class="ni"><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), dépôt TASSO-programmes, dossier jeux, publié avec GitHub Pages. Installable sur le téléphone et utilisable hors ligne.</p>
@@ -1117,6 +1204,7 @@ addEventListener("beforeunload",e=>{ if(USER) Puzzle.save(); if(Object.keys(WM.w
 addEventListener("keydown",e=>{
   if($("#modal").classList.contains("show")||$("#login").classList.contains("show")||!USER) return;
   const k=e.key.toLowerCase();
+  if(e.target.closest&&e.target.closest("input,select,textarea")) return;
   if((e.ctrlKey||e.metaKey)&&k==="z"){ e.preventDefault(); Puzzle.undo(); }
   else if((e.ctrlKey||e.metaKey)&&(k==="y"||(e.shiftKey&&k==="z"))){ e.preventDefault(); Puzzle.redo(); }
   else if(k==="h"&&!e.ctrlKey){ Puzzle.suggest(); }
@@ -1124,6 +1212,7 @@ addEventListener("keydown",e=>{
   else if(k==="c"&&!e.ctrlKey){ action("coords"); }
   else if(k==="l"&&!e.ctrlKey){ verrouiller(); }
   else if(k==="p"&&!e.ctrlKey){ Puzzle.togglePause(); }
+  else if(k==="b"&&!e.ctrlKey&&!e.target.closest("input")){ Banque.open(); }
   else if(k==="escape"&&Puzzle.full){ Puzzle.toggleFull(false); }
 });
 
