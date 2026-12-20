@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-11",
+  "version": "2026-12-20",
   "source": "Liste établie à partir des pages publiques des opérateurs et de lemobileaukamer.com ; les codes peuvent changer, vérifiez auprès de l'opérateur.",
   "operateurs": [
     {"id":"mtn","nom":"MTN","couleur":"#ffcb05","texte":"#1a1a1a","groupes":[
@@ -91,9 +91,24 @@
       {"titre":"Essentiels","codes":[
         {"c":"825","d":"Service client"},
         {"c":"124","d":"Consulter son solde"},
-        {"c":"*825*1#","d":"Consulter son solde (crédit et internet)"}]},
+        {"c":"*825#","d":"Portail des services blue"},
+        {"c":"*825*3#","d":"Mon compte : consulter son solde"},
+        {"c":"*825*3*3#","d":"Connaître son numéro"},
+        {"c":"*825*3*4#","d":"Voir son forfait actif"},
+        {"c":"*825*3*5#","d":"Changer son code PIN"},
+        {"c":"*825*2#","d":"Ses 5 derniers appels"},
+        {"c":"*825*4#","d":"Changer de langue (FR/EN)"}]},
       {"titre":"Crédit","codes":[
+        {"c":"*857#","d":"Recharger son crédit"},
+        {"c":"*825*3*6#","d":"Transférer du crédit vers un abonné blue"},
         {"c":"*126*{Montant}*{Numéro}*{Code secret}#","d":"Transférer du crédit"}]},
+      {"titre":"Forfaits blue","codes":[
+        {"c":"*825*1#","d":"Forfaits internet"},
+        {"c":"*825*1*1*1#","d":"blue One (tout-en-un)"},
+        {"c":"*825*1*1*2#","d":"blue Go / blue Go+ (internet seul)"},
+        {"c":"*825*1*1*3#","d":"blue Sky (appels illimités)"},
+        {"c":"*825*1*1*4#","d":"Internet fixe sans fil (WTTX)"},
+        {"c":"*825*1*2#","d":"Souscrire pour un autre numéro"}]},
       {"titre":"Forfaits Toli","codes":[
         {"c":"*155*500*1#","d":"Toli Fap"},
         {"c":"*155*1000*1#","d":"Toli Kolo"},
