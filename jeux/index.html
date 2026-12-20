@@ -204,6 +204,32 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 .bk-act{display:flex;gap:3px;padding:5px}
 .bk-act .btn{flex:1;padding:0;height:calc(var(--btn) * .85)}
 .bk-vide{color:var(--muted);text-align:center;grid-column:1/-1;padding:20px}
+.mc-grid{display:grid;gap:5px;position:relative}
+.mc-grid.victoire{animation:victoire 1.6s ease-out}
+.card{position:relative;cursor:pointer;perspective:700px;touch-action:manipulation}
+.card .in{position:absolute;inset:0;transition:transform .38s;transform-style:preserve-3d}
+.card.up .in,.card.peek .in{transform:rotateY(180deg)}
+.card .b,.card .f{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:7px;overflow:hidden}
+.card .b{background:repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 6px,transparent 6px 12px),linear-gradient(135deg,var(--title),var(--accent));display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);font-weight:800;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.card .b span{font-size:.7em}
+.card .f{transform:rotateY(180deg);background-color:var(--panel);background-repeat:no-repeat;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px var(--border)}
+.card .f .sym{font-size:1em;line-height:1}
+.card .f .num.co{font-size:9px;line-height:1.2;padding:0 3px;left:auto;top:auto;right:2px;bottom:2px;position:absolute;background:rgba(0,0,0,.6);color:#fff;border-radius:3px}
+.card.ok .f{box-shadow:inset 0 0 0 3px var(--ok)}
+.card.ok{cursor:default}
+.card.bad .f{box-shadow:inset 0 0 0 4px var(--danger);animation:shake .3s}
+.card.hint{outline:4px solid var(--hl);outline-offset:1px;border-radius:7px;animation:pulse 1s infinite}
+.card.lost .f{filter:grayscale(.6) brightness(.85)}
+.card.placed .f{animation:placed .6s ease-out}
+.danger{color:var(--danger)!important}
+.mc-alerte{color:var(--danger);font-weight:700}
+.mc-ok{color:var(--ok);font-weight:700}
+.ch-etat{padding:8px var(--pad);border-bottom:1px solid var(--border);line-height:1.45}
+.ch-etat.shake{animation:shake .3s}
+.ch-it{cursor:pointer;position:relative}
+.ch-it.sel{border:3px solid var(--ok)}
+.ch-it .bk-img{position:relative}
+.ch-n{position:absolute;top:4px;left:4px;background:var(--ok);color:#fff;border-radius:50%;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6500}
 .pz-prog{height:6px;margin:0 var(--pad) 2px;background:var(--panel2);border-radius:3px;overflow:hidden;flex:none}
 .pz-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));transition:width .3s}
@@ -244,6 +270,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
   <div class="menu"><button class="mtitle" data-i18n="m_jeux">Jeux</button><div class="mdrop">
     <button class="mi" data-act="accueil">🏠 <span data-i18n="a_accueil">Accueil</span></button>
     <button class="mi" data-act="puzzle">🧩 <span data-i18n="g_puzzle">Puzzle photo</span></button>
+    <button class="mi" data-act="memo">🃏 <span data-i18n="g_memo">Jeu des paires</span></button>
     <div class="msep"></div>
     <button class="mi" disabled>➕ <span data-i18n="g_soon">Autres jeux (à venir)</span></button>
   </div></div>
@@ -365,6 +392,7 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
   <div id="home">
     <div class="homehead"><h1>TASSO' Jeux</h1><p data-i18n="home_sub">Choisissez un jeu pour commencer.</p></div>
     <button class="dicon" data-act="puzzle"><span class="ic">🧩</span><span data-i18n="g_puzzle">Puzzle photo</span></button>
+    <button class="dicon" data-act="memo"><span class="ic">🃏</span><span data-i18n="g_memo">Jeu des paires</span></button>
     <button class="dicon soon" disabled><span class="ic">🎲</span><span data-i18n="g_soon2">Bientôt</span></button>
   </div>
 </div>
@@ -375,18 +403,19 @@ select,.btn{height:var(--btn);border:1px solid var(--border);background:var(--pa
 <div id="toast"></div>
 <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
 <input type="file" id="fGalerie" accept="image/*" hidden>
+<input type="file" id="fMulti" accept="image/*" multiple hidden>
 <input type="file" id="fImport" accept=".json,application/json" hidden>
 
 <script>
 "use strict";
 /* ================= Infos logiciel ================= */
-const APP = {nom:"TASSO' Jeux", version:"1.8.0", date:"20/12/2026", notes:"couleur de la case vide au choix (automatique, contrastée avec l'image, ou couleur choisie) et rayures, pour ne plus la confondre avec un fond clair."};
+const APP = {nom:"TASSO' Jeux", version:"2.2.0", date:"20/12/2026", notes:"jeu des paires : groupes de 2, 3, 4… cartes identiques selon la grille (paires, triplets, quartés…), photos différentes choisies, alerte écrite et vocale du nombre de photos manquantes."};
 
 /* ================= Traductions (français d'abord, anglais à venir) ================= */
 const I18N = { fr:{
   m_fichier:"Fichier", m_jeux:"Jeux", m_partie:"Partie", m_affichage:"Affichage", m_outils:"Outils", m_reglages:"Réglages", a_reglages:"Réglages du jeu en cours…", m_session:"Session", m_aide:"Aide", a_profil:"Mon profil et mon code", a_verrou:"Verrouiller ma session", a_changer:"Changer de joueur", a_classement:"Classement des joueurs", a_joueurs:"Gérer les joueurs (admin)",
   a_photo:"Prendre une photo", a_galerie:"Choisir une image", a_exemple:"Image d'exemple", a_banque:"Banque d'images", a_export:"Exporter la sauvegarde",
-  a_import:"Importer une sauvegarde", a_quitter:"Quitter", a_accueil:"Accueil", g_puzzle:"Puzzle photo", g_soon:"Autres jeux (à venir)", g_soon2:"Bientôt",
+  a_import:"Importer une sauvegarde", a_quitter:"Quitter", a_accueil:"Accueil", g_puzzle:"Puzzle photo", g_memo:"Jeu des paires", g_soon:"Autres jeux (à venir)", g_soon2:"Bientôt",
   a_melanger:"Mélanger", a_annuler:"Annuler le déplacement", a_retablir:"Rétablir", a_suggestion:"Suggérer un coup", a_jouer:"Jouer le coup suggéré",
   a_format:"Format de découpage…", a_resoudre:"Abandonner et voir la solution", l_theme:"Thème", l_res:"Résolution", l_barres:"Barres d'outils",
   a_apercu:"Miniature du modèle dans un coin", a_voir:"Prévisualiser l'image de base", a_coords:"Coordonnées des pièces (ligne.colonne)", a_plein:"Plein écran", a_scores:"Mes meilleurs scores", a_resetPrefs:"Réinitialiser l'affichage",
@@ -406,7 +435,7 @@ const LS = {
   get(k,d){ try{ const v=localStorage.getItem("tassoJeux."+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
   set(k,v){ try{ localStorage.setItem("tassoJeux."+k, JSON.stringify(v)); return true; }catch(e){ toast("⚠️ Mémoire du navigateur pleine : exportez une sauvegarde."); return false; } }
 };
-const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false, sons:true, effets:true, videCouleur:"auto", videRayures:true,
+const DEF_PREFS = {theme:"clair", res:"normal", menubar:"top", apercu:false, sons:true, effets:true, videCouleur:"auto", videRayures:true, voix:true,
   tb:{ tbFichier:{dock:"top",x:20,y:120,visible:true}, tbPartie:{dock:"top",x:20,y:180,visible:true} }, win:{} };
 let prefs = structuredClone(DEF_PREFS);
 function savePrefs(){ if(USER) US.set("prefs",prefs); }
@@ -414,7 +443,7 @@ function savePrefs(){ if(USER) US.set("prefs",prefs); }
 /* ================= Utilitaires ================= */
 const $ = s => document.querySelector(s);
 function toast(m){ const e=$("#toast"); e.textContent=m; e.classList.add("show"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("show"),2600); }
-function dialog(title, html, buttons=[{l:t("ok"),v:true,pri:true}]){
+function dialog(title, html, buttons=[{l:t("ok"),v:true,pri:true}], onOpen){
   return new Promise(res=>{
     const m=$("#modal");
     m.innerHTML=`<div class="dlg"><h3></h3><div class="c">${html}</div><div class="f"></div></div>`;
@@ -422,7 +451,7 @@ function dialog(title, html, buttons=[{l:t("ok"),v:true,pri:true}]){
     const f=m.querySelector(".f");
     buttons.forEach(b=>{ const x=document.createElement("button"); x.className="btn"+(b.pri?" pri":""); x.textContent=b.l;
       x.onclick=()=>{ m.classList.remove("show"); res(b.v); }; f.appendChild(x); });
-    m.classList.add("show");
+    m.classList.add("show"); if(onOpen) try{ onOpen(); }catch(e){}
   });
 }
 const confirmer = (title,msg) => dialog(title,msg,[{l:t("non"),v:false},{l:t("oui"),v:true,pri:true}]);
@@ -436,7 +465,7 @@ function applyPrefs(){
     const [k,v]=e.dataset.chk.split(":"); let on;
     if(k==="theme") on=prefs.theme===v; else if(k==="res") on=prefs.res===v;
     else if(k==="tb") on=prefs.tb[v].visible;
-    else if(k==="fmt") on=!!(Puzzle.S&&Puzzle.S.cols+"x"+Puzzle.S.rows===v);
+    else if(k==="fmt"){ const J=typeof jeu==="function"?jeu():Puzzle; on=!!(J.S&&J.S.cols+"x"+J.S.rows===v); }
     else if(k==="vide") on=!!(Puzzle.S&&Puzzle.S.vide===v);
     else if(k==="vc") on=(prefs.videCouleur||"auto")===e.dataset.chk.slice(3);
     else if(k==="videRayures") on=prefs.videRayures!==false; else on=!!prefs[k];
@@ -467,7 +496,7 @@ function layout(){
     else if(p.dock==="right"){ el.style.top=top+"px"; el.style.bottom=bottom+"px"; el.style.right=right+"px"; right+=el.offsetWidth; }
     else if(p.dock==="float"){ el.style.left=Math.max(0,Math.min(p.x,vw-el.offsetWidth))+"px"; el.style.top=Math.max(0,Math.min(p.y,vh-el.offsetHeight))+"px"; } });
   const d=$("#desktop"); d.style.top=top+"px"; d.style.bottom=bottom+"px"; d.style.left=left+"px"; d.style.right=right+"px";
-  Puzzle.fit && Puzzle.fit();
+  Puzzle.fit && Puzzle.fit(); Memo.fit && Memo.fit();
 }
 addEventListener("resize", layout);
 
@@ -530,15 +559,15 @@ const WM = {
       const up=()=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); this.saveGeo(id); };
       addEventListener("pointermove",mv); addEventListener("pointerup",up); });
     rs.addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); const sx=e.clientX, sy=e.clientY, ow=w.offsetWidth, oh=w.offsetHeight;
-      const mv=ev=>{ w.style.width=Math.max(280,ow+ev.clientX-sx)+"px"; w.style.height=Math.max(200,oh+ev.clientY-sy)+"px"; Puzzle.fit(); };
+      const mv=ev=>{ w.style.width=Math.max(280,ow+ev.clientX-sx)+"px"; w.style.height=Math.max(200,oh+ev.clientY-sy)+"px"; Puzzle.fit(); Memo.fit(); };
       const up=()=>{ removeEventListener("pointermove",mv); removeEventListener("pointerup",up); this.saveGeo(id); };
       addEventListener("pointermove",mv); addEventListener("pointerup",up); });
   },
   saveGeo(id){ const w=this.wins[id].el; prefs.win[id]={x:w.offsetLeft,y:w.offsetTop,w:w.offsetWidth,h:w.offsetHeight,max:w.classList.contains("maxi")}; savePrefs(); },
-  focus(id){ const o=this.wins[id]; if(!o) return; o.el.style.zIndex=++this.z; this.active=id; this.renderTasks(); },
+  focus(id){ const o=this.wins[id]; if(!o) return; o.el.style.zIndex=++this.z; this.active=id; if(id==="puzzle"||id==="memo"){ JEU_ACTIF=id; applyPrefs&&requestAnimationFrame(()=>applyPrefs()); } this.renderTasks(); },
   minimize(id){ this.wins[id].el.classList.add("mini"); this.active=null; this.renderTasks(); toast("Fenêtre réduite : rouvrez-la depuis le menu Jeux."); },
-  restore(id){ this.wins[id].el.classList.remove("mini"); this.focus(id); Puzzle.fit(); },
-  toggleMax(id){ this.wins[id].el.classList.toggle("maxi"); this.saveGeo(id); setTimeout(()=>Puzzle.fit(),30); },
+  restore(id){ this.wins[id].el.classList.remove("mini"); this.focus(id); Puzzle.fit(); Memo.fit(); },
+  toggleMax(id){ this.wins[id].el.classList.toggle("maxi"); this.saveGeo(id); setTimeout(()=>{ Puzzle.fit(); Memo.fit(); },30); },
   async close(id){ const o=this.wins[id]; if(!o) return;
     if(o.onClose && !(await o.onClose())) return;
     o.el.remove(); delete this.wins[id]; this.renderTasks(); },
@@ -595,6 +624,7 @@ const SND = {
   slide(){ this.tone(520,.07,"triangle",.12,0,300); },
   place(){ this.tone(1046,.12,"sine",.13); this.tone(1568,.22,"sine",.11,.07); },
   refuse(){ this.tone(150,.16,"square",.07); if(prefs.sons!==false&&navigator.vibrate) navigator.vibrate(60); },
+  echec(){ [392,330,262,196].forEach((f,i)=>this.tone(f,.35,"triangle",.12,i*.22)); if(prefs.sons!==false&&navigator.vibrate) navigator.vibrate([200,100,300]); },
   hint(){ this.tone(784,.12,"sine",.1); this.tone(988,.16,"sine",.1,.09); },
   pop(){ this.tone(300+Math.random()*500,.25,"triangle",.06,0,80); },
   win(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,.22,"triangle",.14,i*.13)); [523,659,784,1046].forEach(f=>this.tone(f,.9,"sine",.07,.6));
@@ -862,6 +892,303 @@ const Puzzle = {
   }
 };
 
+/* ================= Jeu 2 : Jeu des paires / triplets (mémoire) ================= */
+const SYMBOLES=["🍎","🍌","🍇","🍓","🍒","🍍","🥭","🥝","🍉","🍋","🥥","🌽","🥕","🍆","🥑","🌶️","🍄","🌻","🌹","🌵","🌴","🍀","⚽","🏀","🎾","🏐","🎲","🎯","🎸","🥁","🎺","🚗","🚕","🚌","🚀","✈️","🚲","⛵","🏠","⏰","💡","📚","✏️","🔑","🎁","🐶","🐱","🐘","🦒","🐢","🐟","🦋"];
+const MEMO_FORMATS=[[2,2],[3,2],[4,3],[4,4],[5,4],[6,4],[6,5],[6,6],[8,6],[8,8],[10,8],[10,9],[10,10]];
+/* Annonces vocales (synthèse vocale du téléphone, sans Internet quand la voix française est installée) */
+function parler(txt){ if(prefs.voix===false||!("speechSynthesis" in window)) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); u.lang="fr-FR"; u.rate=1;
+    const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }catch(e){} }
+const nbMot=(n,mot)=>`${n} ${mot}${n>1?"s":""}`;
+/* Nombre de cartes identiques par groupe : tout diviseur du nombre de cases (au moins 2 groupes) */
+const NOMS_GROUPE={2:"paire",3:"triplet",4:"quarté",5:"quinté",6:"sixain"};
+function nomGroupeK(k,pl){ const n=NOMS_GROUPE[k]; return n?(n+(pl?"s":"")):(pl?`groupes de ${k}`:`groupe de ${k}`); }
+function diviseurs(n){ const d=[]; for(let k=2;k<=n/2;k++) if(n%k===0) d.push(k); return d; }
+const Memo = {
+  S:null, body:null, timer:null, busy:false, paused:false, full:false, thumbs:{}, cd:null,
+  blank(){ return {v:2,mode:"symboles",k:2,img:null,imgId:null,iw:0,ih:0,cols:4,rows:4,memSec:"auto",maxErr:"auto",chosen:[],faces:[],cards:[],up:[],
+    errors:0,moves:0,elapsed:0,hints:0,phase:"idle",pc:4,pr:2}; },
+  load(){ const s=US.get("memo",{}); this.S=Object.assign(this.blank(), (s.v===1||s.v===2)?s:{}); this.S.v=2; this.S.k=this.S.k||2; this.S.chosen=this.S.chosen||[];
+    if(this.S.mode==="banque") this.S.mode="hasard"; if(this.S.phase==="memo") this.S.phase="play"; this.S.up=[]; this.paused=false; this.loadThumbs(); },
+  save(){ if(USER&&this.S) US.set("memo",this.S); },
+  n(){ return this.S.cols*this.S.rows; }, k(){ return this.S.k||2; }, G(){ return this.n()/this.k(); },
+  nomGroupe(pl){ return nomGroupeK(this.k(),pl); },
+  inProgress(){ return this.S && this.S.phase==="play" && this.S.moves>0; },
+  maxErr(){ const m=this.S.maxErr; return m==="auto"?this.G():(m==="inf"?Infinity:+m); },
+  memSec(){ const m=this.S.memSec; return m==="auto"?Math.min(25,Math.round(1+this.n()*.35*(1+(this.k()-2)*.15))):+m; },
+  scoreKey(){ return this.S.cols+"x"+this.S.rows+(this.k()===2?"":"x"+this.k()); },
+  async loadThumbs(){ const ids=[...new Set([...(this.S.faces||[]).filter(f=>typeof f==="string"&&f.startsWith("img:")).map(f=>f.slice(4)),...(this.S.chosen||[])])];
+    for(const id of ids) if(!this.thumbs[id]){ try{ const r=await IMG.get(id); if(r) this.thumbs[id]=r.thumb||r.data; }catch(e){} }
+    if(ids.length) this.render(); },
+
+  open(){
+    WM.open("memo","🃏 "+t("g_memo"),(b,o)=>{ this.body=b;
+      o.onClose=async()=>{ if(this.inProgress()) return confirmer("Fermer le jeu des paires","<p>La partie est enregistrée automatiquement. Fermer la fenêtre ?</p>"); return true; };
+      b.innerHTML=`
+        <div class="pz-stats"><span>Coups : <b id="mcMoves">0</b></span><span>Erreurs : <b id="mcErr">0</b></span>
+          <span><span id="mcGl">Paires</span> : <b id="mcPairs">0/0</b></span><span>${t("temps")} : <b id="mcTime">0:00</b></span></div>
+        <div class="pz-prog"><i id="mcBar"></i></div>
+        <div class="pz-msg" id="mcMsg"></div>
+        <div class="pz-wrap" id="mcWrap"><div class="mc-grid" id="mcGrid"></div>
+          <div class="pz-pause" id="mcPause"><div>⏸️</div><b>Partie en pause</b><span>Touchez pour reprendre</span></div>
+          <div class="pz-full" id="mcFull"><img alt="Image de base"><span>Image de base — touchez pour revenir au jeu</span></div></div>
+        <div class="pz-btns">
+          <button class="btn ib pri" data-act="melanger" title="Nouvelle partie">🔀</button>
+          <button class="btn ib" data-act="pause" id="mcP" title="Pause">⏸️</button>
+          <button class="btn ib" data-act="suggestion" title="${t("a_suggestion")}">💡</button>
+          <button class="btn ib" data-act="voirImage" id="mcSee" title="${t("a_voir")}">👁️</button>
+          <button class="btn ib" data-act="choixPhotos" title="Choisir les photos des cartes">🖼️</button>
+          <button class="btn ib" data-act="reglages" title="${t("a_reglages")}">⚙️</button></div>`;
+      b.querySelector("#mcPause").onclick=()=>this.togglePause(false);
+      b.querySelector("#mcFull").onclick=()=>this.toggleFull(false);
+      b.querySelector("#mcGrid").addEventListener("click",e=>{ const c=e.target.closest(".card"); if(c) this.flip(+c.dataset.i); });
+      new ResizeObserver(()=>this.fit()).observe(b.querySelector("#mcWrap"));
+      this.render(); this.runTimer();
+      if(this.S.phase==="idle") this.msg("Réglez d'abord la grille (⚙️), puis choisissez les images, et touchez 🔀 pour commencer.");
+    },{x:30,y:20,w:Math.min(760,innerWidth-60),h:Math.min(720,innerHeight-150)});
+  },
+
+  decoupe(P){ const ar=(this.S.iw||4)/(this.S.ih||3); let best=[P,1],bs=1e9;
+    for(let a=1;a<=P;a++){ if(P%a) continue; const b=P/a, sc=Math.abs(Math.log((ar/a)*b)); if(sc<bs){bs=sc;best=[a,b];} } return best; },
+  carteRatio(){ const S=this.S; if(S.mode!=="photo"||!S.img) return 1; const r=(S.iw/S.pc)/(S.ih/S.pr); return Math.max(.6,Math.min(1.7,r)); },
+
+  // Image reçue (photo, galerie, banque) : en mode « photos choisies » elle s'ajoute au choix, sinon elle devient la photo à découper
+  setImage(dataUrl,w,h,id){ const S=this.S;
+    if(S.mode==="photos"&&id){ if(!S.chosen.includes(id)) S.chosen.push(id); this.thumbs[id]=null; this.loadThumbs(); this.save(); Choix.render(); Choix.annoncer(); if(!WM.wins.choix) Choix.open(); return; }
+    S.img=dataUrl; S.imgId=id||null; S.iw=w; S.ih=h; S.mode="photo"; S.phase="idle"; S.cards=[]; this.save();
+    if(!WM.wins.memo) this.open(); else WM.restore("memo"); this.render(); this.msg(`Photo prête : elle sera découpée en ${this.G()} morceaux, chacun en ${this.k()} exemplaires. Touchez 🔀 pour commencer.`); },
+
+  manque(){ return this.G()-(this.S.chosen||[]).length; },
+  async shuffle(){
+    const S=this.S, k=this.k();
+    if(this.inProgress() && !(await confirmer("Nouvelle partie","<p>Abandonner la partie en cours et recommencer ?</p>"))) return;
+    if(this.n()%k||this.n()/k<2){ const d=diviseurs(this.n()); S.k=d[0]; const m=`${S.cols} × ${S.rows} = ${this.n()} cases : jeu réglé ${nomGroupeK(S.k,false)==="paire"?"par paires":"par "+nomGroupeK(S.k,true)}.`; toast(m); parler(m); return this.shuffle(); }
+    const G=this.G(); let faces=[];
+    if(S.mode==="photo"){ if(!S.img){ const m="Choisissez d'abord une photo à découper."; toast(m); parler(m); return; } [S.pc,S.pr]=this.decoupe(G); faces=[...Array(G).keys()]; }
+    else if(S.mode==="photos"){ // vérifier que les photos choisies existent toujours
+      let ok=[]; for(const id of S.chosen){ try{ const r=await IMG.get(id); if(r){ ok.push(id); this.thumbs[id]=r.thumb||r.data; } }catch(e){} } S.chosen=ok;
+      if(ok.length!==G){ Choix.open(); Choix.annoncer(true); return; }
+      faces=ok.map(id=>"img:"+id); }
+    else if(S.mode==="hasard"){ let imgs=[]; try{ imgs=await IMG.list(); }catch(e){}
+      imgs=imgs.sort(()=>Math.random()-.5).slice(0,G); imgs.forEach(r=>{ this.thumbs[r.id]=r.thumb||r.data; }); faces=imgs.map(r=>"img:"+r.id);
+      if(faces.length<G){ const manque=G-faces.length; faces=faces.concat(SYMBOLES.slice().sort(()=>Math.random()-.5).slice(0,manque).map(x=>"sym:"+x));
+        toast(`La banque a ${imgs.length} image(s) : ${manque} complétée(s) avec des symboles.`); } }
+    else faces=SYMBOLES.slice().sort(()=>Math.random()-.5).slice(0,G).map(x=>"sym:"+x);
+    S.faces=faces;
+    const deck=[]; for(let f=0;f<G;f++) for(let j=0;j<k;j++) deck.push(f);
+    for(let i=deck.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+    Object.assign(S,{cards:deck.map(f=>({f,m:false})),up:[],errors:0,moves:0,elapsed:0,hints:0,phase:"memo"});
+    this.paused=false; this.full=false; this.busy=false; this.save(); if(!WM.wins.memo) this.open(); this.render();
+    let s=this.memSec(); clearInterval(this.cd);
+    const tick=()=>{ if(this.S.phase!=="memo"){ clearInterval(this.cd); return; }
+      if(s<=0){ clearInterval(this.cd); this.commencer(); return; }
+      this.msg(`👀 Mémorisez les images : ${s} s `,"go"); s--; };
+    tick(); this.cd=setInterval(tick,1000);
+  },
+  commencer(){ if(this.S.phase!=="memo") return; clearInterval(this.cd); this.S.phase="play"; this.save(); SND.slide(); this.render();
+    this.msg(`À vous ! Retrouvez les ${this.nomGroupe(true)} (${this.k()} cartes identiques). Erreurs permises : ${this.maxErr()===Infinity?"illimitées":this.maxErr()}.`); },
+
+  flip(i){
+    const S=this.S, k=this.k();
+    if(this.paused){ this.togglePause(false); return; }
+    if(S.phase==="memo"){ this.commencer(); return; }
+    if(S.phase!=="play"){ toast(S.phase==="idle"?"Touchez 🔀 pour commencer une partie.":"Partie terminée : touchez 🔀 pour rejouer."); return; }
+    const c=S.cards[i]; if(!c||c.m||S.up.includes(i)||this.busy) return;
+    S.up.push(i); SND.slide(); this.render();
+    if(S.up.length<2) return;
+    const f0=S.cards[S.up[0]].f;
+    if(S.cards[i].f!==f0){ // fausse combinaison dès qu'une carte ne correspond pas
+      S.moves++; S.errors++; this.busy=true; SND.refuse(); this.save(); this.render();
+      S.up.forEach(x=>{ const el=this.body&&this.body.querySelector(`.card[data-i="${x}"]`); if(el) el.classList.add("bad"); });
+      const reste=this.maxErr()-S.errors;
+      if(reste<=0){ setTimeout(()=>{ this.busy=false; this.fail(); },700); return; }
+      if(reste<=2){ const m=`Attention : plus que ${nbMot(reste,"erreur")} permise${reste>1?"s":""} !`; this.msg("⚠️ "+m); parler(m); }
+      setTimeout(()=>{ S.up=[]; this.busy=false; this.save(); this.render(); },950); return;
+    }
+    if(S.up.length<k) return;                       // triplet : il faut encore une carte
+    S.moves++; const grp=S.up.slice(); grp.forEach(x=>S.cards[x].m=true); S.up=[]; SND.place(); this.save(); this.render();
+    grp.forEach(x=>{ const el=this.body&&this.body.querySelector(`.card[data-i="${x}"]`); if(el){ el.classList.remove("placed"); void el.offsetWidth; el.classList.add("placed");
+      setTimeout(()=>{ const r=el.getBoundingClientRect(); FX.burst(r.left+r.width/2,r.top+r.height/2,12); },200); } });
+    if(S.cards.every(c=>c.m)) this.win();
+  },
+
+  suggest(){
+    const S=this.S; if(this.paused||S.phase!=="play"){ toast(S.phase==="memo"?"Mémorisez d'abord les images.":t("pasPartie")); return; }
+    if(this.busy) return; S.hints++; this.save(); SND.hint();
+    let grp, peek=false;
+    if(S.up.length){ const f=S.cards[S.up[0]].f; grp=S.cards.map((c,i)=>i).filter(i=>S.cards[i].f===f&&!S.up.includes(i)); }
+    else { const free=S.cards.map((c,i)=>i).filter(i=>!S.cards[i].m), a=free[Math.floor(Math.random()*free.length)]; grp=S.cards.map((c,i)=>i).filter(i=>S.cards[i].f===S.cards[a].f); peek=true; }
+    this.render();
+    grp.forEach(x=>{ const el=this.body&&this.body.querySelector(`.card[data-i="${x}"]`); if(el){ el.classList.add("hint"); if(peek) el.classList.add("peek"); setTimeout(()=>el.classList.remove("hint","peek"),1400); } });
+    this.msg(peek?`💡 Un ${this.nomGroupe()} vous est montré un instant.`:"💡 Les cartes identiques sont encadrées en jaune.");
+  },
+
+  stars(){ const S=this.S, ref=this.maxErr()===Infinity?this.G():this.maxErr(); if(S.errors===0&&S.hints===0) return 3; if(S.errors<=Math.ceil(ref/3)&&S.hints<=1) return 2; return 1; },
+  win(){
+    const S=this.S; S.phase="done"; this.save(); this.render();
+    const key=this.scoreKey(), sc=US.get("scoresMemo",{}), o=sc[key], cur={errors:S.errors,time:Math.floor(S.elapsed),hints:S.hints,date:new Date().toLocaleDateString("fr-FR")}; let rec=[];
+    if(!o||!o.best_err){ sc[key]=Object.assign(o||{},{best_err:cur,best_time:cur,wins:((o&&o.wins)||0)+1,fails:(o&&o.fails)||0}); rec.push("premier score pour cette grille"); }
+    else { o.wins=(o.wins||0)+1; if(cur.errors<o.best_err.errors){ o.best_err=cur; rec.push("record d'erreurs"); } if(cur.time<o.best_time.time){ o.best_time=cur; rec.push("record de temps"); } }
+    US.set("scoresMemo",sc);
+    this.msg(`🎉 Partie gagnée : toutes les cartes sont retrouvées !`);
+    const g=this.body&&this.body.querySelector("#mcGrid"); if(g){ g.classList.remove("victoire"); void g.offsetWidth; g.classList.add("victoire"); }
+    SND.win(); setTimeout(()=>FX.celebrate(g&&g.getBoundingClientRect()),250);
+    if(S.mode==="photo") setTimeout(()=>this.toggleFull(true),1100);
+    const st=this.stars(), [nc,nr]=this.harder();
+    const html=`<div class="stars">${"★".repeat(st)}<span>${"★".repeat(3-st)}</span></div>
+      <p class="ni" style="text-align:center;font-size:1.15em"><b>${["Quelle mémoire !","Bravo !","Excellent !","Superbe partie !"][Math.floor(Math.random()*4)]}</b> ${esc(USER?USER.name:"")}</p>
+      <p class="ni">Grille <b>${S.cols} × ${S.rows}</b> (${this.G()} ${this.nomGroupe(true)})</p>
+      <p class="ni">Coups : <b>${S.moves}</b> — Erreurs : <b>${S.errors}</b>${this.maxErr()===Infinity?"":" / "+this.maxErr()} — Temps : <b>${fmtTime(S.elapsed)}</b> — Suggestions : <b>${S.hints}</b></p>
+      <p class="ni"><small>★★★ sans erreur ni suggestion, ★★ avec peu d'erreurs, ★ au-delà.</small></p>${rec.length?`<p class="ni rec">🏆 Nouveau : ${rec.join(", ")} !</p>`:""}`;
+    const btns=[{l:t("fermer"),v:0},{l:"🔀 Rejouer",v:1}]; if(nc) btns.push({l:`⬆️ Plus difficile (${nc} × ${nr})`,v:2,pri:true}); else btns[1].pri=true;
+    setTimeout(()=>dialog("🎉 Partie réussie",html,btns).then(v=>{ if(v===1) this.shuffle(); else if(v===2){ this.setFormat(nc,nr,true); this.shuffle(); } }),1500);
+  },
+  fail(){
+    const S=this.S; S.phase="fail"; S.up=[]; this.save(); this.render();
+    const sc=US.get("scoresMemo",{}), key=this.scoreKey(); if(sc[key]) sc[key].fails=(sc[key].fails||0)+1; else sc[key]={fails:1,wins:0}; US.set("scoresMemo",sc);
+    SND.echec(); this.msg("❌ Échec : trop de fausses combinaisons. Les cartes sont dévoilées."); parler("Échec. Trop de fausses combinaisons.");
+    const plus=this.maxErr()+Math.max(2,Math.ceil(this.maxErr()/2));
+    setTimeout(()=>dialog("❌ Partie perdue",`<p class="ni" style="text-align:center;font-size:2.4em">😕</p>
+      <p class="ni">Vous avez atteint <b>${S.errors}</b> fausses combinaisons sur <b>${this.maxErr()}</b> permises.</p>
+      <p class="ni">Groupes retrouvés (${this.nomGroupe(true)}) : <b>${S.cards.filter(c=>c.m).length/this.k()}</b> sur ${this.G()} — Temps : ${fmtTime(S.elapsed)}</p>
+      <p class="ni">Toutes les cartes sont maintenant visibles. Courage, la prochaine sera la bonne !</p>`,
+      [{l:t("fermer"),v:0},{l:`Rejouer avec ${plus} erreurs permises`,v:2},{l:"🔀 Rejouer",v:1,pri:true}]).then(v=>{ if(v===2){ S.maxErr=String(plus); this.save(); } if(v) this.shuffle(); }),900);
+  },
+  harder(){ const k=this.k(), f=MEMO_FORMATS.find(([c,r])=>c*r>this.n()&&(c*r)%k===0&&c*r/k>=2); return f||[]; },
+  setFormat(c,r,quiet){ const k=this.k(); if((c*r)%k||(c*r)/k<2){ const d=diviseurs(c*r); this.S.k=d.includes(2)?2:d[0];
+      const m=`${c} × ${r} = ${c*r} cases : impossible par ${nomGroupeK(k,true)}, le jeu passe par ${nomGroupeK(this.S.k,true)}.`; toast(m); parler(m); }
+    this.S.cols=c; this.S.rows=r; this.S.phase="idle"; this.S.cards=[]; this.save(); this.render();
+    if(!quiet) toast(`Grille ${c} × ${r} : ${c*r/this.k()} ${this.nomGroupe(true)}`);
+    if(this.S.mode==="photos" && this.manque()!==0) Choix.annoncer(); return true; },
+  togglePause(force){ const S=this.S; if(S.phase!=="play"){ if(force!==false) toast(t("pasPartie")); return; }
+    this.paused=force===undefined?!this.paused:force; this.render(); toast(this.paused?"⏸️ Partie en pause : le chrono est arrêté.":"▶️ La partie reprend."); },
+  toggleFull(force){ if(this.S.mode!=="photo"||!this.S.img){ toast("Pas d'image de base : ce mode utilise des images séparées."); return; } if(!WM.wins.memo) this.open();
+    this.full=force===undefined?!this.full:force; this.render(); },
+  msg(m,go){ const e=this.body&&this.body.querySelector("#mcMsg"); if(!e) return; e.textContent=m;
+    if(go){ const b=document.createElement("button"); b.className="btn"; b.textContent="▶️ Je suis prêt"; b.onclick=()=>this.commencer(); e.appendChild(b); } },
+  runTimer(){ clearInterval(this.timer); this.timer=setInterval(()=>{ const S=this.S;
+    if(USER&&!LOCKED&&!this.paused&&S&&S.phase==="play"&&!document.hidden&&WM.wins.memo&&!WM.wins.memo.el.classList.contains("mini")){
+      S.elapsed++; const e=$("#mcTime"); if(e) e.textContent=fmtTime(S.elapsed); if(S.elapsed%5===0) this.save(); } },1000); },
+
+  paint(el,f){ const S=this.S, src=S.faces[f];
+    el.style.backgroundImage=""; el.style.backgroundSize=""; el.style.backgroundPosition=""; el.textContent="";
+    if(S.mode==="photo"&&typeof src==="number"&&S.img){ const c=f%S.pc, r=Math.floor(f/S.pc);
+      el.style.backgroundImage=`url(${S.img})`; el.style.backgroundSize=`${S.pc*100}% ${S.pr*100}%`;
+      el.style.backgroundPosition=`${S.pc>1?c/(S.pc-1)*100:0}% ${S.pr>1?r/(S.pr-1)*100:0}%`;
+      if(prefs.coords){ el.innerHTML=`<span class="num co">${r+1}.${c+1}</span>`; } }
+    else if(typeof src==="string"&&src.startsWith("img:")){ const th=this.thumbs[src.slice(4)]; if(th){ el.style.backgroundImage=`url(${th})`; el.style.backgroundSize="cover"; el.style.backgroundPosition="center"; } else el.textContent="🖼️"; }
+    else if(typeof src==="string") el.innerHTML=`<span class="sym">${src.slice(4)}</span>`; },
+  render(){
+    if(!this.body) return; const S=this.S, g=this.body.querySelector("#mcGrid"), k=this.k();
+    $("#mcMoves").textContent=S.moves; $("#mcTime").textContent=fmtTime(S.elapsed);
+    const me=this.maxErr(), eEl=$("#mcErr"); eEl.textContent=S.errors+(me===Infinity?"":" / "+me); eEl.classList.toggle("danger",me!==Infinity&&me-S.errors<=2&&S.phase==="play");
+    { const g=this.nomGroupe(true); $("#mcGl").textContent=g[0].toUpperCase()+g.slice(1); }
+    const found=S.cards.filter(c=>c.m).length/k, tot=S.cards.length/k||this.G(); $("#mcPairs").textContent=`${found}/${tot}`;
+    const bar=$("#mcBar"); if(bar){ bar.style.width=(S.cards.length?Math.round(found/tot*100):0)+"%"; bar.parentElement.classList.toggle("full",S.phase==="done"); }
+    const pb=this.body.querySelector("#mcP"); if(pb){ pb.textContent=this.paused?"▶️":"⏸️"; pb.disabled=S.phase!=="play"; pb.classList.toggle("on",this.paused); }
+    const sb=this.body.querySelector("#mcSee"); if(sb){ sb.disabled=S.mode!=="photo"||!S.img; sb.classList.toggle("on",this.full); }
+    this.body.querySelector("#mcPause").classList.toggle("show",this.paused);
+    const full=this.body.querySelector("#mcFull"), fi=full.querySelector("img"); if(S.img&&fi.src!==S.img) fi.src=S.img; full.classList.toggle("show",this.full&&!!S.img);
+    if(!S.cards.length){ g.style.display="none";
+      let ph=this.body.querySelector("#mcEmpty"); if(!ph){ ph=document.createElement("div"); ph.id="mcEmpty"; ph.className="pz-empty"; this.body.querySelector("#mcWrap").appendChild(ph); }
+      const lib={photo:"une photo découpée en morceaux",photos:"des photos choisies (une par "+this.nomGroupe()+")",hasard:"des images de votre banque prises au hasard",symboles:"des symboles"}[S.mode];
+      const etat=S.mode==="photos"?(this.manque()>0?`<p class="mc-alerte">⚠️ Il manque ${nbMot(this.manque(),"photo")} (${S.chosen.length} sur ${this.G()}).</p>`:this.manque()<0?`<p class="mc-alerte">⚠️ ${nbMot(-this.manque(),"photo")} de trop (${S.chosen.length} sur ${this.G()}).</p>`:`<p class="mc-ok">✅ ${this.G()} photos choisies.</p>`):"";
+      ph.innerHTML=`<div class="big">🃏</div><h3>Jeu des ${this.nomGroupe(true)}</h3><p>1. Grille ${S.cols} × ${S.rows} : ${this.G()} ${this.nomGroupe(true)} de ${k} cartes identiques.<br>2. Images : ${lib}.</p>${etat}
+        <div class="row"><button class="btn" data-act="reglages">⚙️ 1. Régler la grille et les images</button>
+        ${S.mode==="photos"?`<button class="btn" data-act="choixPhotos">🖼️ 2. Choisir les ${this.G()} photos</button>`:""}${S.mode==="photo"?`<button class="btn" data-act="photo">📷 2. Prendre la photo à découper</button>`:""}
+        <button class="btn pri" data-act="melanger">🔀 Commencer</button></div>`; ph.style.display=""; return; }
+    g.style.display=""; const ph=this.body.querySelector("#mcEmpty"); if(ph) ph.style.display="none";
+    g.style.gridTemplateColumns=`repeat(${S.cols},1fr)`; g.style.gridTemplateRows=`repeat(${S.rows},1fr)`;
+    if(g.children.length!==S.cards.length){ g.innerHTML=S.cards.map((c,i)=>`<div class="card" data-i="${i}"><div class="in"><div class="b"><span>?</span></div><div class="f"></div></div></div>`).join(""); }
+    const reveal=S.phase==="memo"||S.phase==="fail";
+    [...g.children].forEach((el,i)=>{ const c=S.cards[i], f=el.querySelector(".f"), key=String(c.f)+S.faces[c.f]+prefs.coords+(this.thumbs[String(S.faces[c.f]).slice(4)]?1:0);
+      if(f.dataset.face!==key){ this.paint(f,c.f); f.dataset.face=key; }
+      el.classList.toggle("up",reveal||S.up.includes(i)||c.m||S.phase==="done"); el.classList.toggle("ok",c.m);
+      el.classList.toggle("lost",S.phase==="fail"&&!c.m); if(!S.up.includes(i)) el.classList.remove("bad"); });
+    this.fit();
+  },
+  fit(){ if(!this.body) return; const w=this.body.querySelector("#mcWrap"), g=this.body.querySelector("#mcGrid"); if(!w||!g||!this.S.cards.length) return;
+    const S=this.S, gap=5, W=w.clientWidth-12-gap*(S.cols-1), H=w.clientHeight-12-gap*(S.rows-1), A=this.carteRatio(); if(W<=0||H<=0) return;
+    let cw=W/S.cols, ch=cw/A; if(ch*S.rows>H){ ch=H/S.rows; cw=ch*A; }
+    g.style.width=Math.floor(cw*S.cols+gap*(S.cols-1))+"px"; g.style.height=Math.floor(ch*S.rows+gap*(S.rows-1))+"px";
+    g.style.fontSize=Math.max(12,Math.min(cw,ch)*.55)+"px"; }
+};
+/* ================= Choix des photos des cartes ================= */
+const Choix = {
+  body:null, ajout:false, tParler:null,
+  open(){ if(!Memo.S) return; WM.open("choix","🖼️ Photos des cartes",(b,o)=>{ this.body=b; o.onClose=async()=>{ this.body=null; return true; };
+      b.innerHTML=`<div class="bk-top"><button class="btn pri" id="chPhoto">📷 Prendre</button><button class="btn" id="chGal">🖼️ Galerie (plusieurs)</button>
+        <button class="btn" id="chHas" title="Compléter au hasard avec la banque">🎲 Compléter</button><button class="btn" id="chVide" title="Tout désélectionner">✕ Vider</button></div>
+        <div class="ch-etat" id="chEtat"></div><div class="bk-grid" id="chGrid"></div>
+        <div class="pz-btns"><button class="btn" id="chFer">Fermer</button><button class="btn pri" id="chOk">✔ Valider et jouer</button></div>`;
+      b.querySelector("#chPhoto").onclick=()=>{ this.ajout=true; $("#fPhoto").click(); };
+      b.querySelector("#chGal").onclick=()=>{ this.ajout=true; $("#fMulti").click(); };
+      b.querySelector("#chHas").onclick=()=>this.completer();
+      b.querySelector("#chVide").onclick=()=>{ Memo.S.chosen=[]; Memo.save(); this.render(); this.annoncer(); };
+      b.querySelector("#chFer").onclick=()=>WM.close("choix");
+      b.querySelector("#chOk").onclick=()=>this.valider();
+      this.render(); this.annoncer(); },{x:50,y:30,w:Math.min(720,innerWidth-60),h:Math.min(680,innerHeight-150)}); },
+  texte(){ const S=Memo.S, G=Memo.G(), n=S.chosen.length, m=G-n;
+    if(m>0) return {ok:false,ecrit:`⚠️ Il manque ${nbMot(m,"photo")} : ${n} choisie${n>1?"s":""} sur ${G}.`,oral:`Il manque ${nbMot(m,"photo")}.`};
+    if(m<0) return {ok:false,ecrit:`⚠️ ${nbMot(-m,"photo")} de trop : ${n} choisies pour ${G}. Retirez-en ${-m}.`,oral:`Il y a ${nbMot(-m,"photo")} de trop.`};
+    return {ok:true,ecrit:`✅ Le compte est bon : ${G} photos pour ${G} ${Memo.nomGroupe(true)} (grille ${S.cols} × ${S.rows}).`,oral:`Le compte est bon : ${G} photos.`}; },
+  annoncer(tout){ const x=this.texte(); toast(x.ecrit); clearTimeout(this.tParler); this.tParler=setTimeout(()=>parler(x.oral),tout?0:700); },
+  async render(){ if(!this.body) return; const S=Memo.S, G=Memo.G(), x=this.texte(), e=this.body.querySelector("#chEtat");
+    e.className="ch-etat "+(x.ok?"mc-ok":"mc-alerte");
+    e.innerHTML=`Grille <b>${S.cols} × ${S.rows}</b> en ${Memo.nomGroupe(true)} : il faut <b>${G}</b> photos différentes (chacune apparaîtra ${Memo.k()} fois).<br>${x.ecrit}`;
+    let all=[]; try{ all=await IMG.list(); }catch(er){}
+    const g=this.body.querySelector("#chGrid");
+    if(!all.length){ g.innerHTML=`<p class="bk-vide">Aucune image dans la banque. Prenez des photos ou choisissez-les dans la galerie : elles seront rangées dans la banque et cochées ici.</p>`; return; }
+    g.innerHTML=all.map(r=>{ const i=S.chosen.indexOf(r.id); return `<div class="bk-it ch-it${i>=0?" sel":""}" data-id="${r.id}"><button class="bk-img"><img src="${r.thumb||r.data}" alt="">${i>=0?`<span class="ch-n">${i+1}</span>`:""}</button><div class="bk-nm">${esc(r.name)}</div></div>`; }).join("");
+    g.querySelectorAll(".ch-it").forEach(el=>el.onclick=()=>this.basculer(el.dataset.id)); },
+  basculer(id){ const S=Memo.S, i=S.chosen.indexOf(id); if(i>=0) S.chosen.splice(i,1); else S.chosen.push(id); Memo.save(); this.render(); this.annoncer(); Memo.render(); },
+  async completer(){ const S=Memo.S, m=Memo.G()-S.chosen.length; if(m<=0){ this.annoncer(true); return; }
+    let all=[]; try{ all=await IMG.list(); }catch(e){} const libres=all.filter(r=>!S.chosen.includes(r.id)).sort(()=>Math.random()-.5).slice(0,m);
+    libres.forEach(r=>S.chosen.push(r.id)); Memo.save(); this.render(); this.annoncer(true); },
+  async valider(){ const x=this.texte(); if(!x.ok){ this.annoncer(true); const e=this.body&&this.body.querySelector("#chEtat"); if(e){ e.classList.remove("shake"); void e.offsetWidth; e.classList.add("shake"); } SND.refuse(); return; }
+    parler(x.oral); WM.close("choix"); Memo.S.phase="idle"; Memo.S.cards=[]; Memo.save(); Memo.loadThumbs(); if(!WM.wins.memo) Memo.open(); else WM.restore("memo"); Memo.shuffle(); }
+};
+async function reglagesMemo(){
+  if(!USER) return; const S=Memo.S;
+  const opts=n=>Array.from({length:9},(_,i)=>i+2).map(v=>`<option ${v===n?"selected":""}>${v}</option>`).join("");
+  const sel=(id,list,cur)=>`<select id="${id}">${list.map(([v,l])=>`<option value="${v}" ${String(cur)===String(v)?"selected":""}>${l}</option>`).join("")}</select>`;
+  const ok=await dialog("⚙️ Réglages — Jeu des paires (paires, triplets, quartés…)",`
+    <p class="ni"><b>1. Grille</b></p>
+    <p class="ni" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label>${t("colonnes")} <select id="mrC">${opts(S.cols)}</select></label><label>${t("lignes")} <select id="mrR">${opts(S.rows)}</select></label></p>
+    <p class="ni"><label>Cartes identiques à retourner ensemble <select id="mrK"></select></label></p>
+    <p class="ni" id="mrInfo"></p>
+    <p class="ni"><b>2. Images des cartes</b></p>
+    <p class="ni">${sel("mrM",[["photos","Des photos différentes que je choisis"],["photo","Une seule photo découpée en morceaux"],["hasard","Des images de ma banque, au hasard"],["symboles","Des symboles (fruits, animaux…)"]],S.mode)}</p>
+    <p class="ni"><b>3. Règles</b></p>
+    <p class="ni"><label>Temps pour mémoriser ${sel("mrT",[["auto","Automatique"],["2","2 s"],["3","3 s"],["5","5 s"],["8","8 s"],["10","10 s"],["15","15 s"],["20","20 s"],["30","30 s"]],S.memSec)}</label></p>
+    <p class="ni"><label>Fausses combinaisons permises avant l'échec ${sel("mrE",[["auto","Automatique (autant que de groupes)"],["3","3"],["5","5"],["8","8"],["10","10"],["15","15"],["20","20"],["30","30"],["50","50"],["inf","Illimité"]],S.maxErr)}</label></p>
+    <p class="ni"><b>Affichage</b></p>
+    <p class="ni"><label><input type="checkbox" id="mrVo" ${prefs.voix!==false?"checked":""}> Annonces vocales</label></p>
+    <p class="ni"><label><input type="checkbox" id="mrCo" ${prefs.coords?"checked":""}> Coordonnées des morceaux de photo (ligne.colonne)</label></p>
+    <p class="ni"><label><input type="checkbox" id="mrSo" ${prefs.sons!==false?"checked":""}> Sons et vibrations</label></p>
+    <p class="ni"><label><input type="checkbox" id="mrFx" ${prefs.effets!==false?"checked":""}> Paillettes et animations</label></p>
+    <p class="ni"><small>Changer la grille ou les images recommence la partie.</small></p>`,[{l:t("annuler"),v:false},{l:t("appliquer"),v:true,pri:true}],
+    ()=>{ let kSel=S.k||2;
+      const remplir=()=>{ const n=+$("#mrC").value*+$("#mrR").value, d=diviseurs(n), K=$("#mrK"); if(!d.includes(kSel)) kSel=d.includes(2)?2:d[0];
+        K.innerHTML=d.map(k=>`<option value="${k}" ${k===kSel?"selected":""}>Par ${k} (${nomGroupeK(k,true)}) → ${n/k} image${n/k>1?"s":""}</option>`).join(""); };
+      const maj=()=>{ const c=+$("#mrC").value, r=+$("#mrR").value, k=+$("#mrK").value, n=c*r;
+        $("#mrInfo").innerHTML=`<span class="mc-ok">${n} cartes = ${n/k} ${nomGroupeK(k,n/k>1)} de ${k} cartes identiques → il faudra ${n/k} image${n/k>1?"s":""} différente${n/k>1?"s":""}.</span>`; };
+      $("#mrC").onchange=$("#mrR").onchange=()=>{ remplir(); maj(); }; $("#mrK").onchange=()=>{ kSel=+$("#mrK").value; maj(); }; remplir(); maj(); });
+  if(!ok) return;
+  const c=+$("#mrC").value, r=+$("#mrR").value, m=$("#mrM").value, k=+$("#mrK").value;
+  S.memSec=$("#mrT").value; S.maxErr=$("#mrE").value; prefs.voix=$("#mrVo").checked; prefs.coords=$("#mrCo").checked; prefs.sons=$("#mrSo").checked; prefs.effets=$("#mrFx").checked; savePrefs(); applyPrefs();
+  if(!WM.wins.memo) Memo.open();
+  const change=c!==S.cols||r!==S.rows||m!==S.mode||k!==(S.k||2);
+  if(change){ if(Memo.inProgress() && !(await confirmer("Changer les réglages","<p>La partie en cours sera abandonnée. Continuer ?</p>"))){ Memo.save(); return; }
+    S.mode=m; S.k=k; S.cols=c; S.rows=r; S.phase="idle"; S.cards=[]; }
+  Memo.save(); Memo.render(); applyPrefs();
+  if(S.mode==="photos"){ if(Memo.manque()!==0){ Choix.open(); Choix.annoncer(true); } else toast("✅ Les "+Memo.G()+" photos sont choisies : touchez 🔀 pour commencer."); }
+  else if(S.mode==="photo"&&!S.img){ const msg="Il manque la photo à découper : prenez-la ou choisissez-la."; toast(msg); parler(msg); }
+}
+/* Jeu actif : celui de la dernière fenêtre de jeu utilisée */
+let JEU_ACTIF="puzzle";
+function jeu(){ if(JEU_ACTIF==="memo"&&WM.wins.memo) return Memo; if(JEU_ACTIF==="puzzle"&&WM.wins.puzzle) return Puzzle; if(WM.wins.memo&&!WM.wins.puzzle) return Memo; return JEU_ACTIF==="memo"?Memo:Puzzle; }
+
 /* ================= Banque d'images (IndexedDB, propre à chaque joueur) ================= */
 const IMG = {
   db:null,
@@ -892,11 +1219,12 @@ const IMG = {
 };
 const fmtSize=b=>b>1048576?(b/1048576).toFixed(1)+" Mo":Math.max(1,Math.round(b/1024))+" Ko";
 async function ajouterImage(dataUrl,w,h,name){
-  let res; try{ res=await IMG.add(dataUrl,w,h,name); }catch(e){ toast("⚠️ Impossible d'enregistrer l'image dans la banque."); Puzzle.setImage(dataUrl,w,h,null); return; }
+  let res; try{ res=await IMG.add(dataUrl,w,h,name); }catch(e){ toast("⚠️ Impossible d'enregistrer l'image dans la banque."); jeu().setImage(dataUrl,w,h,null); return; }
   toast(res.dup?`Image déjà dans la banque : « ${res.rec.name} »`:`Image ajoutée à la banque : « ${res.rec.name} »`);
   if(Banque.ouverte()) Banque.render();
   if(Banque.ajoutSeul){ Banque.ajoutSeul=false; return; }
-  Puzzle.setImage(res.rec.data,res.rec.w,res.rec.h,res.rec.id);
+  if(Choix.ajout&&WM.wins.choix){ if(!Memo.S.chosen.includes(res.rec.id)) Memo.S.chosen.push(res.rec.id); Memo.save(); Choix.render(); Choix.annoncer(); return; }
+  jeu().setImage(res.rec.data,res.rec.w,res.rec.h,res.rec.id);
 }
 const Banque = {
   body:null, filtre:"", ajoutSeul:false,
@@ -913,15 +1241,15 @@ const Banque = {
     const list=f?all.filter(x=>sansAccent(x.name).includes(f)):all, g=this.body.querySelector("#bkGrid");
     this.body.querySelector("#bkInfo").textContent=`${all.length} image${all.length>1?"s":""} — ${fmtSize(all.reduce((s,x)=>s+(x.size||0),0))} — copies conservées dans l'application, propres à ${USER.name}`;
     if(!list.length){ g.innerHTML=`<p class="bk-vide">${all.length?"Aucune image ne correspond.":"La banque est vide. Prenez une photo ou choisissez une image : elle sera rangée ici et pourra être rechargée à tout moment."}</p>`; return; }
-    g.innerHTML=list.map(x=>`<div class="bk-it${Puzzle.S&&Puzzle.S.imgId===x.id?" cur":""}" data-id="${x.id}">
+    g.innerHTML=list.map(x=>`<div class="bk-it${jeu().S&&jeu().S.imgId===x.id?" cur":""}" data-id="${x.id}">
       <button class="bk-img" data-b="play" title="Jouer avec cette image"><img src="${x.thumb||x.data}" alt=""></button>
       <div class="bk-nm" title="${esc(x.name)}">${esc(x.name)}</div>
       <div class="bk-meta">${x.w}×${x.h} · ${fmtSize(x.size||0)} · ${new Date(x.date).toLocaleDateString("fr-FR")}${x.uses?` · joué ${x.uses}×`:""}</div>
       <div class="bk-act"><button class="btn" data-b="play" title="Jouer">▶️</button><button class="btn" data-b="ren" title="Renommer">✏️</button><button class="btn" data-b="exp" title="Enregistrer sur l'appareil">💾</button><button class="btn" data-b="del" title="Supprimer">🗑️</button></div></div>`).join("");
     g.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>this.act(b.dataset.b,b.closest(".bk-it").dataset.id)); },
   async act(op,id){ const r=await IMG.get(id); if(!r) return;
-    if(op==="play"){ if(Puzzle.inProgress() && Puzzle.S.imgId!==id && !(await confirmer("Changer d'image","<p>Abandonner la partie en cours et jouer avec cette image ?</p>"))) return;
-      const u=await IMG.use(id); if(!u) return; Puzzle.setImage(u.data,u.w,u.h,u.id); this.render(); }
+    if(op==="play"){ const J=jeu(); if(J.inProgress() && J.S.imgId!==id && !(await confirmer("Changer d'image",`<p>Abandonner la partie en cours (${J===Memo?"jeu des paires":"puzzle"}) et jouer avec cette image ?</p>`))) return;
+      const u=await IMG.use(id); if(!u) return; J.setImage(u.data,u.w,u.h,u.id); this.render(); }
     else if(op==="ren"){ const ok=await dialog("Renommer l'image",`<p class="ni"><input id="bkNom" class="inp" maxlength="60" value="${esc(r.name)}"></p>`,[{l:t("annuler"),v:false},{l:"Enregistrer",v:true,pri:true}]);
       if(ok){ const n=$("#bkNom").value.trim(); if(n){ r.name=n; await IMG.put(r); this.render(); } } }
     else if(op==="exp"){ const a=document.createElement("a"); a.href=r.data; a.download=(sansAccent(r.name).replace(/[^a-z0-9]+/g,"-")||"image")+".jpg"; a.click(); toast("Image enregistrée dans Téléchargements."); }
@@ -949,13 +1277,18 @@ function exampleImage(){
   g.font="bold 54px Arial"; g.fillText("Puzzle photo",600,500);
   ajouterImage(c.toDataURL("image/jpeg",.88),1200,900,"Image d'exemple");
 }
-$("#fPhoto").onchange=e=>{ if(!e.target.files[0]) Banque.ajoutSeul=false; loadImageFile(e.target.files[0]); e.target.value=""; };
+$("#fPhoto").onchange=e=>{ if(!e.target.files[0]){ Banque.ajoutSeul=false; Choix.ajout=false; } loadImageFile(e.target.files[0]); e.target.value=""; };
+$("#fMulti").onchange=async e=>{ const fs=[...e.target.files]; e.target.value=""; if(!fs.length){ Choix.ajout=false; return; }
+  for(const f of fs){ Choix.ajout=true; await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=async()=>{ const M=1400,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement("canvas");
+    c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    await ajouterImage(c.toDataURL("image/jpeg",.85),c.width,c.height,(f.name||"Photo").replace(/\.[^.]+$/,"")); res(); }; im.onerror=()=>res(); im.src=fr.result; }; fr.readAsDataURL(f); }); }
+  Choix.ajout=false; };
 $("#fGalerie").onchange=e=>{ if(!e.target.files[0]) Banque.ajoutSeul=false; loadImageFile(e.target.files[0]); e.target.value=""; };
 
 /* ================= Sauvegarde : exporter / importer ================= */
 async function exporter(){
   let images=[]; try{ images=(await IMG.list()).map(({user,...x})=>x); }catch(e){}
-  const data={images,application:APP.nom,version:APP.version,exporte_le:new Date().toISOString(),joueur:USER.name,prefs,puzzle:Puzzle.S,scores:US.get("scores",{})};
+  const data={images,application:APP.nom,version:APP.version,exporte_le:new Date().toISOString(),joueur:USER.name,prefs,puzzle:Puzzle.S,scores:US.get("scores",{}),memo:Memo.S,scoresMemo:US.get("scoresMemo",{})};
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
   a.download="TASSO-Jeux-"+sansAccent(USER.name).replace(/[^a-z0-9]+/g,"-")+"-"+new Date().toISOString().slice(0,10)+".json"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   toast("Sauvegarde exportée (dossier Téléchargements).");
@@ -964,6 +1297,7 @@ $("#fImport").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(!f)
   fr.onload=async()=>{ try{ const d=JSON.parse(fr.result); if(d.application!==APP.nom) throw 0;
       if(!(await confirmer("Importer",`<p>Remplacer la partie, les scores et l'affichage de <b>${esc(USER.name)}</b> par ceux de cette sauvegarde (les images de la sauvegarde s'ajoutent à la banque)${d.joueur?` (joueur : ${esc(d.joueur)})`:""} ?</p>`))) return;
       prefs=Object.assign(structuredClone(DEF_PREFS),d.prefs||{}); prefs.tb=Object.assign(structuredClone(DEF_PREFS.tb),prefs.tb||{}); savePrefs(); US.set("scores",d.scores||{}); Puzzle.S=Object.assign(Puzzle.blank(),d.puzzle||{}); Puzzle.save();
+      if(d.memo){ Memo.S=Object.assign(Memo.blank(),d.memo); Memo.save(); } if(d.scoresMemo) US.set("scoresMemo",d.scoresMemo);
       let n=0; for(const x of d.images||[]){ try{ const ex=(await IMG.list()).some(y=>y.hash===x.hash); if(!ex){ await IMG.put({...x,id:newId(),user:USER.id}); n++; } }catch(e){} }
       if(n) toast(n+" image(s) ajoutée(s) à la banque.");
       applyPrefs(); if(WM.wins.puzzle) Puzzle.build(); else Puzzle.open(); toast("Sauvegarde importée.");
@@ -1040,13 +1374,14 @@ function tryLogin(id,pin,err){
 function openSession(id){
   USER=users().find(x=>x.id===id); LOCKED=false; LS.set("lastUser",id);
   prefs=Object.assign(structuredClone(DEF_PREFS), US.get("prefs",{})); prefs.tb=Object.assign(structuredClone(DEF_PREFS.tb), prefs.tb||{});
-  Puzzle.load(); applyPrefs(); $("#login").classList.remove("show"); lastActivity=Date.now();
+  Puzzle.load(); Memo.load(); applyPrefs(); $("#login").classList.remove("show"); lastActivity=Date.now();
   $("#userTag").textContent=USER.avatar+" "+USER.name;
   document.querySelectorAll("[data-admin]").forEach(e=>e.hidden=!USER.admin);
   toast("Bonjour "+USER.name+" ! — "+APP.nom+" "+APP.version);
   if(Puzzle.S.img && Puzzle.S.started && !Puzzle.S.solved) Puzzle.open();
+  if(Memo.S.phase==="play" && Memo.S.cards.length) Memo.open();
 }
-function closeAllWindows(){ Object.keys(WM.wins).forEach(id=>{ WM.wins[id].el.remove(); delete WM.wins[id]; }); WM.renderTasks(); Puzzle.body=null; }
+function closeAllWindows(){ Object.keys(WM.wins).forEach(id=>{ WM.wins[id].el.remove(); delete WM.wins[id]; }); WM.renderTasks(); Puzzle.body=null; Memo.body=null; Choix.body=null; clearInterval(Memo.cd); }
 function verrouiller(){ if(!USER) return; Puzzle.save(); LOCKED=true; $("#modal").classList.remove("show"); showLogin(USER.id); }
 async function changerJoueur(skipAsk){
   if(!USER){ showLogin(); return; }
@@ -1127,13 +1462,17 @@ async function gererJoueurs(){
   gererJoueurs();
 }
 function classement(){
-  const rows={};
-  users().forEach(u=>{ const sc=LS.get("u."+u.id+".scores",{}); Object.entries(sc).forEach(([k,s])=>{ const r=rows[k]||(rows[k]={});
-    if(!r.m||s.best_moves.moves<r.m.moves) r.m={...s.best_moves,who:u.avatar+" "+u.name};
-    if(!r.t||s.best_time.time<r.t.time) r.t={...s.best_time,who:u.avatar+" "+u.name}; }); });
-  const keys=Object.keys(rows).sort((a,b)=>{const[x1,y1]=a.split("x").map(Number),[x2,y2]=b.split("x").map(Number);return x1*y1-x2*y2;});
-  dialog("🏅 Classement des joueurs — Puzzle", keys.length?`<table><tr><th>Format</th><th>Moins de coups</th><th>Plus rapide</th></tr>${keys.map(k=>`<tr><td>${k.replace("x"," × ")}</td>
-    <td>${esc(rows[k].m.who)}<br><b>${rows[k].m.moves}</b> coups</td><td>${esc(rows[k].t.who)}<br><b>${fmtTime(rows[k].t.time)}</b></td></tr>`).join("")}</table>`:"<p class='ni'>Aucun puzzle terminé pour l'instant.</p>");
+  const rows={}, rm={};
+  users().forEach(u=>{ const who=u.avatar+" "+u.name;
+    Object.entries(LS.get("u."+u.id+".scores",{})).forEach(([k,s])=>{ const r=rows[k]||(rows[k]={});
+      if(!r.m||s.best_moves.moves<r.m.moves) r.m={...s.best_moves,who}; if(!r.t||s.best_time.time<r.t.time) r.t={...s.best_time,who}; });
+    Object.entries(LS.get("u."+u.id+".scoresMemo",{})).forEach(([k,s])=>{ if(!s.best_err) return; const r=rm[k]||(rm[k]={});
+      if(!r.e||s.best_err.errors<r.e.errors||(s.best_err.errors===r.e.errors&&s.best_err.time<r.e.time)) r.e={...s.best_err,who}; if(!r.t||s.best_time.time<r.t.time) r.t={...s.best_time,who}; }); });
+  const keys=Object.keys(rows).sort(triFmt), km=Object.keys(rm).sort(triFmt);
+  dialog("🏅 Classement des joueurs", `<p class="ni"><b>🧩 Puzzle photo</b></p>`+(keys.length?`<table><tr><th>Format</th><th>Moins de coups</th><th>Plus rapide</th></tr>${keys.map(k=>`<tr><td>${k.replace("x"," × ")}</td>
+    <td>${esc(rows[k].m.who)}<br><b>${rows[k].m.moves}</b> coups</td><td>${esc(rows[k].t.who)}<br><b>${fmtTime(rows[k].t.time)}</b></td></tr>`).join("")}</table>`:"<p class='ni'>Aucun puzzle terminé pour l'instant.</p>")
+    +`<p class="ni" style="margin-top:12px"><b>🃏 Jeu des paires</b></p>`+(km.length?`<table><tr><th>Grille</th><th>Moins d'erreurs</th><th>Plus rapide</th></tr>${km.map(k=>`<tr><td>${k.split("x").slice(0,2).join(" × ")}${k.split("x")[2]?" (par "+k.split("x")[2]+")":""}</td>
+    <td>${esc(rm[k].e.who)}<br><b>${rm[k].e.errors}</b> erreur(s)</td><td>${esc(rm[k].t.who)}<br><b>${fmtTime(rm[k].t.time)}</b></td></tr>`).join("")}</table>`:"<p class='ni'>Aucune partie de paires gagnée pour l'instant.</p>"));
 }
 ["pointerdown","keydown"].forEach(ev=>addEventListener(ev,()=>{ lastActivity=Date.now(); },true));
 setInterval(()=>{ if(USER&&!LOCKED&&Date.now()-lastActivity>AUTOLOCK_MIN*60000){ verrouiller(); toast("Session verrouillée après "+AUTOLOCK_MIN+" min sans activité."); } },30000);
@@ -1170,7 +1509,7 @@ const MAJ = {
       [{l:"Ignorer cette version",v:"ign"},{l:"Plus tard",v:0},{l:"Mettre à jour",v:"ok",pri:true}]);
     if(v==="ign"){ LS.set("majIgnoree",this.dispo); toast("Version "+this.dispo+" ignorée (Aide › Rechercher les mises à jour pour la reprendre)."); }
     if(v!=="ok") return;
-    try{ if(USER) Puzzle.save(); }catch(e){}
+    try{ if(USER){ Puzzle.save(); Memo.save(); } }catch(e){}
     try{ if("caches" in window) for(const k of await caches.keys()) if(k.startsWith("tasso-jeux-")){ const c=await caches.open(k);
       await c.put(new URL("index.html",location.href).href,new Response(this.code,{headers:{"Content-Type":"text/html; charset=utf-8"}})); await c.put(new URL("./",location.href).href,new Response(this.code,{headers:{"Content-Type":"text/html; charset=utf-8"}})); } }catch(e){}
     try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg) reg.update().catch(()=>{}); }catch(e){}
@@ -1184,34 +1523,37 @@ async function action(a){
   switch(k){
     case "photo": $("#fPhoto").click(); break;
     case "galerie": $("#fGalerie").click(); break;
-    case "exemple": if(Puzzle.inProgress() && !(await confirmer("Nouvelle image","<p>Abandonner la partie en cours ?</p>"))) return; exampleImage(); break;
+    case "exemple": if(jeu().inProgress() && !(await confirmer("Nouvelle image","<p>Abandonner la partie en cours ?</p>"))) return; exampleImage(); break;
     case "export": exporter(); break;
     case "import": $("#fImport").click(); break;
     case "quitter": quitter(); break;
     case "accueil": WM.minimizeAll(); break;
-    case "puzzle": Puzzle.open(); break;
-    case "melanger": if(!WM.wins.puzzle) Puzzle.open(); Puzzle.shuffle(); break;
-    case "annuler": Puzzle.undo(); break;
-    case "retablir": Puzzle.redo(); break;
-    case "suggestion": Puzzle.suggest(); break;
-    case "jouerSugg": if(Puzzle.check()) Puzzle.playHint(); break;
-    case "resoudre": Puzzle.solve(); break;
-    case "voirImage": Puzzle.toggleFull(); break;
-    case "pause": Puzzle.togglePause(); break;
+    case "puzzle": JEU_ACTIF="puzzle"; Puzzle.open(); break;
+    case "memo": JEU_ACTIF="memo"; Memo.open(); break;
+    case "choixPhotos": JEU_ACTIF="memo"; if(Memo.S.mode!=="photos"){ if(Memo.inProgress()&&!(await confirmer("Photos choisies","<p>Passer en mode « photos choisies » ? La partie en cours sera abandonnée.</p>"))) break; Memo.S.mode="photos"; Memo.S.phase="idle"; Memo.S.cards=[]; Memo.save(); Memo.render(); } Choix.open(); break;
+    case "melanger": { const J=jeu(); if(J===Puzzle&&!WM.wins.puzzle) Puzzle.open(); if(J===Memo&&!WM.wins.memo) Memo.open(); J.shuffle(); break; }
+    case "annuler": if(jeu()===Memo) toast("Pas d'annulation dans le jeu des paires."); else Puzzle.undo(); break;
+    case "retablir": if(jeu()===Memo) toast("Pas d'annulation dans le jeu des paires."); else Puzzle.redo(); break;
+    case "suggestion": jeu().suggest(); break;
+    case "jouerSugg": if(jeu()===Memo) Memo.suggest(); else if(Puzzle.check()) Puzzle.playHint(); break;
+    case "resoudre": if(jeu()===Memo) toast("Pour le jeu des paires : touchez 🔀 pour recommencer."); else Puzzle.solve(); break;
+    case "voirImage": jeu().toggleFull(); break;
+    case "pause": jeu().togglePause(); break;
     case "banque": Banque.open(); break;
     case "vc": prefs.videCouleur=a.slice(3); savePrefs(); applyPrefs(); Puzzle.render(); break;
     case "vr": prefs.videRayures=prefs.videRayures===false; savePrefs(); applyPrefs(); Puzzle.render(); break;
     case "sons": prefs.sons=!prefs.sons; savePrefs(); applyPrefs(); if(prefs.sons) SND.place(); break;
     case "effets": prefs.effets=!prefs.effets; savePrefs(); applyPrefs(); if(prefs.effets) FX.confetti(60); break;
-    case "format": case "reglages": reglagesDialog(); break;
-    case "fmt": { if(!WM.wins.puzzle) Puzzle.open(); const [c,r]=v.split("x").map(Number); await Puzzle.setFormat(c,r,Puzzle.S.vide); applyPrefs(); break; }
+    case "format": case "reglages": if(jeu()===Memo) reglagesMemo(); else reglagesDialog(); break;
+    case "fmt": if(jeu()===Memo){ const [c,r]=v.split("x").map(Number); if((c*r)%Memo.k()){ Memo.setFormat(c,r); break; } if(Memo.inProgress()&&!(await confirmer("Changer la grille","<p>La partie en cours sera abandonnée. Continuer ?</p>"))) break; Memo.setFormat(c,r); applyPrefs(); break; }
+    { if(!WM.wins.puzzle) Puzzle.open(); const [c,r]=v.split("x").map(Number); await Puzzle.setFormat(c,r,Puzzle.S.vide); applyPrefs(); break; }
     case "vide": { if(!WM.wins.puzzle) Puzzle.open(); await Puzzle.setFormat(Puzzle.S.cols,Puzzle.S.rows,v); applyPrefs(); break; }
     case "theme": prefs.theme=v; savePrefs(); applyPrefs(); break;
     case "res": prefs.res=v; savePrefs(); applyPrefs(); break;
     case "tb": prefs.tb[v].visible=!prefs.tb[v].visible; savePrefs(); applyPrefs(); if(!prefs.tb[v].visible) toast("Barre fermée : rouvrez-la dans Affichage › Barres d'outils."); break;
     case "resetBarres": prefs.tb=structuredClone(DEF_PREFS.tb); prefs.menubar="top"; savePrefs(); applyPrefs(); break;
     case "apercu": prefs.apercu=!prefs.apercu; savePrefs(); applyPrefs(); Puzzle.render(); break;
-    case "coords": prefs.coords=!prefs.coords; savePrefs(); applyPrefs(); Puzzle.render(); break;
+    case "coords": prefs.coords=!prefs.coords; savePrefs(); applyPrefs(); Puzzle.render(); Memo.render(); break;
     case "pleinEcran": if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>toast("Plein écran non disponible.")); break;
     case "scores": scoresDialog(); break;
     case "classement": classement(); break;
@@ -1256,11 +1598,14 @@ async function reglagesDialog(){
   if(!WM.wins.puzzle) Puzzle.open();
   await Puzzle.setFormat(c,r,v); applyPrefs(); Puzzle.render();
 }
+const triFmt=(a,b)=>{const[x1,y1]=a.split("x").map(Number),[x2,y2]=b.split("x").map(Number);return x1*y1-x2*y2;};
 function scoresDialog(){
-  const sc=US.get("scores",{}), keys=Object.keys(sc).sort((a,b)=>{const[x1,y1]=a.split("x").map(Number),[x2,y2]=b.split("x").map(Number);return x1*y1-x2*y2;});
-  dialog("🏆 Mes meilleurs scores — "+USER.name, keys.length?`<table><tr><th>Format</th><th>Moins de coups</th><th>Plus rapide</th></tr>${keys.map(k=>{const s=sc[k];
+  const sc=US.get("scores",{}), keys=Object.keys(sc).sort(triFmt), sm=US.get("scoresMemo",{}), km=Object.keys(sm).sort(triFmt);
+  dialog("🏆 Mes meilleurs scores — "+USER.name, `<p class="ni"><b>🧩 Puzzle photo</b></p>`+(keys.length?`<table><tr><th>Format</th><th>Moins de coups</th><th>Plus rapide</th></tr>${keys.map(k=>{const s=sc[k];
     return `<tr><td>${k.replace("x"," × ")}</td><td>${s.best_moves.moves} coups<br><small>${s.best_moves.date}</small></td><td>${fmtTime(s.best_time.time)}<br><small>${s.best_time.date}</small></td></tr>`;}).join("")}</table>`
-    :"<p class='ni'>Aucun puzzle terminé pour l'instant.</p>");
+    :"<p class='ni'>Aucun puzzle terminé pour l'instant.</p>")+`<p class="ni" style="margin-top:12px"><b>🃏 Jeu des paires</b></p>`+(km.length?`<table><tr><th>Grille</th><th>Moins d'erreurs</th><th>Plus rapide</th><th>Gagnées / perdues</th></tr>${km.map(k=>{const s=sm[k];
+    return `<tr><td>${k.split("x").slice(0,2).join(" × ")}${k.split("x")[2]?" (par "+k.split("x")[2]+")":""}</td><td>${s.best_err?s.best_err.errors+" erreur(s)<br><small>"+s.best_err.date+"</small>":"—"}</td><td>${s.best_time?fmtTime(s.best_time.time)+"<br><small>"+s.best_time.date+"</small>":"—"}</td><td>${s.wins||0} / ${s.fails||0}</td></tr>`;}).join("")}</table>`
+    :"<p class='ni'>Aucune partie de paires jouée pour l'instant.</p>"));
 }
 function reglesDialog(){
   dialog("Comment jouer",`
@@ -1273,12 +1618,13 @@ function reglesDialog(){
   <p>💡 encadre en jaune la pièce à faire glisser ; « Jouer ce coup » le fait pour vous. En suivant les suggestions, on arrive toujours au bout.</p>
   <p>« 1.1 » affiche les coordonnées de chaque pièce : ligne puis colonne de sa place dans l'image de base (affichées en bas à droite de chaque pièce ; 1.1 = en haut à gauche, 1.2 = première ligne, deuxième colonne…). La case vide indique aussi sa position actuelle. Les coordonnées s'affichent en vert quand la pièce est à sa place.</p>
   <p>La case vide a une couleur bien visible, avec des rayures : en « Automatique », l'application choisit une couleur qui contraste avec la photo (pratique quand l'image a un fond blanc). On peut choisir une autre couleur dans Réglages.</p>
+  <p><b>🃏 Jeu des paires ou des triplets.</b> On règle d'abord la grille, puis les images : par paires, triplets, quartés… : le nombre de cartes identiques à retourner ensemble est n'importe quel diviseur du nombre de cases (une grille 4×2 se joue en 4 paires avec 4 images, ou en 2 quartés avec 2 images). Avec « photos différentes que je choisis », il faut autant de photos que de groupes : tant que le compte n'est pas bon, un message écrit et une annonce vocale disent combien il en manque (ou combien il y en a de trop). Dès qu'une carte retournée ne correspond pas aux précédentes, la combinaison est fausse. La grille montre les images quelques secondes (« ▶️ Je suis prêt » pour commencer plus tôt), puis les retourne. Retournez deux cartes : si elles sont identiques, elles restent visibles ; sinon elles se retournent et c'est une fausse combinaison. Au-delà du nombre d'erreurs permises (réglable, « Automatique » = autant que de paires), la partie est perdue et toutes les cartes sont dévoilées. Les images peuvent être une photo découpée (avec coordonnées et image de base 👁️), les images de la banque ou des symboles. 💡 montre une paire un instant, ou la jumelle d'une carte retournée. Étoiles : ★★★ sans erreur ni suggestion.</p>
   <p>Quand une pièce tombe à sa place, elle brille et lance des paillettes. La barre sous le score montre la progression. À la fin : image complète qui brille, confettis, feux d'artifice, étoiles (★★★ sans suggestion) et proposition de passer à un format plus difficile. ⏸️ met la partie en pause et cache l'image (touche P). Sons, vibrations et paillettes se coupent dans Réglages.</p>
   <p>👁️ « Voir l'image » affiche l'image de base en grand ; touchez-la pour revenir au jeu. 🔍 garde une miniature dans un coin. La partie est enregistrée en continu.</p>  <p class="ni" style="text-align:center"><button class="btn" onclick="this.closest('.dlg').querySelector('.f .btn').click();setTimeout(()=>action('majs'),50)">🔄 Rechercher les mises à jour</button></p>`);
 }
 function aproposDialog(){
   dialog("À propos de "+APP.nom,`
-  <p class="ni"><b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br>Module disponible : Puzzle photo (taquin à case vide).<br>Sessions de joueurs protégées par code secret. Banque d'images par joueur.</p>
+  <p class="ni"><b>${APP.nom}</b> — version ${APP.version} du ${APP.date}<br>Jeux disponibles : Puzzle photo (taquin à case vide) et Jeu des paires (mémoire).<br>Sessions de joueurs protégées par code secret. Banque d'images par joueur.</p>
   <p class="ni"><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
   <p class="ni"><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
   <p class="ni"><b>Fabriqué et distribué via :</b> GitHub (compte taflo062016-oss), dépôt TASSO-programmes, dossier jeux, publié avec GitHub Pages. Installable sur le téléphone et utilisable hors ligne. Recherche des mises à jour en ligne à chaque ouverture (Aide › Rechercher les mises à jour).</p>
@@ -1292,7 +1638,7 @@ async function quitter(){
   if(open.length && !(await confirmer("Quitter",`<p class="ni">Fenêtres encore ouvertes : <b>${open.map(esc).join(", ")}</b>.</p><p class="ni">La partie est enregistrée. Fermer toutes les fenêtres ?</p>`))) return;
   Object.keys(WM.wins).forEach(id=>{ WM.wins[id].el.remove(); delete WM.wins[id]; }); WM.renderTasks(); toast("Vous pouvez fermer l'onglet ou l'application.");
 }
-addEventListener("beforeunload",e=>{ if(USER) Puzzle.save(); if(Object.keys(WM.wins).length){ e.preventDefault(); e.returnValue=""; } });
+addEventListener("beforeunload",e=>{ if(USER){ Puzzle.save(); Memo.save(); } if(Object.keys(WM.wins).length){ e.preventDefault(); e.returnValue=""; } });
 
 /* Raccourcis clavier */
 addEventListener("keydown",e=>{
@@ -1301,13 +1647,13 @@ addEventListener("keydown",e=>{
   if(e.target.closest&&e.target.closest("input,select,textarea")) return;
   if((e.ctrlKey||e.metaKey)&&k==="z"){ e.preventDefault(); Puzzle.undo(); }
   else if((e.ctrlKey||e.metaKey)&&(k==="y"||(e.shiftKey&&k==="z"))){ e.preventDefault(); Puzzle.redo(); }
-  else if(k==="h"&&!e.ctrlKey){ Puzzle.suggest(); }
-  else if(k==="v"&&!e.ctrlKey){ Puzzle.toggleFull(); }
+  else if(k==="h"&&!e.ctrlKey){ jeu().suggest(); }
+  else if(k==="v"&&!e.ctrlKey){ jeu().toggleFull(); }
   else if(k==="c"&&!e.ctrlKey){ action("coords"); }
   else if(k==="l"&&!e.ctrlKey){ verrouiller(); }
-  else if(k==="p"&&!e.ctrlKey){ Puzzle.togglePause(); }
+  else if(k==="p"&&!e.ctrlKey){ jeu().togglePause(); }
   else if(k==="b"&&!e.ctrlKey&&!e.target.closest("input")){ Banque.open(); }
-  else if(k==="escape"&&Puzzle.full){ Puzzle.toggleFull(false); }
+  else if(k==="escape"&&jeu().full){ jeu().toggleFull(false); }
 });
 
 /* ================= Démarrage ================= */

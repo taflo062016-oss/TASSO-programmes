@@ -7,7 +7,7 @@ Programmes conçus par NKENLIFACK Florent TASSO' NDOMBOU, réalisés avec Claude
 | Gestion d'association | `gestion-association/` |
 | Gestion immobilière | `gestion-immobiliere/` |
 | Arbre généalogique | `arbre-genealogique/` |
-| TASSO' Jeux (puzzle photo, sessions de joueurs) | `jeux/` |
+| TASSO' Jeux (puzzle photo, jeu des paires, sessions de joueurs) | `jeux/` |
 | TASSO' MoMo (application Android : journal Mobile Money à partir des SMS) | `momo/` |
 
 Page d'accueil : `index.html`. TASSO' DOC/SCAN manager est publié dans le dépôt `TASSO-`.
