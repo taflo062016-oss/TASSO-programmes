@@ -1205,7 +1205,8 @@ function dessinerAccueil(z){
       g.append(carte(id, ...(l.length ? l.slice(0,5).map(j=>ligneAppel(j,true)) : [h("div",{class:"ligneStat"},"✅ Aucun appel manqué en attente.")])));
     }
     if(id==="favoris") g.append(carte(id, (()=>{ const b=barreFavoris(); b.querySelector(".titreFav")?.remove(); return b; })()));
-    if(id==="derniers") g.append(carte(id, ...etat.journal.slice().sort((a,b)=>b.date-a.date).slice(0,5).map(j=>ligneAppel(j)),
+    if(id==="derniers") g.append(carte(id, ...(()=>{ const vus=new Set(); return etat.journal.slice().sort((a,b)=>b.date-a.date)
+        .filter(j=>{ const c=cleNum(j.num)||("masque"+j.id); if(vus.has(c)) return false; vus.add(c); return true; }); })().slice(0,5).map(j=>ligneAppel(j)),   // un numéro = une seule ligne (son dernier appel)
       h("button",{class:"btn",onclick:()=>ouvrir("journal")},"Tout le journal ›")));
     if(id==="rappels"){
       const l=(etat.rappels||[]).filter(r=>r.quand>Date.now()-3600e3).sort((a,b)=>a.quand-b.quand).slice(0,4);
@@ -2240,7 +2241,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.73 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.74 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
