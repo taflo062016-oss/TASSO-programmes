@@ -157,9 +157,82 @@ class MainActivity : Activity() {
         signalerConfig()
     }
 
+    // ---------- Sonnerie et animation d'un contact ----------
+    private var contactSonnerie: String? = null
+    private var cleAnimation: String? = null
+    private fun evenement(o: JSONObject) = web.evaluateJavascript("window.tasso && tasso.evenement($o)", null)
+
+    fun choisirSonnerie(id: String) {
+        contactSonnerie = id
+        var actuelle: Uri? = null
+        try {
+            contentResolver.query(android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, id.toLong()),
+                arrayOf(android.provider.ContactsContract.Contacts.CUSTOM_RINGTONE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotEmpty() }?.let { actuelle = Uri.parse(it) } }
+        } catch (_: Exception) { }
+        val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_RINGTONE)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Sonnerie de ce contact")
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, android.provider.Settings.System.DEFAULT_RINGTONE_URI)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, actuelle)
+        try { startActivityForResult(i, 60) } catch (e: Exception) { evenement(JSONObject().put("type", "sonnerieContact").put("erreur", "Le sélecteur de sonneries n'est pas disponible.")) }
+    }
+
+    /** uri null = sonnerie par défaut du téléphone ; "" = silence. Telecom lit cette colonne à chaque appel entrant. */
+    fun ecrireSonnerie(id: String, uri: String?) {
+        val v = android.content.ContentValues()
+        if (uri == null) v.putNull(android.provider.ContactsContract.Contacts.CUSTOM_RINGTONE) else v.put(android.provider.ContactsContract.Contacts.CUSTOM_RINGTONE, uri)
+        contentResolver.update(android.provider.ContactsContract.Contacts.CONTENT_URI, v, "${android.provider.ContactsContract.Contacts._ID}=?", arrayOf(id))
+    }
+
+    fun choisirAnimation(cle: String) {
+        cleAnimation = cle
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+        try { startActivityForResult(i, 70) } catch (e: Exception) { evenement(JSONObject().put("type", "animation").put("cle", cle).put("erreur", "Impossible d'ouvrir le choix de fichier.")) }
+    }
+
+    companion object { fun nomAnim(cle: String) = cle.replace(Regex("[^A-Za-z0-9]"), "_").take(60) }
+
     @Deprecated("API simple suffisante ici")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 60) {
+            val id = contactSonnerie ?: return; contactSonnerie = null
+            if (resultCode != RESULT_OK) return
+            val o = JSONObject().put("type", "sonnerieContact").put("sysId", id)
+            try {
+                @Suppress("DEPRECATION")
+                val u: Uri? = data?.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                when {
+                    u == null -> { ecrireSonnerie(id, ""); o.put("titre", "silence") }
+                    u == android.provider.Settings.System.DEFAULT_RINGTONE_URI -> { ecrireSonnerie(id, null); o.put("titre", "") }
+                    else -> { ecrireSonnerie(id, u.toString()); o.put("titre", android.media.RingtoneManager.getRingtone(this, u)?.getTitle(this) ?: "personnalisée") }
+                }
+            } catch (e: Exception) { o.put("erreur", "Impossible d'enregistrer la sonnerie : autorisez la modification des contacts.") }
+            evenement(o); return
+        }
+        if (requestCode == 70) {
+            val cle = cleAnimation ?: return; cleAnimation = null
+            val u = data?.data
+            if (resultCode != RESULT_OK || u == null) return
+            val o = JSONObject().put("type", "animation").put("cle", cle)
+            Thread {
+                try {
+                    val mime = contentResolver.getType(u) ?: "video/mp4"
+                    val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: if (mime.startsWith("image")) "jpg" else "mp4"
+                    val dos = java.io.File(filesDir, "animations").apply { mkdirs() }
+                    dos.listFiles()?.filter { it.name.startsWith(nomAnim(cle) + "_") }?.forEach { it.delete() }
+                    val f = java.io.File(dos, nomAnim(cle) + "_" + System.currentTimeMillis() + "." + ext)
+                    contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { i.copyTo(it) } }
+                    o.put("url", Uri.fromFile(f).toString()).put("mime", mime)
+                } catch (e: Exception) { o.put("erreur", "Impossible de copier ce fichier.") }
+                runOnUiThread { evenement(o) }
+            }.start()
+            return
+        }
         if (requestCode == 50) {
             val t = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             voix(t, if (resultCode == RESULT_OK) null else "Écoute annulée.")

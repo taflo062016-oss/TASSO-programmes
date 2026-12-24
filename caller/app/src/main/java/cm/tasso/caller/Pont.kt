@@ -200,9 +200,37 @@ class Pont(private val a: MainActivity) {
     }
     /** Ouvre la fiche du contact dans l'application Contacts du téléphone. */
     @JavascriptInterface fun voirContact(id: String): String = ui("non") {
-        a.startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong())))
+        // une seule fiche ouverte à la fois : la fiche précédente de l'application Contacts est refermée
+        a.startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong()))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         "ok"
     }
+
+    // ---------- Sonnerie et animation propres à un contact ----------
+    /** Ouvre le sélecteur de sonneries d'Android pour ce contact (réponse : évènement « sonnerieContact »). */
+    @JavascriptInterface fun choisirSonnerie(id: String) = ui(Unit) { a.choisirSonnerie(id) }
+    /** Titre de la sonnerie propre au contact ("" = sonnerie par défaut du téléphone, "silence" = muet). */
+    @JavascriptInterface fun sonnerieContact(id: String): String = try {
+        a.contentResolver.query(ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong()),
+            arrayOf(ContactsContract.Contacts.CUSTOM_RINGTONE), null, null, null)?.use { c ->
+            if (!c.moveToFirst()) "" else {
+                val u = c.getString(0)
+                when {
+                    u == null -> ""
+                    u.isEmpty() -> "silence"
+                    else -> android.media.RingtoneManager.getRingtone(a, Uri.parse(u))?.getTitle(a) ?: "personnalisée"
+                }
+            }
+        } ?: ""
+    } catch (e: Exception) { "" }
+    @JavascriptInterface fun retirerSonnerie(id: String): String = try { a.ecrireSonnerie(id, null); "ok" } catch (e: Exception) { e.message ?: "erreur" }
+    /** Choisit une vidéo ou une image, copiée dans l'application (réponse : évènement « animation »). */
+    @JavascriptInterface fun choisirAnimation(cle: String) = ui(Unit) { a.choisirAnimation(cle) }
+    @JavascriptInterface fun supprimerAnimation(cle: String) {
+        java.io.File(a.filesDir, "animations").listFiles()?.filter { it.name.startsWith(MainActivity.nomAnim(cle) + "_") }?.forEach { it.delete() }
+    }
+    /** Coupe la sonnerie du téléphone (le son de l'animation la remplace). */
+    @JavascriptInterface fun couperSonnerie() { Telephonie.ignorerSecond() }
     @JavascriptInterface fun modifierContact(id: String) = ui(Unit) {
         a.startActivity(Intent(Intent.ACTION_EDIT, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id.toLong())))
     }

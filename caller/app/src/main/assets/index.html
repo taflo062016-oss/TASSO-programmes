@@ -400,6 +400,14 @@ button:focus:not(:focus-visible){outline:none}
 .entrant{display:flex;gap:60px}
 .hautEntrant{width:100%;flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center}
 .basEntrant{width:100%;flex:none;display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:12px}
+/* Animation d'appel propre à un contact : elle remplace l'écran d'appel entrant */
+#ecranAppel.anime{background:#000;padding:0}
+#ecranAppel.anime .fondAnim{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+#ecranAppel.anime .hautAnim{position:relative;z-index:1;width:100%;text-align:center;padding:14px 10px 30px;background:linear-gradient(rgba(0,0,0,.6),transparent);text-shadow:0 1px 4px #000}
+#ecranAppel.anime .hautAnim .nom{font-size:24px;font-weight:700}
+#ecranAppel.anime .basEntrant{position:relative;z-index:1;padding:30px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.apercuAnim{width:100%;max-height:220px;border-radius:10px;background:#000;object-fit:contain}
+.persoContact{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
 .curseurAppel{--g:0;--d:0;position:relative;width:100%;height:76px;border-radius:38px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);touch-action:none;user-select:none;overflow:hidden}
 .curseurAppel::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(229,57,53,calc(var(--g)*.7)),transparent 50%,rgba(67,160,71,calc(var(--d)*.7)))}
 .curseurAppel .bout{position:absolute;top:8px;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:#fff}
@@ -1878,6 +1886,9 @@ function vJournal(c){
         h("button",{class:"action vert",title:"Appeler ce numéro",onclick:()=>demarrerAppel(j.contact,j.num,"sortant")},"📞",h("small",{},"Appeler")),
         reg,
         h("button",{class:"action",title:"Fiche de l'appelant",onclick:()=>dialogue(h("h3",{},"ℹ️ "+nomPour(j.contact,j.num)),h("p",{},j.num),ficheAppelant(j.num),h("div",{class:"rangee",style:"justify-content:flex-end"},h("button",{class:"btn p",onclick:fermerDlg},"Fermer")))},"ℹ️",h("small",{},"Fiche")),
+        ...(()=>{ const kj=contactParNum(j.num); return kj ? [
+          h("button",{class:"action",title:"Sonnerie de ce contact : "+libelleSonnerie(kj),onclick:()=>choisirSonnerie(kj)},"🔔",h("small",{},"Sonnerie")),
+          h("button",{class:"action",title:"Animation d'appel de ce contact",onclick:()=>dlgAnimation(kj)},(etat.animations||{})[cleContact(kj)]?"🎬✔":"🎬",h("small",{},"Animation"))] : []; })(),
         h("button",{class:"action",title:"Partager ce numéro (WhatsApp, SMS, e-mail…)",onclick:()=>partagerNumero(j.num)},"📤",h("small",{},"Partager")),
         h("button",{class:"action",title:"Envoyer un message (SMS ou WhatsApp)",onclick:()=>envoyerMessage(j.num,"")},"💬",h("small",{},"Message")),
         h("button",{class:"action",title:"Programmer un rappel",onclick:()=>dlgRappel(j.num)},"⏰",h("small",{},"Rappel")),
@@ -1964,6 +1975,7 @@ function vHistorique(c){
       kc ? h("button",{class:"btn",title:"Modifier le contact",onclick:()=>dlgContact(kc)},"✏️ Modifier")
          : h("button",{class:"btn",title:"Ajouter aux contacts",onclick:()=>dlgContact(null,num)},"👤➕ Ajouter"),
       h("button",{class:"btn vert",title:"Appeler "+numChoisi,onclick:()=>demarrerAppel(null,numChoisi,"sortant")},"📞")),
+    kc ? boutonsPerso(kc) : "",
     cles.size>1 ? h("div",{class:"choixNums"},
       ...fiches.map(x=>{ const c=cleNum(x.num), n=tousNums.filter(j=>cleNum(j.num)===c).length, op=opCourt(x.num);
         return h("button",{class:"btn"+(choix===c?" p":""),onclick:()=>{ vHistorique.choixNum=c; rafraichir("historique"); }},
@@ -2019,6 +2031,7 @@ function vContacts(c){
           onclick:e=>{ if(e.target.closest("button")) return; ouvrirFicheContact(k); }},
         avatar(k.num, k.nom),
         h("div",{class:"info"}, h("div",{},(k.fav?"⭐ ":""), surligner(k.nom,q)), h("small",{},k.num), k.etiq?h("span",{class:"etiq"},k.etiq):""),
+        ...boutonsPerso(k,true),
         h("button",{class:"btn",title:"Modifier ici",onclick:()=>dlgContact(k)},"✏️"),
         h("button",{class:"btn vert",title:"Appeler",onclick:()=>demarrerAppel(k.id,k.num,"sortant")},"📞"));
         appuiLong(l, e=>{ if(!e.target.closest("button")) copierNumero(k.num); });
@@ -2227,7 +2240,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.72 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.73 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2261,6 +2274,19 @@ function appelEntrant(num){
   if(!NATIF && etat.reglages.annonce && annoncePossible()) setTimeout(()=>{ if(!appel && $("#ecranAppel").classList.contains("on")){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(k?"Appel de "+k.nom:"Appel d'un numéro inconnu"); u.lang="fr-FR"; u.pitch=+(etat.reglages.voixHauteur||1); u.rate=+(etat.reglages.voixVitesse||1); speechSynthesis.speak(u); }catch(e){} } },1200);
   const decrocherNormal = ()=>{ if(NATIF) return A.repondre(); demarrerAppel(k?k.id:null,num,"entrant"); };
   const decrocher = ()=>{ prochainIncognito = incognitoActif(); decrocherNormal(); };
+  const anim = k ? (etat.animations||{})[cleContact(k)] : null;
+  if(!NATIF && k) jouerSonTest(cleContact(k));
+  if(anim && anim.url){
+    // l'animation choisie pour ce contact remplace l'écran d'appel normal
+    ec.classList.add("anime");
+    ec.append(fondAnimation(anim, true),
+      h("div",{class:"hautAnim"}, h("div",{},"Appel entrant…"), h("div",{class:"nom"}, k.nom), h("div",{style:"font-size:13px;opacity:.85"}, num)),
+      h("div",{class:"basEntrant"},
+        curseurAppel(refuser, decrocher),
+        incognitoActif() ? (()=>{ const g=grilleSchema({surFin:async seq=>{ if(await schemaJuste(seq)){ prochainIncognito=false; decrocherNormal(); } else g.erreur(); }}); g.classList.add("petit"); return g; })() : "",
+        h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message")));
+    return;
+  }
   ec.append(
     h("div",{class:"hautEntrant"},
       h("div",{class:"num"},"Appel entrant…"),
@@ -2273,6 +2299,119 @@ function appelEntrant(num){
       curseurAppel(refuser, decrocher),
       incognitoActif() ? (()=>{ const g=grilleSchema({surFin:async seq=>{ if(await schemaJuste(seq)){ prochainIncognito=false; decrocherNormal(); } else g.erreur(); }}); g.classList.add("petit"); return g; })() : "",
       h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message")));
+}
+/* ===================== Sonnerie et animation propres à un contact ===================== */
+const cleContact = k => k ? (k.sysId!=null ? "s"+k.sysId : "n"+sansAccent(k.nom||"").toLowerCase()) : "";
+let SONS_TEST = {}, sonTest = null;   // aperçu navigateur seulement (le téléphone utilise la sonnerie du contact)
+function jouerSonTest(cle){ try{ if(SONS_TEST[cle]){ sonTest=new Audio(SONS_TEST[cle].url); sonTest.loop=true; sonTest.play().catch(()=>{}); } }catch(e){} }
+/* Vidéo (extrait en boucle) ou image en plein écran */
+function fondAnimation(a, appelReel){
+  if((a.mime||"").startsWith("image")) return h("img",{class:"fondAnim",src:a.url,alt:""});
+  const v=h("video",{class:"fondAnim",src:a.url,autoplay:"",playsinline:"",loop:""});
+  v.muted = !a.son;
+  const deb=+a.debut||0, fin=+a.fin||0;
+  v.addEventListener("loadedmetadata",()=>{ try{ v.currentTime=deb; }catch(e){} v.play().catch(()=>{ v.muted=true; v.play().catch(()=>{}); }); });
+  v.addEventListener("timeupdate",()=>{ if(fin>deb && v.currentTime>=fin) v.currentTime=deb; });
+  v.addEventListener("ended",()=>{ v.currentTime=deb; v.play().catch(()=>{}); });
+  if(appelReel && a.son && NATIF && A.couperSonnerie) setTimeout(()=>{ try{ A.couperSonnerie(); }catch(e){} },300);   // le son de la vidéo remplace la sonnerie
+  return v;
+}
+/* Dès que l'écran d'appel entrant disparaît (décroché, refusé, fin), l'animation et le son d'essai s'arrêtent */
+new MutationObserver(()=>{ const ec=$("#ecranAppel"); if(!ec) return;
+  if(!ec.querySelector(".fondAnim") && ec.classList.contains("anime")) ec.classList.remove("anime");   // (sans condition, la modification relancerait l'observateur sans fin)
+  if(!ec.classList.contains("on") || !ec.querySelector(".hautEntrant,.hautAnim")){ if(sonTest){ sonTest.pause(); sonTest=null; } document.querySelectorAll("video.fondAnim").forEach(v=>{ if(!ec.contains(v)||!ec.classList.contains("on")) v.pause(); }); }
+}).observe(document.getElementById("ecranAppel")||document.body,{childList:true,attributes:true,attributeFilter:["class"]});
+
+function libelleSonnerie(k){
+  if(NATIF && k && k.sysId!=null && A.sonnerieContact){ const t=A.sonnerieContact(String(k.sysId)); return t==="silence"?"🔕 Silence":(t||"Par défaut"); }
+  const s=SONS_TEST[cleContact(k)]; return s ? s.nom : "Par défaut";
+}
+function choisirSonnerie(k){
+  if(!k) return toast("Ajoutez d'abord ce numéro à vos contacts");
+  if(NATIF){
+    if(k.sysId==null) return toast("Ce contact doit être enregistré dans le téléphone pour avoir sa sonnerie");
+    if(A.peutModifierContacts && !A.peutModifierContacts()){ A.autoriserModifierContacts(); return toast("Autorisez la modification des contacts, puis réessayez"); }
+    return A.choisirSonnerie(String(k.sysId));
+  }
+  const i=h("input",{type:"file",accept:"audio/*",style:"display:none"});
+  i.addEventListener("change",()=>{ const f=i.files[0]; if(!f) return; SONS_TEST[cleContact(k)]={url:URL.createObjectURL(f),nom:f.name}; toast("🔔 Sonnerie de "+k.nom+" : "+f.name); toutRafraichir(); });
+  document.body.append(i); i.click(); setTimeout(()=>i.remove(),60000);
+}
+function recuSonnerieContact(e){
+  if(e.erreur) return toast("❌ "+e.erreur);
+  const k=etat.contacts.find(x=>String(x.sysId)===String(e.sysId));
+  toast("🔔 Sonnerie de "+(k?k.nom:"ce contact")+" : "+(e.titre==="silence"?"silence":(e.titre||"sonnerie par défaut du téléphone")));
+  toutRafraichir();
+}
+let animEnCours=null;   // contact dont on choisit l'animation
+function choisirFichierAnimation(k){
+  animEnCours=k; const cle=cleContact(k);
+  if(NATIF && A.choisirAnimation) return A.choisirAnimation(cle);
+  const i=h("input",{type:"file",accept:"video/*,image/*",style:"display:none"});
+  i.addEventListener("change",()=>{ const f=i.files[0]; if(f) recuAnimation({cle,url:URL.createObjectURL(f),mime:f.type||"video/mp4"}); });
+  document.body.append(i); i.click(); setTimeout(()=>i.remove(),60000);
+}
+function recuAnimation(e){
+  if(e.erreur) return toast("❌ "+e.erreur);
+  etat.animations=etat.animations||{};
+  etat.animations[e.cle]={url:e.url,mime:e.mime,debut:0,fin:0,son:false};
+  sauver();
+  const k=animEnCours && cleContact(animEnCours)===e.cle ? animEnCours : etat.contacts.find(x=>cleContact(x)===e.cle);
+  if(k) dlgAnimation(k);
+}
+function dlgAnimation(k){
+  if(!k) return toast("Ajoutez d'abord ce numéro à vos contacts");
+  const cle=cleContact(k), a=(etat.animations||{})[cle];
+  const pied=h("div",{class:"rangee",style:"justify-content:flex-end"});
+  if(!a){
+    return dialogue(h("h3",{},"🎬 Animation d'appel · "+k.nom),
+      h("p",{},"Choisissez une vidéo (un extrait sera joué en boucle) ou une image. Quand ce contact vous appelle, elle remplace l'écran d'appel, avec le curseur pour décrocher ou refuser."),
+      h("div",{class:"rangee",style:"justify-content:flex-end"}, h("button",{class:"btn",onclick:fermerDlg},"Fermer"),
+        h("button",{class:"btn p",onclick:()=>{ fermerDlg(); choisirFichierAnimation(k); }},"📂 Choisir une vidéo ou une image")));
+  }
+  const video=!(a.mime||"").startsWith("image");
+  const ap = video ? h("video",{class:"apercuAnim",src:a.url,playsinline:"",muted:"",controls:""}) : h("img",{class:"apercuAnim",src:a.url,alt:""});
+  if(video) ap.muted=true;
+  const zExtrait=h("div");
+  if(video){
+    const deb=h("input",{type:"range",min:"0",max:"1",step:"0.1",value:String(a.debut||0)}), fin=h("input",{type:"range",min:"0",max:"1",step:"0.1",value:String(a.fin||0)});
+    const lib=h("div",{class:"astuce"});
+    const sec=x=>{ x=+x; return Math.floor(x/60)+" min "+(x%60).toFixed(1).replace(".",",")+" s"; };
+    const majLib=()=>{ lib.textContent=`Extrait : de ${sec(deb.value)} à ${+fin.value>+deb.value?sec(fin.value):"la fin"}`; };
+    ap.addEventListener("loadedmetadata",()=>{ const d=ap.duration||1; deb.max=fin.max=String(d); if(!+a.fin) fin.value=String(d); majLib(); });
+    deb.addEventListener("input",()=>{ if(+deb.value>=+fin.value-0.5) deb.value=String(Math.max(0,+fin.value-0.5)); ap.currentTime=+deb.value; majLib(); });
+    fin.addEventListener("input",()=>{ if(+fin.value<=+deb.value+0.5) fin.value=String(+deb.value+0.5); ap.currentTime=+fin.value; majLib(); });
+    const son=h("input",{type:"checkbox",style:"width:auto;margin-right:8px"}); son.checked=!!a.son;
+    zExtrait.append(h("label",{class:"champ"},"Début de l'extrait",deb), h("label",{class:"champ"},"Fin de l'extrait",fin), lib,
+      h("label",{class:"champ",style:"display:flex;align-items:center"},son,"🔊 Son de la vidéo à la place de la sonnerie"));
+    zExtrait._lire=()=>({debut:+deb.value, fin:(+fin.value>=(ap.duration||1e9)-0.05)?0:+fin.value, son:son.checked});
+    majLib();
+  }
+  const enregistrer=()=>{ Object.assign(a, zExtrait._lire?zExtrait._lire():{}); etat.animations[cle]=a; sauver(); };
+  dialogue(h("h3",{},"🎬 Animation d'appel · "+k.nom), ap, zExtrait,
+    h("div",{class:"rangee",style:"justify-content:space-between;flex-wrap:wrap;gap:6px"},
+      h("button",{class:"btn",style:"color:var(--danger)",onclick:()=>confirmer("Retirer l'animation ?","L'écran d'appel normal reviendra pour "+k.nom+".",()=>{ delete etat.animations[cle]; if(NATIF&&A.supprimerAnimation) A.supprimerAnimation(cle); sauver(); toutRafraichir(); toast("Animation retirée"); })},"🗑️ Retirer"),
+      h("button",{class:"btn",onclick:()=>{ fermerDlg(); choisirFichierAnimation(k); }},"📂 Changer"),
+      h("button",{class:"btn",onclick:()=>{ enregistrer(); apercuAnimation(k); }},"▶️ Essayer"),
+      h("button",{class:"btn p",onclick:()=>{ enregistrer(); fermerDlg(); toutRafraichir(); toast("🎬 Animation enregistrée pour "+k.nom); }},"✔ Enregistrer")));
+}
+/* Aperçu : l'écran d'appel entrant tel qu'il apparaîtra (sans vrai appel) */
+function apercuAnimation(k){
+  fermerDlg();
+  const a=etat.animations[cleContact(k)], ec=$("#ecranAppel"); ec.className="on anime"; ec.innerHTML="";
+  const finir=()=>{ ec.className=""; ec.innerHTML=""; dlgAnimation(k); };
+  ec.append(fondAnimation(a,false), h("div",{class:"hautAnim"}, h("div",{},"Aperçu · appel entrant…"), h("div",{class:"nom"},k.nom), h("div",{style:"font-size:13px;opacity:.85"},k.num)),
+    h("div",{class:"basEntrant"}, curseurAppel(finir, finir), h("button",{class:"btnRefusMsg",onclick:finir},"✕ Fermer l'aperçu")));
+}
+/* Les deux boutons de la fiche d'un contact */
+function boutonsPerso(k, petit){
+  if(!k) return "";
+  const a=(etat.animations||{})[cleContact(k)];
+  if(petit) return [h("button",{class:"btn",title:"Sonnerie de ce contact : "+libelleSonnerie(k),onclick:e=>{ e.stopPropagation(); choisirSonnerie(k); }},"🔔"),
+    h("button",{class:"btn",title:a?"Animation d'appel définie":"Animation d'appel",onclick:e=>{ e.stopPropagation(); dlgAnimation(k); }}, a?"🎬✔":"🎬")];
+  return h("div",{class:"persoContact"},
+    h("button",{class:"btn",title:"Sonnerie de l'appel entrant pour ce contact",onclick:()=>choisirSonnerie(k)},"🔔 Sonnerie : "+libelleSonnerie(k)),
+    h("button",{class:"btn",title:"Animation qui remplace l'écran d'appel entrant",onclick:()=>dlgAnimation(k)}, a?"🎬 Animation ✔":"🎬 Animation"));
 }
 /* ===================== Mode incognito =====================
    Avec le curseur, l'appel est décroché et l'écran reste blanc ; avec le schéma secret, il est décroché et l'écran d'appel s'affiche.
@@ -2994,6 +3133,8 @@ window.tasso = {
     if(e.type==="assistant"){ ouvrirAssistant(true); return; }
     if(e.type==="composer"){ saisie=e.num||""; ouvrir("clavier"); rafraichir("clavier"); return; }
     if(e.type==="second"){ recuSecond(e); return; }
+    if(e.type==="sonnerieContact"){ recuSonnerieContact(e); return; }
+    if(e.type==="animation"){ recuAnimation(e); return; }
     if(e.type!=="etat") return;
     if(e.etat==="sonnerie"){ if(!appel){ appelSecond=null; appelEntrant(e.num); } return; }
     if(e.etat==="termine"){
@@ -3120,6 +3261,7 @@ function dlgContact(k, numPropose){
     sauver(); fermerDlg(); FICHES=null; chargerNatif(); toutRafraichir(); toast(k?"✅ Contact modifié":"✅ Contact créé");
   };
   dialogue(h("h3",{},k?"✏️ "+k.nom:"➕ Nouveau contact"),
+    k ? boutonsPerso(k) : "",
     fiches.length>1 ? h("div",{class:"fiche",style:"font-size:.9em;margin-bottom:6px"},`Enregistré à ${fiches.length} endroits : `+fiches.map(libSource).join(" · ")) :
       fiche ? h("div",{class:"astuce"},"Enregistré dans : "+libSource(fiche)) : "",
     choixFiche ? h("label",{class:"champ"},h("span",{},"Fiche à modifier"),choixFiche) : "",
