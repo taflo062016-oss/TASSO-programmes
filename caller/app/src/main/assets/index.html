@@ -1365,9 +1365,9 @@ function correspond(texte, saisie){
   const t = normRech(texte);
   if((" "+t).includes(" "+q)) return 3;
   if(t.includes(q)) return 2;
-  const qs = q.replace(/ /g,""); let i=0;
-  for(const ch of t){ if(ch===qs[i]) i++; if(i===qs.length) return 1; }
-  return 0;
+  // approchant : un même mot commence par au moins les 2 premières lettres saisies (jamais des lettres éparpillées sur plusieurs mots)
+  const qs = q.replace(/ /g,"");
+  return t.split(" ").some(m=>m.length>=2 && qs.length>=2 && m.slice(0,2)===qs.slice(0,2)) ? 1 : 0;
 }
 /* Note d'une suggestion (0 = écartée) :
    6 le nom commence par la saisie · 5 il commence par les 2 premières lettres saisies · 4 un mot commence par la saisie
@@ -1378,14 +1378,11 @@ function scoreSuggestion(nom, saisie){
   // 1) le mot entier saisi passe toujours en premier
   if(t.startsWith(q)) return 600;                     // « Bidima Aloys »
   if(mots.some(m=>m.startsWith(q))) return 500;       // « Aloïs Bidima MTN »
-  if(t.replace(/ /g,"").includes(q)) return 400;      // la saisie est dans le nom
+  if(mots.some(m=>m.includes(q))) return 400;        // la saisie est d'un seul tenant dans un mot (« Abedi », « Médical »)
   // 2) puis le plus de premières lettres en commun : « Bidrami » (bid = 3) avant « Bibiane » (bi = 2) ; à égalité, le premier mot l'emporte
   let meilleur=0;
   mots.forEach((m,k)=>{ let n=0; while(n<m.length && n<q.length && m[n]===q[n]) n++; if(n>=2) meilleur=Math.max(meilleur, 100+n*10+(k===0?5:0)); });
-  if(meilleur) return meilleur;
-  // 3) enfin, au moins deux lettres saisies retrouvées dans l'ordre (plus il y en a, mieux c'est)
-  let i=0; for(const ch of t){ if(ch===q[i]) i++; if(i===q.length) break; }
-  return i>=2 ? 10+i : 0;
+  return meilleur;   // plus de lettres éparpillées sur plusieurs mots (« Boulang-e-rie D-i-vas » n'est plus proposé)
 }
 /* Un nom ou un numéro correspond-il à la recherche ? (numéros : à partir de 3 chiffres) */
 function trouve(saisie, ...textes){
@@ -1408,8 +1405,11 @@ function surligner(texte, saisie){
   if(!q){ el.textContent=texte; return el; }
   let pos = base.indexOf(q);
   if(pos>=0){ el.append(texte.slice(0,pos), h("mark",{},texte.slice(pos,pos+q.length)), texte.slice(pos+q.length)); return el; }
-  const qs=q.replace(/ /g,""); let i=0;
-  [...texte].forEach((ch,k)=>{ if(i<qs.length && sansAccent(ch)===qs[i]){ el.append(h("mark",{},ch)); i++; } else el.append(ch); });
+  // sinon : on surligne seulement le début commun d'un même mot (« Bidrami » pour « bidima » → « Bid »)
+  const qs=q.replace(/ /g,""); let meilleur={pos:-1,n:0};
+  base.replace(/[^\s]+/g,(m,off)=>{ let n=0; const ml=m.toLowerCase(); while(n<ml.length && n<qs.length && ml[n]===qs[n]) n++; if(n>=2 && n>meilleur.n) meilleur={pos:off,n}; return m; });
+  if(meilleur.pos<0){ el.textContent=texte; return el; }
+  el.append(texte.slice(0,meilleur.pos), h("mark",{},texte.slice(meilleur.pos,meilleur.pos+meilleur.n)), texte.slice(meilleur.pos+meilleur.n));
   return el;
 }
 /* Zone de recherche avec liste de propositions qui se met à jour à chaque lettre */
@@ -2224,7 +2224,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.70 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.71 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
