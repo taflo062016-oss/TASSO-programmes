@@ -1,10 +1,10 @@
 {
- "version": "0.6.0",
+ "version": "0.6.1",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Calepinage : carreaux de même forme de la même couleur, dimensions écrites sur un carreau de référence, tableau des carreaux à préparer",
-  "Pièce en fausse équerre : bouton « Mesurer la pièce au mètre » (côtés, angles à la corde, diagonales)",
-  "Surfaces à bord arrondi : un côté en arc (flèche) et angles arrondis (rayon)",
-  "Nouveau : Dessin › Calepinage des murs, crédence et paillasse (ouvertures, prises, évier ; rangée entière en bas, en haut ou coupes égales)"
+  "Formes de pièce au choix : carrée, rectangle, trapèze, triangle, pan coupé, L, T, U, Z ou forme libre, avec croquis",
+  "Angles droits : saisie directe des cotes et création de la pièce ; fausse équerre : mesure au mètre guidée par le croquis",
+  "Angles rentrants (coin intérieur d'une pièce en L, T, U) : case « Rentrant » dans le levé au décamètre",
+  "Correction : angles retenus affichés justes quel que soit le sens de numérotation"
  ]
 }
