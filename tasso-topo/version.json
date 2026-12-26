@@ -1,7 +1,7 @@
 {
- "version": "0.4.1",
+ "version": "0.4.2",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Calepinage et découpe de vitres retirés de la barre Topographie (toujours dans le menu Dessin)"
+  "Calepinage : angles, milieux des côtés et centre de la pièce interactifs sur le dessin pour choisir où poser le premier carreau entier (affiché en vert)"
  ]
 }
