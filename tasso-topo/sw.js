@@ -1,5 +1,5 @@
-/* TASSO' Topo : hors ligne + mise à jour (version 0.6.1) */
-const APP='tasso-topo-601',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-mask-512.png'];
+/* TASSO' Topo : hors ligne + mise à jour (version 0.6.2) */
+const APP='tasso-topo-602',SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-mask-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL.map(x=>new Request(x,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('tasso-topo-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 const FONTS=/^https:\/\/fonts\.(googleapis|gstatic)\.com$/;

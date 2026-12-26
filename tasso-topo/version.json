@@ -1,10 +1,8 @@
 {
- "version": "0.6.1",
+ "version": "0.6.2",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Formes de pièce au choix : carrée, rectangle, trapèze, triangle, pan coupé, L, T, U, Z ou forme libre, avec croquis",
-  "Angles droits : saisie directe des cotes et création de la pièce ; fausse équerre : mesure au mètre guidée par le croquis",
-  "Angles rentrants (coin intérieur d'une pièce en L, T, U) : case « Rentrant » dans le levé au décamètre",
-  "Correction : angles retenus affichés justes quel que soit le sens de numérotation"
+  "Murs : nouvelle règle par défaut, rangée entière en haut et coupe en bas ; si la coupe du bas est trop fine, elle est portée au minimum et le haut devient une grande coupe",
+  "Murs et crédence : hauteur du tasseau de départ indiquée"
  ]
 }
