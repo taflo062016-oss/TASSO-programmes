@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0B4F9C">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>TASSO' Topo</title>
+<style>
+:root{--fond:#EEF3FA;--surface:#fff;--surface2:#F4F7FC;--texte:#10223D;--doux:#4A5B75;--primaire:#0B4F9C;--accent:#D4A017;--bordure:#C9D5E6;--succes:#2E8B57;--alerte:#D98E04;--danger:#C0392B;--plan:#FBFCFE;--grille:#E3EAF4;--fs:14px;--pad:6px;--bt:34px}
+[data-theme="clair"]{--fond:#F7F8FA;--surface:#fff;--surface2:#F2F4F7;--texte:#1D2330;--doux:#55607A;--primaire:#1F5FAD;--accent:#E0A100;--bordure:#D9DEE6;--plan:#fff;--grille:#EDF0F4}
+[data-theme="sombre"]{--fond:#14171E;--surface:#1E232D;--surface2:#262C38;--texte:#E6E9EF;--doux:#A4ACBC;--primaire:#5B9BEA;--accent:#F2C14E;--bordure:#363E4D;--succes:#4CC38A;--alerte:#F2A93B;--danger:#F06A5C;--plan:#171B23;--grille:#232A36}
+[data-res="compact"]{--fs:12.5px;--pad:4px;--bt:28px}
+[data-res="grand"]{--fs:17px;--pad:9px;--bt:44px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:var(--fs)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);display:grid;grid-template-rows:auto auto 1fr auto auto;grid-template-columns:auto 1fr auto;grid-template-areas:"dt dt dt" "dt2 dt2 dt2" "dl main dr" "db db db" "task task task"}
+#dockTop{grid-area:dt}#dockTop2{grid-area:dt2;display:none}#dockLeft{grid-area:dl}#dockRight{grid-area:dr}#dockBottom{grid-area:db}#taskbar{grid-area:task}
+.dock{display:flex;flex-wrap:wrap;gap:2px;background:var(--surface2);min-height:0}
+#dockLeft,#dockRight{flex-direction:column}
+#dockTop,#dockBottom{flex-direction:column}
+main{grid-area:main;position:relative;overflow:hidden;background:var(--plan);display:flex;flex-direction:column}
+#planWrap{position:relative;flex:1;min-height:0}
+#ongletsPlan{display:flex;gap:2px;background:var(--surface2);border-bottom:1px solid var(--bordure);padding:2px 4px 0}
+#ongletsPlan button{border-radius:6px 6px 0 0;min-height:26px;border-bottom:0;font-size:.9em}
+#ongletsPlan button.on{background:var(--plan);border-color:var(--primaire)}
+#accueil{position:absolute;inset:0;background:var(--fond);overflow:auto;display:none;z-index:5}
+#explorer{width:210px;flex-direction:column;background:var(--surface);border:1px solid var(--bordure);border-radius:6px;margin:2px;overflow:hidden;flex:1 1 auto;min-height:120px}
+#explorer .ex_h{display:flex;align-items:center;gap:4px;background:var(--primaire);color:#fff;padding:3px 6px;font-weight:600;font-size:.9em}
+#explorer .ex_h span{flex:1}#explorer .ex_h button{min-height:0;height:22px;padding:0 6px;background:transparent;color:#fff;border:0}
+#explorer .ex_c{overflow:auto;padding:4px 6px;font-size:.92em}
+#explorer summary{cursor:pointer;padding:2px 0}#explorer .ex_it{padding:2px 4px 2px 18px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px}
+#explorer .ex_it:hover{background:var(--surface2)}#explorer .ex_it.sel{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+#explorer .ex_p{padding:2px 0 4px}
+#st_snap{min-height:24px;font-size:.82em}#st_snap.on{background:var(--succes);color:#fff;border-color:var(--succes)}#st_u{color:var(--doux);font-size:.82em;white-space:nowrap}
+@media (max-width:760px){#explorer{width:170px}.menubar .titre{display:none!important}.menu>.lbl{padding:6px 7px}.tbn{display:none}.tb:not(#tb_recherche){flex-wrap:nowrap;overflow-x:auto;max-width:calc(100vw - 8px)}.tb .ico{flex:none}.tbrow{flex-wrap:wrap}.sous{min-width:210px;max-width:92vw}.menu:nth-last-child(-n+5) .sous{left:auto;right:0}.it.sub>.sous{left:auto;right:0;top:100%}.rech input{width:120px;min-width:80px}}
+#plan{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button,select,input,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--surface);border:1px solid var(--bordure);border-radius:5px;padding:calc(var(--pad) - 1px) var(--pad);min-height:calc(var(--bt) - 4px)}
+input[type=checkbox],input[type=radio]{min-height:0}
+button{background:var(--surface);border:1px solid var(--bordure);border-radius:6px;padding:0 calc(var(--pad) + 4px);min-height:calc(var(--bt) - 2px);cursor:pointer}
+button:hover{border-color:var(--primaire)}
+button.pri{background:var(--primaire);color:#fff;border-color:var(--primaire)}
+button.dan{background:var(--danger);color:#fff;border-color:var(--danger)}
+/* Barre de menus */
+.menubar{display:flex;align-items:stretch;background:var(--primaire);color:#fff;position:relative;z-index:50;user-select:none}
+.grip{width:14px;cursor:grab;display:flex;align-items:center;justify-content:center;opacity:.7;touch-action:none;flex:none;font-size:11px;letter-spacing:-2px}
+.menubar .titre{padding:0 10px;font-weight:700;display:flex;align-items:center;white-space:nowrap}
+.menubar .titre b{color:var(--accent);margin-left:4px}
+.menus{display:flex;flex-wrap:wrap}
+.menu{position:relative}
+.menu>.lbl{padding:calc(var(--pad) + 2px) 12px;display:block;cursor:pointer}
+.menu:hover>.lbl,.menu.ouvert>.lbl{background:rgba(255,255,255,.18)}
+.sous{display:none;position:absolute;left:0;top:100%;min-width:250px;background:var(--surface);color:var(--texte);border:1px solid var(--bordure);border-radius:0 0 8px 8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px 0;z-index:60}
+#dockBottom .sous{top:auto;bottom:100%;border-radius:8px 8px 0 0}
+@media (hover:hover){.menu:hover>.sous{display:block}.it.sub:hover>.sous{display:block}}
+.menu.ouvert>.sous,.it.sub.ouvert>.sous{display:block}
+.it{padding:calc(var(--pad) + 1px) 14px;cursor:pointer;display:flex;justify-content:space-between;gap:14px;position:relative;white-space:nowrap}
+.it:hover{background:var(--surface2);color:var(--primaire)}
+.it .k{color:var(--doux);font-size:.85em}
+.it.sub>.sous{left:100%;top:-4px;border-radius:8px}
+.sep{height:1px;background:var(--bordure);margin:4px 0}
+.it.coche::before{content:"✓";position:absolute;left:3px;color:var(--succes)}
+/* Barres d'outils */
+.tb{display:flex;align-items:center;gap:2px;padding:2px 4px;background:var(--surface);border:1px solid var(--bordure);border-radius:6px;margin:2px;user-select:none;flex-wrap:wrap}
+#dockLeft .tb,#dockRight .tb{flex-direction:column}
+.tb .grip{color:var(--doux);height:var(--bt)}
+#dockLeft .tb .grip,#dockRight .tb .grip{width:var(--bt);height:14px}
+.tb .tbn{font-size:.78em;color:var(--doux);padding:0 4px;white-space:nowrap}
+#dockLeft .tbn,#dockRight .tbn{display:none}
+.tb .ico{width:var(--bt);height:var(--bt);min-height:0;padding:0;border:1px solid transparent;background:transparent;font-size:1.15em;display:flex;align-items:center;justify-content:center;border-radius:6px}
+.tb .ico:hover{background:var(--surface2);border-color:var(--bordure)}
+.tb .ico.actif{background:var(--primaire);color:#fff}
+.tb .x{font-size:.9em;opacity:.6}
+.tb.flottant{position:fixed;z-index:70;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.tbsep{width:1px;height:calc(var(--bt) - 10px);background:var(--bordure);margin:0 3px}
+#dockLeft .tbsep,#dockRight .tbsep{width:calc(var(--bt) - 10px);height:1px}
+.dropzone{outline:3px dashed var(--accent);outline-offset:-3px;min-height:20px;min-width:20px}
+/* Recherche avec suggestions */
+.rech{position:relative;display:flex;align-items:center;background:color-mix(in srgb,var(--primaire) 8%,var(--surface));border:1.5px solid var(--primaire);border-radius:8px;padding:0 4px}
+.rech input{border:0;background:transparent;min-width:120px;width:150px;outline:0}
+.rech .vider{border:0;background:transparent;min-height:0;padding:0 4px;color:var(--doux)}
+.sugg{position:absolute;top:100%;left:-2px;right:-2px;min-width:240px;background:var(--surface);border:1px solid var(--bordure);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.18);z-index:90;max-height:320px;overflow:auto}
+.sugg div{padding:6px 8px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.sugg div:hover,.sugg div.act{background:var(--surface2)}
+.sugg .av{width:26px;height:26px;border-radius:50%;background:var(--primaire);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.75em;flex:none}
+.sugg mark{background:var(--accent);color:#000;border-radius:2px}
+.sugg .info{color:var(--doux);font-size:.85em}
+.sugg .hd{font-size:.8em;color:var(--doux);background:var(--surface2);cursor:default}
+/* Fenêtres */
+.win{position:fixed;background:var(--surface);border:1px solid var(--bordure);border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.25);display:flex;flex-direction:column;min-width:260px;min-height:140px;z-index:100}
+.win .wh{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;background:var(--primaire);color:#fff;border-radius:9px 9px 0 0;cursor:move;user-select:none;touch-action:none}
+.win .wt{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.win .wb{width:30px;height:26px;min-height:0;padding:0;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:5px}
+.win .wb:hover{background:rgba(255,255,255,.32)}
+.win .wb.wx:hover{background:var(--danger)}
+.win .wc{flex:1;overflow:auto;padding:10px 12px}
+.win .rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,var(--bordure) 50%);border-radius:0 0 9px 0}
+.win.max{left:0!important;top:0!important;width:100vw!important;height:calc(100vh - 34px)!important;border-radius:0}
+.win.min{display:none}
+@media (max-width:760px){.win{left:0!important;top:0!important;width:100vw!important;height:calc(100vh - 34px)!important;border-radius:0}.win .rs{display:none}}
+#taskbar{display:flex;gap:4px;align-items:center;padding:3px 6px;background:var(--surface2);border-top:1px solid var(--bordure);min-height:34px;overflow-x:auto;white-space:nowrap}
+#taskbar .tk{min-height:26px;font-size:.88em}
+#taskbar .tk.minw{opacity:.55}
+#status{margin-left:auto;color:var(--doux);font-size:.85em;padding-left:10px}
+/* Contenus */
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row>label{min-width:120px;color:var(--doux)}
+.col{display:flex;flex-direction:column;gap:3px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.grid2 label{display:flex;flex-direction:column;gap:2px;color:var(--doux);font-size:.9em}
+.grid2 label input,.grid2 label select{color:var(--texte);font-size:1.05em}
+table.t{border-collapse:collapse;width:100%;font-size:.93em}
+table.t th,table.t td{border:1px solid var(--bordure);padding:3px 6px;text-align:right;white-space:nowrap}
+table.t th{background:var(--surface2);text-align:center}
+table.t td:first-child{text-align:left}
+table.t tr.sel td{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+table.t tbody tr{cursor:pointer}
+.tabs{display:flex;gap:2px;border-bottom:2px solid var(--primaire);margin-bottom:8px;flex-wrap:wrap}
+.tabs button{border-radius:6px 6px 0 0;border-bottom:0}
+.tabs button.on{background:var(--primaire);color:#fff}
+.res{background:var(--surface2);border:1px solid var(--bordure);border-left:4px solid var(--accent);border-radius:6px;padding:8px 10px;margin:8px 0}
+.res b{color:var(--primaire)}
+.note{color:var(--doux);font-size:.88em}
+.ok{color:var(--succes)}.ko{color:var(--danger)}
+h3{margin:8px 0 6px;font-size:1.05em;color:var(--primaire)}
+/* Dialogue */
+.voile{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:flex;align-items:center;justify-content:center;padding:12px}
+.dlg{background:var(--surface);border-radius:12px;max-width:520px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.35);overflow:hidden}
+.dlg h2{margin:0;padding:12px 16px;font-size:1.1em;background:var(--primaire);color:#fff}
+.dlg .dc{padding:12px 16px;max-height:60vh;overflow:auto}
+.dlg .db{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px;border-top:1px solid var(--bordure);flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:50px;transform:translateX(-50%);background:var(--texte);color:var(--surface);padding:8px 14px;border-radius:8px;z-index:600;display:none;max-width:90vw}
+#coords{position:absolute;left:8px;bottom:6px;background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--bordure);border-radius:6px;padding:2px 8px;font-size:.82em;pointer-events:none}
+#echelle{position:absolute;right:8px;bottom:6px;font-size:.8em;pointer-events:none}
+#modeInfo{position:absolute;left:8px;top:6px;background:var(--accent);color:#000;border-radius:6px;padding:3px 10px;font-size:.88em;display:none}
+#modeInfo button{margin-left:6px;min-height:22px;padding:0 6px}
+.fleche{width:150px;height:150px;margin:6px auto;display:block}
+.big{font-size:1.6em;font-weight:700;color:var(--primaire)}
+canvas.profil{width:100%;height:240px;background:var(--plan);border:1px solid var(--bordure);border-radius:6px}
+#ferme{position:fixed;inset:0;background:var(--fond);z-index:900;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:20px}
+/* Impression */
+#printArea{display:none}
+@media print{
+  body{display:block;overflow:visible;background:#fff;color:#000}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+  .page{page-break-after:always;position:relative}
+  .page:last-child{page-break-after:auto}
+  table.pt{border-collapse:collapse;font:9pt Arial,sans-serif;margin-top:4mm}
+  table.pt th,table.pt td{border:.3mm solid #000;padding:.8mm 2mm;text-align:right}
+  table.pt th{background:#eee}
+  table.pt td:first-child{text-align:left}
+}
+</style>
+</head>
+<body>
+<div id="dockTop" class="dock"></div>
+<div id="dockTop2" class="dock"></div>
+<div id="dockLeft" class="dock"><div id="explorer"><div class="ex_h"><span>🗂 Explorateur de projet</span><button title="Fermer" onclick="basculerExplorateur(false)">✕</button></div><div class="ex_c"></div></div></div>
+<main id="main"><div id="ongletsPlan"><button data-o="acc" onclick="montrerAccueil(true)">🏠 Page d'accueil</button><button data-o="plan" class="on" onclick="montrerAccueil(false)">🗺 Vue en plan</button></div><div id="planWrap"><canvas id="plan"></canvas><div id="modeInfo"></div><div id="coords">E — N —</div><div id="echelle"></div><div id="accueil"></div></div></main>
+<div id="dockRight" class="dock"></div>
+<div id="dockBottom" class="dock"></div>
+<div id="taskbar"><span id="status"></span><button id="st_snap" title="Accrochage aux points existants">⌖ Accrochage</button><span id="st_u"></span></div>
+<div id="toast"></div>
+<div id="ferme"><div class="big">TASSO' Topo est fermé</div><div class="note">Vous pouvez fermer cet onglet ou cette application.</div><button class="pri" onclick="location.reload()">Rouvrir</button></div>
+<div id="printArea"></div>
+<input type="file" id="fichier" hidden>
+<script>
+"use strict";
+/* =====================================================================
+   TASSO' Topo — application de topographie (géométrie, bornage, lotissement,
+   implantation, profils et cubatures). Fichier HTML autonome, hors ligne.
+   ===================================================================== */
+const APP={nom:"TASSO' Topo",version:"0.1.0 (essai en ligne)",date:"26 décembre 2026"};
+/* ---------- Traduction (français d'abord ; dictionnaire anglais à compléter) ---------- */
+const I18N={fr:{},en:{}};let LANG="fr";
+const t=s=>(I18N[LANG]&&I18N[LANG][s])||s;
+/* ---------- Outils de base ---------- */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=v=>{if(typeof v==="number")return v;const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return isFinite(n)?n:NaN};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast(t("Mémoire du navigateur pleine : exportez une sauvegarde."));return false}}};
+function toast(m,ms=2600){const e=$("#toast");e.textContent=m;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",ms)}
+const sansAccent=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+/* ---------- Préférences ---------- */
+const PREF=Object.assign({theme:"bleu",res:"normal",confirmFermeture:true,csvSep:";",csvDec:","},LS.get("tt_pref",{}));
+function savePref(){LS.set("tt_pref",PREF)}
+function applyPref(){document.documentElement.dataset.theme=PREF.theme;document.documentElement.dataset.res=PREF.res;setTimeout(()=>{resizePlan();buildMenus()},0)}
+/* ---------- Projet ---------- */
+function nouveauProjet(){return{v:1,id:uid(),nom:t("Nouveau projet"),lieu:"",client:"",operateur:"",zone:32,hemi:"N",angle:"gr",dec:3,prefixe:"P",pts:[],parc:[],lignes:[],cree:new Date().toISOString(),modifie:new Date().toISOString()}}
+let P=nouveauProjet();
+const ETAT={dirty:false,undo:[],redo:[],sel:{pt:null,parc:null},mode:"select",trace:[],mesure:[],tin:null,afficherTin:false,grille:true,etiquettes:true,operation:null};
+function projets(){return LS.get("tt_projets",{})}
+function autosave(){clearTimeout(autosave.t);autosave.t=setTimeout(()=>LS.set("tt_brouillon",{P,dirty:ETAT.dirty}),500)}
+function setDirty(v){ETAT.dirty=v;majStatus();autosave()}
+function commit(fn,label){ETAT.undo.push(JSON.stringify(P));if(ETAT.undo.length>60)ETAT.undo.shift();ETAT.redo=[];try{fn()}catch(e){ETAT.undo.pop();toast(t("Erreur : ")+e.message);console.error(e);return false}P.modifie=new Date().toISOString();setDirty(true);ETAT.tin=null;render();refreshWins();if(label)status(label);return true}
+function annuler(){if(!ETAT.undo.length)return toast(t("Rien à annuler"));ETAT.redo.push(JSON.stringify(P));P=JSON.parse(ETAT.undo.pop());setDirty(true);render();refreshWins();toast(t("Action annulée"))}
+function retablir(){if(!ETAT.redo.length)return toast(t("Rien à rétablir"));ETAT.undo.push(JSON.stringify(P));P=JSON.parse(ETAT.redo.pop());setDirty(true);render();refreshWins()}
+function enregistrer(){const all=projets();all[P.id]=P;if(!LS.set("tt_projets",all))return false;LS.set("tt_courant",P.id);ETAT.dirty=false;LS.set("tt_brouillon",{P,dirty:false});$$(".win").forEach(w=>{const W=WINS[w.dataset.id];if(W){W.dirty=false;majTitre(W)}});majStatus();toast(t("Projet enregistré : ")+P.nom);return true}
+/* ---------- Points ---------- */
+const ptById=id=>P.pts.find(p=>p.id===id);
+const ptByName=n=>{n=String(n||"").trim().toLowerCase();return P.pts.find(p=>p.n.toLowerCase()===n)};
+function prochainNom(pref){pref=pref||P.prefixe||"P";let m=0;const re=new RegExp("^"+pref.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(\\d+)$","i");P.pts.forEach(p=>{const r=re.exec(p.n);if(r)m=Math.max(m,+r[1])});return pref+(m+1)}
+function ajouterPoint(x,y,z,n,c){const p={id:uid(),n:n||prochainNom(),x:+x,y:+y,z:(z===""||z==null||isNaN(z))?null:+z,c:c||""};P.pts.push(p);return p}
+function pointAt(x,y,pref,c){const e=P.pts.find(p=>Math.abs(p.x-x)<0.0015&&Math.abs(p.y-y)<0.0015);return e||ajouterPoint(x,y,null,prochainNom(pref),c)}
+const parcById=id=>P.parc.find(q=>q.id===id);
+const polyOf=q=>q.ids.map(ptById).filter(Boolean);
+/* ---------- Géométrie ---------- */
+const G={
+  d:(a,b)=>Math.hypot(b.x-a.x,b.y-a.y),
+  gis:(a,b)=>{let g=Math.atan2(b.x-a.x,b.y-a.y);if(g<0)g+=2*Math.PI;return g},
+  aire:pts=>{let s=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];s+=a.x*b.y-b.x*a.y}return s/2},
+  perim:pts=>pts.reduce((s,p,i)=>s+G.d(p,pts[(i+1)%pts.length]),0),
+  centre:pts=>{const A=G.aire(pts);if(Math.abs(A)<1e-9)return{x:pts.reduce((s,p)=>s+p.x,0)/pts.length,y:pts.reduce((s,p)=>s+p.y,0)/pts.length};let cx=0,cy=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],f=a.x*b.y-b.x*a.y;cx+=(a.x+b.x)*f;cy+=(a.y+b.y)*f}return{x:cx/(6*A),y:cy/(6*A)}},
+  dans:(p,pts)=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c},
+  /* garde la partie du polygone où dot(p,v) <= t (Sutherland-Hodgman) */
+  clip:(pts,v,t)=>{const out=[],f=p=>p.x*v.x+p.y*v.y-t;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length],fa=f(a),fb=f(b);if(fa<=0)out.push({x:a.x,y:a.y});if((fa<0&&fb>0)||(fa>0&&fb<0)){const k=fa/(fa-fb);out.push({x:a.x+k*(b.x-a.x),y:a.y+k*(b.y-a.y)})}}return nettoie(out)},
+  /* trouve t tel que l'aire de la partie dot<=t soit égale à cible */
+  coupe:(pts,v,cible)=>{let lo=Infinity,hi=-Infinity;pts.forEach(p=>{const d=p.x*v.x+p.y*v.y;lo=Math.min(lo,d);hi=Math.max(hi,d)});for(let i=0;i<80;i++){const m=(lo+hi)/2,a=Math.abs(G.aire(G.clip(pts,v,m)));if(a<cible)lo=m;else hi=m}return(lo+hi)/2},
+  norm:v=>{const l=Math.hypot(v.x,v.y)||1;return{x:v.x/l,y:v.y/l}}
+};
+function nettoie(pts){const r=[];pts.forEach(p=>{const l=r[r.length-1];if(!l||Math.hypot(l.x-p.x,l.y-p.y)>1e-6)r.push(p)});if(r.length>1&&Math.hypot(r[0].x-r[r.length-1].x,r[0].y-r[r.length-1].y)<1e-6)r.pop();
+  /* retire les points alignés */
+  for(let i=0;i<r.length&&r.length>3;){const a=r[(i-1+r.length)%r.length],b=r[i],c=r[(i+1)%r.length];const cr=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);if(Math.abs(cr)<1e-7*(G.d(a,b)*G.d(a,c)+1e-12))r.splice(i,1);else i++}return r}
+/* ---------- Unités ---------- */
+const ANG={gr:{n:"gr",f:200/Math.PI,tour:400},deg:{n:"°",f:180/Math.PI,tour:360}};
+const AU=()=>ANG[P.angle]||ANG.gr;
+const angOut=r=>{const u=AU();let v=r*u.f;v=((v%u.tour)+u.tour)%u.tour;return v};
+const angIn=v=>num(v)/AU().f;
+const fA=r=>angOut(r).toFixed(4)+" "+AU().n;
+const fm=v=>isFinite(v)?(+v).toFixed(P.dec):"—";
+const fS=a=>{a=Math.abs(a);const ha=Math.floor(a/10000),ar=Math.floor((a-ha*10000)/100),ca=a-ha*10000-ar*100;return a.toFixed(2).replace(".",",")+" m²  ("+ha+" ha "+String(ar).padStart(2,"0")+" a "+ca.toFixed(2).replace(".",",").padStart(5,"0")+" ca)"};
+/* ---------- Conversion WGS84 <-> UTM ---------- */
+const UTM=(()=>{const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2,R=Math.PI/180;
+  function versUTM(lat,lon,zone){zone=zone||Math.floor((lon+180)/6)+1;const l0=((zone-1)*6-180+3)*R,ph=lat*R,la=lon*R,s=Math.sin(ph),c=Math.cos(ph),tn=Math.tan(ph);
+    const N=a/Math.sqrt(1-e2*s*s),T=tn*tn,C=ep2*c*c,A=c*(la-l0);
+    const M=a*((1-e2/4-3*e4/64-5*e6/256)*ph-(3*e2/8+3*e4/32+45*e6/1024)*Math.sin(2*ph)+(15*e4/256+45*e6/1024)*Math.sin(4*ph)-(35*e6/3072)*Math.sin(6*ph));
+    const x=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+500000;
+    let y=k0*(M+N*tn*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));if(lat<0)y+=10000000;return{x,y,zone,hemi:lat<0?"S":"N"}}
+  function versGeo(x,y,zone,hemi){const l0=((zone-1)*6-180+3)*R;x-=500000;if(hemi==="S")y-=10000000;const M=y/k0,mu=M/(a*(1-e2/4-3*e4/64-5*e6/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+    const p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+    const s=Math.sin(p1),c=Math.cos(p1),tn=Math.tan(p1),C1=ep2*c*c,T1=tn*tn,N1=a/Math.sqrt(1-e2*s*s),R1=a*(1-e2)/Math.pow(1-e2*s*s,1.5),D=x/(N1*k0);
+    const lat=p1-(N1*tn/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*ep2)*D**4/24+(61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*D**6/720);
+    const lon=l0+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep2+24*T1*T1)*D**5/120)/c;return{lat:lat/R,lon:lon/R}}
+  return{versUTM,versGeo}})();
+function parseDMS(s){s=String(s||"").trim().replace(",",".");if(!s)return NaN;const neg=/[SWO]/i.test(s)||/^-/.test(s);const n=s.match(/\d+(\.\d+)?/g);if(!n)return NaN;let v=+n[0]+(n[1]?+n[1]/60:0)+(n[2]?+n[2]/3600:0);return neg?-v:v}
+/* ---------- Recherche avec suggestions (règles TASSO') ---------- */
+function classer(items,q,getNom,getInfo){q=sansAccent(q).trim();if(q.length<1)return{vrais:[],approx:[]};const vrais=[],approx=[];
+  items.forEach(it=>{const nom=sansAccent(getNom(it)),info=sansAccent(getInfo?getInfo(it):""),mots=nom.split(/[\s\-_'.,]+/).filter(Boolean);let tier=-1,sc=0;
+    if(nom.startsWith(q))tier=0;else if(mots.slice(1).some(m=>m.startsWith(q)))tier=1;else if(nom.includes(q)||(q.length>=3&&info.includes(q)))tier=2;
+    if(tier>=0){vrais.push({it,tier,sc:0});return}
+    let best=0,premier=0;mots.forEach((m,i)=>{let k=0;while(k<m.length&&k<q.length&&m[k]===q[k])k++;if(k>best||(k===best&&i===0&&k>0)){best=k;premier=i===0?1:0}});
+    if(best>=2){approx.push({it,tier:3,sc:best*10+premier});return}
+    let bi=0;for(let i=0;i<q.length-1;i++)if(nom.includes(q.slice(i,i+2)))bi++;if(bi>=1)approx.push({it,tier:4,sc:bi})});
+  vrais.sort((a,b)=>a.tier-b.tier||getNom(a.it).localeCompare(getNom(b.it),"fr",{numeric:true}));approx.sort((a,b)=>a.tier-b.tier||b.sc-a.sc);
+  return{vrais:vrais.map(o=>o.it),approx:approx.slice(0,Math.max(0,8-vrais.length)).map(o=>o.it)}}
+function surligne(txt,q){const n=sansAccent(txt),qq=sansAccent(q).trim();const i=qq?n.indexOf(qq):-1;if(i<0)return esc(txt);return esc(txt.slice(0,i))+"<mark>"+esc(txt.slice(i,i+qq.length))+"</mark>"+esc(txt.slice(i+qq.length))}
+/* champ de recherche de points : wrap = élément .rech contenant un input */
+function rechPoints(wrap,onPick,opts={}){const inp=$("input",wrap);let box=null,act=-1,liste=[];
+  const vider=wrap.querySelector(".vider");if(vider)vider.onclick=()=>{inp.value="";fermer();inp.focus()};
+  function fermer(){if(box){box.remove();box=null}act=-1}
+  function ouvrir(){fermer();const q=inp.value;if(sansAccent(q).trim().length<(opts.min||2))return;const src=opts.items?opts.items():P.pts;const r=classer(src,q,p=>p.n,p=>(p.c||"")+" "+(p.x!=null?p.x.toFixed(2)+" "+p.y.toFixed(2):""));liste=[...r.vrais,...r.approx];if(!liste.length)return;
+    box=document.createElement("div");box.className="sugg";let h="";r.vrais.forEach((p,i)=>h+=ligne(p,i,q));if(r.approx.length){h+='<div class="hd">'+t("Résultats approchants")+"</div>";r.approx.forEach((p,i)=>h+=ligne(p,i+r.vrais.length,q))}box.innerHTML=h;wrap.appendChild(box);
+    $$("[data-i]",box).forEach(d=>d.onpointerdown=e=>{e.preventDefault();choisir(+d.dataset.i)})}
+  const ligne=(p,i,q)=>`<div data-i="${i}"><span class="av">${esc(String(p.n).slice(0,3))}</span><span><span>${surligne(p.n,q)}</span><br><span class="info">${p.x!=null?"E "+p.x.toFixed(2)+"  N "+p.y.toFixed(2):""}${p.c?" · "+esc(p.c):""}</span></span></div>`;
+  function choisir(i){const p=liste[i];if(!p)return;inp.value=opts.garder===false?"":p.n;fermer();onPick&&onPick(p)}
+  inp.addEventListener("input",ouvrir);inp.addEventListener("focus",ouvrir);inp.addEventListener("blur",()=>setTimeout(fermer,150));
+  inp.addEventListener("keydown",e=>{if(!box)return;const it=$$("[data-i]",box);if(e.key==="ArrowDown"){act=Math.min(it.length-1,act+1);e.preventDefault()}else if(e.key==="ArrowUp"){act=Math.max(0,act-1);e.preventDefault()}else if(e.key==="Enter"){choisir(act<0?0:act);e.preventDefault();return}else if(e.key==="Escape"){fermer();return}it.forEach((d,i)=>d.classList.toggle("act",i===act))});
+  return{fermer}}
+/* fabrique un champ de choix de point avec suggestions */
+const champPt=(cls,ph)=>`<span class="rech ${cls}"><input placeholder="${esc(ph||t("Nom du point"))}" autocomplete="off"><button class="vider" title="${t("Vider")}">✕</button></span>`;
+function lirePt(root,cls){const v=$("."+cls+" input",root).value;const p=ptByName(v);if(!p)throw new Error(t("Point introuvable : ")+(v||"(vide)"));return p}
+function activerChamps(root){$$(".rech",root).forEach(w=>{if(!w._ok){w._ok=1;rechPoints(w,null)}})}
+/* ---------- Dialogues ---------- */
+function dialogue({titre,html,boutons}){return new Promise(res=>{const v=document.createElement("div");v.className="voile";v.innerHTML=`<div class="dlg" role="dialog"><h2>${esc(titre)}</h2><div class="dc">${html||""}</div><div class="db"></div></div>`;const db=$(".db",v);
+    const fin=r=>{v.remove();document.removeEventListener("keydown",kd,true);res(r)};const kd=e=>{if(e.key==="Escape"){e.stopPropagation();fin(null)}};
+    boutons.forEach(b=>{const x=document.createElement("button");x.textContent=b.t;if(b.c)x.className=b.c;x.onclick=()=>fin(b.v);db.appendChild(x);if(b.focus)setTimeout(()=>x.focus(),30)});
+    v.addEventListener("pointerdown",e=>{if(e.target===v)fin(null)});document.addEventListener("keydown",kd,true);document.body.appendChild(v)})}
+const confirmer=(titre,html,ok=t("Confirmer"),dan=false)=>dialogue({titre,html,boutons:[{t:t("Annuler"),v:false,focus:true},{t:ok,v:true,c:dan?"dan":"pri"}]});
+/* ---------- Fenêtres ---------- */
+const WINS={};let zTop=100;
+function majTitre(W){$(".wt",W.el).textContent=(W.dirty?"● ":"")+W.titre;majTaskbar()}
+function ouvrirFenetre(id,titre,builder,o={}){if(WINS[id]){const W=WINS[id];W.el.classList.remove("min");W.el.style.zIndex=++zTop;majTaskbar();return W}
+  const el=document.createElement("div");el.className="win";el.dataset.id=id;const n=Object.keys(WINS).length;const w=Math.min(o.w||520,innerWidth-20),h=Math.min(o.h||460,innerHeight-80);
+  el.style.cssText=`left:${Math.max(4,Math.min(innerWidth-w-4,70+n*28))}px;top:${Math.max(4,Math.min(innerHeight-h-40,80+n*24))}px;width:${w}px;height:${h}px;z-index:${++zTop}`;
+  el.innerHTML=`<div class="wh"><span class="wt"></span><button class="wb" data-a="min" title="${t("Réduire")}">▁</button><button class="wb" data-a="max" title="${t("Agrandir")}">▢</button><button class="wb wx" data-a="x" title="${t("Fermer")}">✕</button></div><div class="wc"></div><div class="rs"></div>`;
+  document.body.appendChild(el);const W={id,titre,el,dirty:false,suivi:!!o.suivi,refresh:null,onClose:null};WINS[id]=W;majTitre(W);
+  el.addEventListener("pointerdown",()=>{el.style.zIndex=++zTop},true);
+  $(".wh",el).addEventListener("pointerdown",e=>{if(e.target.closest("button")||el.classList.contains("max"))return;const sx=e.clientX-el.offsetLeft,sy=e.clientY-el.offsetTop;const mv=ev=>{el.style.left=Math.max(-el.offsetWidth+60,Math.min(innerWidth-60,ev.clientX-sx))+"px";el.style.top=Math.max(0,Math.min(innerHeight-40,ev.clientY-sy))+"px"};const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)});
+  $(".wh",el).addEventListener("dblclick",()=>el.classList.toggle("max"));
+  $(".rs",el).addEventListener("pointerdown",e=>{e.preventDefault();const sx=e.clientX,sy=e.clientY,w0=el.offsetWidth,h0=el.offsetHeight;const mv=ev=>{el.style.width=Math.max(260,w0+ev.clientX-sx)+"px";el.style.height=Math.max(140,h0+ev.clientY-sy)+"px";W.onResize&&W.onResize()};const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)});
+  $(".wh",el).addEventListener("click",e=>{const a=e.target.dataset.a;if(a==="min"){el.classList.add("min");majTaskbar()}else if(a==="max"){el.classList.toggle("max");W.onResize&&W.onResize()}else if(a==="x")fermerFenetre(id)});
+  const wc=$(".wc",el);builder(wc,W);
+  if(W.suivi)wc.addEventListener("input",e=>{if(e.target.closest(".rech")&&!e.target.closest("[data-suivi]"))return;if(!W.dirty){W.dirty=true;majTitre(W)}});
+  activerChamps(wc);majTaskbar();return W}
+async function fermerFenetre(id,force){const W=WINS[id];if(!W)return true;if(!force&&W.dirty){const r=await dialogue({titre:t("Fermer la fenêtre")+" « "+W.titre+" » ?",html:`<p>${t("Modifications non enregistrées dans :")} <b>${esc(W.titre)}</b></p>`,boutons:[{t:t("Enregistrer et fermer"),v:"save",c:"pri"},{t:t("Fermer sans enregistrer"),v:"quit",c:"dan"},{t:t("Annuler"),v:null,focus:true}]});if(!r)return false;if(r==="save"){if(W.save&&W.save()===false)return false}}
+  W.onClose&&W.onClose();W.el.remove();delete WINS[id];majTaskbar();return true}
+function refreshWins(){Object.values(WINS).forEach(W=>{try{W.refresh&&W.refresh()}catch(e){console.error(e)}})}
+function majTaskbar(){clearTimeout(majTaskbar.t);majTaskbar.t=setTimeout(()=>{try{buildMenus()}catch(e){}},50);const tb=$("#taskbar");$$(".tk",tb).forEach(b=>b.remove());const st=$("#status");Object.values(WINS).forEach(W=>{const b=document.createElement("button");b.className="tk"+(W.el.classList.contains("min")?" minw":"");b.textContent=(W.dirty?"● ":"")+W.titre;b.onclick=()=>{if(W.el.classList.contains("min")||+W.el.style.zIndex<zTop){W.el.classList.remove("min");W.el.style.zIndex=++zTop}else W.el.classList.add("min");majTaskbar()};tb.insertBefore(b,st)})}
+function status(m){ETAT.lastStatus=m;majStatus()}
+function majStatus(){$("#status").textContent=(ETAT.dirty?"● "+t("Non enregistré")+" · ":"")+P.nom+" · "+P.pts.length+" "+t("points")+" · UTM "+P.zone+P.hemi+(ETAT.lastStatus?" · "+ETAT.lastStatus:"")}
+/* ---------- Téléchargement (copie gardée dans « Documents produits ») ---------- */
+function telecharger(nom,contenu,type){const blob=new Blob([contenu],{type:type||"text/plain"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nom;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+  if(typeof contenu==="string"&&contenu.length<3e6)DB.put("documents",{id:uid(),nom,type:type||"text/plain",date:new Date().toISOString(),contenu}).catch(()=>{})}
+/* ---------- Base protégée (IndexedDB) : ressources et documents produits ---------- */
+const DB=(()=>{let db=null;const ouvrir=()=>db?Promise.resolve(db):new Promise((res,rej)=>{const r=indexedDB.open("tasso_topo",1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("ressources",{keyPath:"id"});d.createObjectStore("documents",{keyPath:"id"})};r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error)});
+  const tx=(s,m,f)=>ouvrir().then(d=>new Promise((res,rej)=>{const q=f(d.transaction(s,m).objectStore(s));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}));
+  return{put:(s,v)=>tx(s,"readwrite",o=>o.put(v)),get:(s,k)=>tx(s,"readonly",o=>o.get(k)),all:s=>tx(s,"readonly",o=>o.getAll()),del:(s,k)=>tx(s,"readwrite",o=>o.delete(k))}})();
+async function sha256(txt){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){let h=0;for(let i=0;i<txt.length;i++)h=(h*31+txt.charCodeAt(i))|0;return"simple-"+(h>>>0).toString(16)}}
+let LOGO=null;async function chargerLogo(){try{const r=await DB.get("ressources","logo");if(r){const h=await sha256(r.data);if(h!==r.sha){toast(t("Attention : la copie du logo semble abîmée. Remplacez-la dans Outils › Ressources."),5000)}LOGO=r.data}else LOGO=null}catch(e){LOGO=null}}
+/* ---------- Choix d'un fichier ---------- */
+function choisirFichier(accept,lecture="text"){return new Promise(res=>{const f=$("#fichier");f.value="";f.accept=accept||"";f.onchange=()=>{const fi=f.files[0];if(!fi)return res(null);const r=new FileReader();r.onload=()=>res({nom:fi.name,data:r.result});if(lecture==="url")r.readAsDataURL(fi);else r.readAsText(fi)};f.click()})}
+/* =====================================================================
+   PLAN : dessin et interaction (déplacer, zoomer, sélectionner, tracer)
+   ===================================================================== */
+const cv=$("#plan"),ctx=cv.getContext("2d");let VUE={cx:0,cy:0,s:1};let DPR=1;
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function resizePlan(){const r=cv.getBoundingClientRect();DPR=window.devicePixelRatio||1;cv.width=Math.max(1,r.width*DPR);cv.height=Math.max(1,r.height*DPR);render()}
+const W2S=(x,y)=>({x:(x-VUE.cx)*VUE.s+cv.width/DPR/2,y:cv.height/DPR/2-(y-VUE.cy)*VUE.s});
+const S2W=(sx,sy)=>({x:(sx-cv.width/DPR/2)/VUE.s+VUE.cx,y:(cv.height/DPR/2-sy)/VUE.s+VUE.cy});
+function etendue(pts){pts=pts||P.pts;if(!pts.length)return null;let a={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};pts.forEach(p=>{a.x0=Math.min(a.x0,p.x);a.y0=Math.min(a.y0,p.y);a.x1=Math.max(a.x1,p.x);a.y1=Math.max(a.y1,p.y)});return a}
+function zoomTout(pts){const e=etendue(pts);const w=cv.width/DPR,h=cv.height/DPR;if(!e){VUE={cx:0,cy:0,s:1};render();return}VUE.cx=(e.x0+e.x1)/2;VUE.cy=(e.y0+e.y1)/2;const dx=Math.max(e.x1-e.x0,1),dy=Math.max(e.y1-e.y0,1);VUE.s=Math.min((w-80)/dx,(h-80)/dy);if(!isFinite(VUE.s)||VUE.s<=0)VUE.s=1;render()}
+function pas(){const cible=90/VUE.s;const p=Math.pow(10,Math.floor(Math.log10(cible)));return[1,2,5,10].map(k=>k*p).find(v=>v>=cible)||cible}
+const COUL={parcelle:"#0B4F9C",lot:"#2E8B57",voie:"#8A8F98",batiment:"#C0392B",decoupe:"#D98E04"};
+function render(){if(!cv.width)return;const w=cv.width/DPR,h=cv.height/DPR;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle=css("--plan");ctx.fillRect(0,0,w,h);
+  /* grille */
+  if(ETAT.grille){const st=pas(),a=S2W(0,h),b=S2W(w,0);ctx.strokeStyle=css("--grille");ctx.lineWidth=1;ctx.fillStyle=css("--doux");ctx.font="10px system-ui";ctx.beginPath();
+    for(let x=Math.ceil(a.x/st)*st;x<=b.x;x+=st){const s=W2S(x,0).x;ctx.moveTo(s,0);ctx.lineTo(s,h)}for(let y=Math.ceil(a.y/st)*st;y<=b.y;y+=st){const s=W2S(0,y).y;ctx.moveTo(0,s);ctx.lineTo(w,s)}ctx.stroke();
+    for(let x=Math.ceil(a.x/st)*st;x<=b.x;x+=st){const s=W2S(x,0).x;ctx.fillText(fmtG(x),s+2,10)}for(let y=Math.ceil(a.y/st)*st;y<=b.y;y+=st){const s=W2S(0,y).y;ctx.fillText(fmtG(y),2,s-2)}}
+  /* TIN */
+  if(ETAT.afficherTin&&ETAT.tin){ctx.strokeStyle="rgba(120,120,120,.5)";ctx.lineWidth=.7;ctx.beginPath();ETAT.tin.tris.forEach(([i,j,k])=>{const A=W2S(ETAT.tin.pts[i].x,ETAT.tin.pts[i].y),B=W2S(ETAT.tin.pts[j].x,ETAT.tin.pts[j].y),C=W2S(ETAT.tin.pts[k].x,ETAT.tin.pts[k].y);ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.lineTo(C.x,C.y);ctx.closePath()});ctx.stroke()}
+  /* polygones : parcelles d'abord, bâtiments à la fin */
+  const ordre={parcelle:0,decoupe:1,voie:2,lot:3,batiment:4};[...P.parc].sort((a,b)=>(ordre[a.type]||0)-(ordre[b.type]||0)).forEach(q=>{const pts=polyOf(q);if(pts.length<2)return;const c=COUL[q.type]||COUL.parcelle,sel=ETAT.sel.parc===q.id;ctx.beginPath();pts.forEach((p,i)=>{const s=W2S(p.x,p.y);i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y)});ctx.closePath();
+    ctx.fillStyle=c+(sel?"40":q.type==="batiment"?"30":"14");ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=sel?3:q.type==="batiment"?2:1.6;ctx.setLineDash(q.type==="voie"?[6,4]:[]);ctx.stroke();ctx.setLineDash([]);
+    if(ETAT.etiquettes&&pts.length>2){const ce=W2S(...Object.values(G.centre(pts)));ctx.fillStyle=c;ctx.font="bold 12px system-ui";ctx.textAlign="center";ctx.fillText(q.n,ce.x,ce.y);ctx.font="11px system-ui";ctx.fillText(Math.abs(G.aire(pts)).toFixed(2)+" m²",ce.x,ce.y+14);ctx.textAlign="left"}});
+  /* lignes (profils, axes) */
+  P.lignes.forEach(l=>{const pts=l.ids.map(ptById).filter(Boolean);if(pts.length<2)return;ctx.strokeStyle="#7B3FB5";ctx.lineWidth=2;ctx.setLineDash([10,4,2,4]);ctx.beginPath();pts.forEach((p,i)=>{const s=W2S(p.x,p.y);i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y)});ctx.stroke();ctx.setLineDash([])});
+  /* tracé en cours / mesure */
+  const enCours=ETAT.mode==="parcelle"?ETAT.trace:ETAT.mode==="mesure"?ETAT.mesure:[];if(enCours.length){ctx.strokeStyle=css("--accent");ctx.lineWidth=2.5;ctx.beginPath();enCours.forEach((p,i)=>{const s=W2S(p.x,p.y);i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y)});ctx.stroke()}
+  /* points */
+  P.pts.forEach(p=>{const s=W2S(p.x,p.y);if(s.x<-20||s.y<-20||s.x>w+20||s.y>h+20)return;const sel=ETAT.sel.pt===p.id;ctx.strokeStyle=sel?css("--danger"):css("--texte");ctx.lineWidth=sel?2.5:1.3;ctx.beginPath();ctx.moveTo(s.x-5,s.y);ctx.lineTo(s.x+5,s.y);ctx.moveTo(s.x,s.y-5);ctx.lineTo(s.x,s.y+5);ctx.stroke();ctx.beginPath();ctx.arc(s.x,s.y,sel?5:3,0,7);ctx.stroke();
+    if(ETAT.etiquettes&&VUE.s>0.05){ctx.fillStyle=sel?css("--danger"):css("--texte");ctx.font=(sel?"bold ":"")+"11px system-ui";ctx.fillText(p.n+(p.z!=null&&VUE.s>2?" ("+p.z.toFixed(2)+")":""),s.x+6,s.y-6)}});
+  /* GPS */
+  if(ETAT.gpsPos){const s=W2S(ETAT.gpsPos.x,ETAT.gpsPos.y);ctx.fillStyle="rgba(30,130,255,.18)";ctx.beginPath();ctx.arc(s.x,s.y,Math.max(6,ETAT.gpsPos.acc*VUE.s),0,7);ctx.fill();ctx.fillStyle="#1E82FF";ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke()}
+  /* échelle graphique */
+  const st=pas(),lp=st*VUE.s;$("#echelle").innerHTML=`<svg width="${lp+20}" height="22"><rect x="10" y="10" width="${lp}" height="5" fill="none" stroke="${css("--texte")}"/><rect x="10" y="10" width="${lp/2}" height="5" fill="${css("--texte")}"/><text x="${10+lp/2}" y="9" font-size="10" text-anchor="middle" fill="${css("--texte")}">${fmtG(st)} m</text></svg>`}
+const fmtG=v=>{const a=Math.abs(v);return a>=1000?v.toFixed(0):a>=1?(+v.toFixed(2)).toString():(+v.toFixed(3)).toString()};
+/* interaction */
+const PTRS=new Map();let geste=null;
+function pointProche(sx,sy,r=14){let best=null,bd=r;P.pts.forEach(p=>{const s=W2S(p.x,p.y),d=Math.hypot(s.x-sx,s.y-sy);if(d<bd){bd=d;best=p}});return best}
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);PTRS.set(e.pointerId,{x:e.offsetX,y:e.offsetY});if(PTRS.size===1)geste={type:"pan",x0:e.offsetX,y0:e.offsetY,cx:VUE.cx,cy:VUE.cy,bouge:false};else if(PTRS.size===2){const [a,b]=[...PTRS.values()];geste={type:"pinch",d0:Math.hypot(a.x-b.x,a.y-b.y),s0:VUE.s,m:S2W((a.x+b.x)/2,(a.y+b.y)/2)}}});
+cv.addEventListener("pointermove",e=>{const w=S2W(e.offsetX,e.offsetY);$("#coords").textContent="E "+w.x.toFixed(2)+"   N "+w.y.toFixed(2);if(!PTRS.has(e.pointerId))return;PTRS.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+  if(geste&&geste.type==="pan"){const dx=e.offsetX-geste.x0,dy=e.offsetY-geste.y0;if(Math.hypot(dx,dy)>5)geste.bouge=true;if(geste.bouge){VUE.cx=geste.cx-dx/VUE.s;VUE.cy=geste.cy+dy/VUE.s;render()}}
+  else if(geste&&geste.type==="pinch"&&PTRS.size===2){const [a,b]=[...PTRS.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);VUE.s=geste.s0*d/geste.d0;const mm=S2W((a.x+b.x)/2,(a.y+b.y)/2);VUE.cx+=geste.m.x-mm.x;VUE.cy+=geste.m.y-mm.y;render()}});
+cv.addEventListener("pointerup",e=>{const g=geste;PTRS.delete(e.pointerId);if(PTRS.size===0){if(g&&g.type==="pan"&&!g.bouge)clicPlan(e.offsetX,e.offsetY);geste=null}else geste=null});
+cv.addEventListener("pointercancel",e=>{PTRS.delete(e.pointerId);geste=null});
+cv.addEventListener("wheel",e=>{e.preventDefault();const m=S2W(e.offsetX,e.offsetY);VUE.s*=e.deltaY<0?1.2:1/1.2;const m2=S2W(e.offsetX,e.offsetY);VUE.cx+=m.x-m2.x;VUE.cy+=m.y-m2.y;render()},{passive:false});
+function clicPlan(sx,sy){const w=S2W(sx,sy),pp=pointProche(sx,sy);
+  if(ETAT.mode==="point"){commit(()=>{const p=ajouterPoint(w.x,w.y,null);ETAT.sel.pt=p.id},t("Point ajouté"));return}
+  if(ETAT.mode==="mesure"){ETAT.mesure.push(pp&&ETAT.snap?{x:pp.x,y:pp.y,n:pp.n}:w);if(ETAT.mesure.length===2){const [a,b]=ETAT.mesure;modeInfo(`${t("Distance")} : <b>${fm(G.d(a,b))} m</b> · ${t("Gisement")} : <b>${fA(G.gis(a,b))}</b> · ΔE ${fm(b.x-a.x)} · ΔN ${fm(b.y-a.y)}`,true);ETAT.mesure=[]}else modeInfo(t("Mesure : touchez le second point"),true);render();return}
+  if(ETAT.mode==="parcelle"){if(pp&&ETAT.trace.length>=3&&pp.id===ETAT.trace[0].id){finirTrace();return}const p=pp||null;if(!p){toast(t("Touchez un point existant (ou ajoutez d'abord des points)."));return}if(ETAT.trace.some(q=>q.id===p.id))return;ETAT.trace.push(p);modeInfo(t("Parcelle : ")+ETAT.trace.map(q=>q.n).join(" → ")+` <button onclick="finirTrace()">${t("Terminer")}</button><button onclick="setMode('select')">${t("Abandonner")}</button>`,true);render();return}
+  /* sélection */
+  if(pp){ETAT.sel.pt=pp.id;status(pp.n+" : E "+fm(pp.x)+" N "+fm(pp.y)+(pp.z!=null?" Z "+fm(pp.z):""))}else{ETAT.sel.pt=null;const q=[...P.parc].reverse().find(q=>{const pts=polyOf(q);return pts.length>2&&G.dans(w,pts)});ETAT.sel.parc=q?q.id:null;if(q)status(q.n+" : "+fS(G.aire(polyOf(q))))}
+  render();refreshWins()}
+function finirTrace(){const tr=ETAT.trace;if(tr.length<3){toast(t("Il faut au moins 3 points."));return}commit(()=>{const q={id:uid(),n:"Parcelle "+(P.parc.filter(x=>x.type==="parcelle").length+1),type:"parcelle",ids:tr.map(p=>p.id)};P.parc.push(q);ETAT.sel.parc=q.id},t("Parcelle créée"));setMode("select");ouvrirSurfaces()}
+function setMode(m){ETAT.mode=m;ETAT.trace=[];ETAT.mesure=[];$$(".tb .ico[data-mode]").forEach(b=>b.classList.toggle("actif",b.dataset.mode===m));const txt={point:t("Ajout de points : touchez le plan"),mesure:t("Mesure : touchez le premier point"),parcelle:t("Parcelle : touchez les bornes dans l'ordre, puis Terminer")}[m];modeInfo(txt?txt+` <button onclick="setMode('select')">✕</button>`:"",!!txt);render()}
+function modeInfo(h,vis){const e=$("#modeInfo");e.innerHTML=h;e.style.display=vis?"block":"none"}
+/* =====================================================================
+   MENUS (déroulés au survol ; au toucher sur écran tactile)
+   ===================================================================== */
+function MENUS(){const coche=b=>b?" coche":"";return[
+ {l:t("Fichier"),it:[[t("Nouveau projet"),nouveau,"Ctrl+N"],[t("Ouvrir un projet…"),ouvrirProjets,"Ctrl+O"],[t("Enregistrer"),enregistrer,"Ctrl+S"],[t("Enregistrer sous…"),enregistrerSous],"-",[t("Importer des points (CSV/TXT)…"),importerPoints],{l:t("Exporter"),it:[[t("Points (CSV / Excel)"),exporterCSV],[t("Plan (DXF AutoCAD / Covadis)"),exporterDXF],[t("Carte (KML Google Earth)"),exporterKML]]},"-",[t("Imprimer le plan / PDF…"),()=>ouvrirImpression(),"Ctrl+P"],[t("Documents produits…"),ouvrirDocuments],"-",{l:t("Sauvegarde complète"),it:[[t("Exporter une sauvegarde…"),exporterSauvegarde],[t("Importer une sauvegarde…"),importerSauvegarde]]},"-",[t("Page d'accueil"),()=>montrerAccueil(true)],[t("Quitter"),quitter,"Ctrl+Q"]]},
+ {l:t("Édition"),it:[[t("Annuler"),annuler,"Ctrl+Z"],[t("Rétablir"),retablir,"Ctrl+Y"],"-",[t("Supprimer la sélection"),supprimerSelection,"Suppr"],[t("Tout désélectionner"),()=>{ETAT.sel={pt:null,parc:null};render();refreshWins()},"Échap"]]},
+ {l:t("Affichage"),it:[[t("Zoom sur tout"),()=>zoomTout()],[t("Zoom sur la sélection"),()=>{const q=parcById(ETAT.sel.parc),p=ptById(ETAT.sel.pt);if(q)zoomTout(polyOf(q));else if(p){VUE.cx=p.x;VUE.cy=p.y;VUE.s=Math.max(VUE.s,8);render()}}],"-",[t("Explorateur de projet"),()=>basculerExplorateur(),"",coche(PREF.explorateur)],[t("Grille"),()=>{ETAT.grille=!ETAT.grille;render();buildMenus()},"",coche(ETAT.grille)],[t("Étiquettes"),()=>{ETAT.etiquettes=!ETAT.etiquettes;render();buildMenus()},"",coche(ETAT.etiquettes)],[t("Modèle de terrain (TIN)"),()=>{ETAT.afficherTin=!ETAT.afficherTin;if(ETAT.afficherTin&&!ETAT.tin)calcTinTous();render();buildMenus()},"",coche(ETAT.afficherTin)],"-",
+   {l:t("Thème"),it:[["Bleu professionnel","bleu"],["Clair","clair"],["Sombre","sombre"]].map(([n,v])=>[t(n),()=>{PREF.theme=v;savePref();applyPref()},"",coche(PREF.theme===v)])},
+   {l:t("Résolution d'affichage"),it:[["Compact","compact"],["Normal","normal"],["Grand","grand"]].map(([n,v])=>[t(n),()=>{PREF.res=v;savePref();applyPref()},"",coche(PREF.res===v)])},
+   {l:t("Barres d'outils"),it:[...TB_DEF.map(d=>[t(d.nom),()=>{const s=TBS[d.id];s.vis=!s.vis;saveTB();placerBarres();buildMenus()},"",coche(TBS[d.id].vis)]),"-",[t("Barre de menus en haut"),()=>{TBS.menu.dock="top";saveTB();placerBarres()}],[t("Barre de menus en bas"),()=>{TBS.menu.dock="bottom";saveTB();placerBarres()}],[t("Rétablir la disposition"),()=>{localStorage.removeItem("tt_tb");TBS=tbDefaut();placerBarres();buildMenus()}]]}]},
+ {l:t("Projet"),it:[[t("Paramètres et système de coordonnées…"),ouvrirParametres],[t("Ressources (logo…)…"),ouvrirRessources],[t("Documents produits…"),ouvrirDocuments]]},
+ {l:t("Sélection"),it:[[t("Outil de sélection"),()=>setMode("select")],[t("Chercher un point…"),()=>{const i=$(".rechTB input");if(i){i.focus()}else ouvrirPoints()}],[t("Tout désélectionner"),()=>{ETAT.sel={pt:null,parc:null};render();refreshWins()}]]},
+ {l:t("Point"),it:[[t("Liste et saisie des points…"),ouvrirPoints],[t("Ajouter des points au clic"),()=>setMode("point")],[t("Importer des points…"),importerPoints],"-",[t("Rayonnement…"),()=>ouvrirCalculs("ray")],[t("Intersection…"),()=>ouvrirCalculs("int")],[t("Conversion WGS84 ↔ UTM…"),ouvrirConversion],[t("Relever au GPS…"),ouvrirGPS]]},
+ {l:t("Ligne"),it:[[t("Mesurer distance et gisement"),()=>setMode("mesure")],[t("Gisement et distance…"),()=>ouvrirCalculs("gis")],[t("Cheminement (polygonale)…"),()=>ouvrirCalculs("poly")],[t("Profils en long / en travers…"),ouvrirProfil]]},
+ {l:t("Surface"),it:[[t("Levé au décamètre (côtés + angles à la corde)…"),ouvrirDecametre],[t("Tracer une parcelle"),()=>setMode("parcelle")],[t("Surfaces et bornage…"),ouvrirSurfaces],"-",[t("Découper une surface…"),ouvrirDecoupe],[t("Plan de lotissement…"),ouvrirLotissement],"-",[t("Cubatures (déblai / remblai)…"),ouvrirCubature]]},
+ {l:t("Dessin"),it:[[t("Implanter un bâtiment…"),ouvrirBatiment],[t("Imprimer le plan / PDF…"),()=>ouvrirImpression()],[t("Exporter en DXF…"),exporterDXF]]},
+ {l:t("Levé"),it:[[t("Relever un point au GPS…"),ouvrirGPS],[t("Guidage d'implantation (GPS)…"),ouvrirGuidage],[t("Implantation depuis une station…"),()=>ouvrirCalculs("impl")],[t("Cheminement…"),()=>ouvrirCalculs("poly")]]},
+ {l:t("Rapports"),it:[[t("Plan de bornage de la parcelle sélectionnée"),()=>{if(!ETAT.sel.parc)return toast(t("Sélectionnez une parcelle sur le plan."));ouvrirImpression(ETAT.sel.parc)}],[t("Tableau des points (CSV)"),exporterCSV],[t("Tableau d'implantation…"),()=>ouvrirCalculs("impl")],[t("Rapport de cubature…"),ouvrirCubature]]},
+ {l:t("Outils"),it:[[t("Assistant Claude (connecté)…"),()=>ouvrirClaude()],"-",[t("Options…"),ouvrirOptions]]},
+ {l:t("Fenêtre"),it:Object.values(WINS).length?Object.values(WINS).map(W=>[(W.dirty?"● ":"")+W.titre,()=>{W.el.classList.remove("min");W.el.style.zIndex=++zTop;majTaskbar()}]).concat(["-",[t("Tout réduire"),()=>{Object.values(WINS).forEach(W=>W.el.classList.add("min"));majTaskbar()}]]):[[t("(aucune fenêtre ouverte)"),()=>{}]]},
+ {l:t("Aide"),it:[[t("Manuel d'utilisation"),ouvrirManuel,"F1"],[t("Charger le projet d'exemple"),chargerExemple],"-",[t("À propos"),ouvrirAPropos]]}]}
+function buildMenus(){const m=$("#menusZone");if(!m)return;m.innerHTML="";const mk=(def,root)=>{def.forEach(x=>{if(x==="-"){root.insertAdjacentHTML("beforeend",'<div class="sep"></div>');return}if(!Array.isArray(x)){const d=document.createElement("div");d.className="it sub";d.innerHTML=`<span>${esc(x.l)}</span><span class="k">▸</span><div class="sous"></div>`;mk(x.it,$(".sous",d));d.addEventListener("click",e=>{if(e.target.closest(".sous")!==$(".sous",d)||e.target===d||e.target.parentNode===d){e.stopPropagation();d.classList.toggle("ouvert")}});root.appendChild(d);return}
+    const [l,f,k,cls]=x;const d=document.createElement("div");d.className="it"+(cls||"");d.innerHTML=`<span>${esc(l)}</span><span class="k">${k||""}</span>`;d.addEventListener("click",e=>{e.stopPropagation();fermerMenus();setTimeout(f,0)});root.appendChild(d)})};
+  MENUS().forEach(M=>{const d=document.createElement("div");d.className="menu";d.innerHTML=`<span class="lbl">${esc(M.l)}</span><div class="sous"></div>`;mk(M.it,$(".sous",d));$(".lbl",d).addEventListener("click",e=>{e.stopPropagation();const o=d.classList.contains("ouvert");fermerMenus();if(!o)d.classList.add("ouvert")});d.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"&&$(".menu.ouvert")){fermerMenus();d.classList.add("ouvert")}});m.appendChild(d)})}
+function fermerMenus(){$$(".menu.ouvert,.it.sub.ouvert").forEach(x=>x.classList.remove("ouvert"));if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".menubar"))document.activeElement.blur()}
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".menubar"))fermerMenus()});
+/* =====================================================================
+   BARRES D'OUTILS (déplaçables, ancrables, fermables)
+   ===================================================================== */
+const TB_DEF=[
+ {id:"fichier",nom:"Fichier",b:[["🗋",t("Nouveau projet"),()=>nouveau()],["📂",t("Ouvrir un projet"),()=>ouvrirProjets()],["💾",t("Enregistrer"),()=>enregistrer()],["🖨",t("Imprimer le plan / PDF"),()=>ouvrirImpression()],"|",["↶",t("Annuler"),()=>annuler()],["↷",t("Rétablir"),()=>retablir()]]},
+ {id:"dessin",nom:"Dessin",b:[["🖐",t("Sélection / déplacement"),()=>setMode("select"),"select"],["＋",t("Ajouter des points au clic"),()=>setMode("point"),"point"],["⬠",t("Tracer une parcelle"),()=>setMode("parcelle"),"parcelle"],["📏",t("Mesurer distance et gisement"),()=>setMode("mesure"),"mesure"],"|",["⛶",t("Zoom sur tout"),()=>zoomTout()],["🗑",t("Supprimer la sélection"),()=>supprimerSelection()]]},
+ {id:"topo",nom:"Topographie",b:[["📋",t("Points"),()=>ouvrirPoints()],["▱",t("Surfaces et bornage"),()=>ouvrirSurfaces()],["📐",t("Levé au décamètre"),()=>ouvrirDecametre()],["∠",t("Calculs topographiques"),()=>ouvrirCalculs()],["✂",t("Découper une surface"),()=>ouvrirDecoupe()],["▦",t("Plan de lotissement"),()=>ouvrirLotissement()],["🏠",t("Implanter un bâtiment"),()=>ouvrirBatiment()],["📈",t("Profils"),()=>ouvrirProfil()],["⛰",t("Cubatures"),()=>ouvrirCubature()],["🛰",t("Relever au GPS"),()=>ouvrirGPS()],["🎯",t("Guidage d'implantation"),()=>ouvrirGuidage()]]},
+ {id:"claude",nom:"Claude",b:[["✦",t("Assistant Claude : lire un document et remplir les données"),()=>ouvrirClaude()]]},
+ {id:"recherche",nom:"Recherche",rech:true}];
+function tbDefaut(){return{menu:{dock:"top",vis:true},fichier:{dock:"top",vis:true},dessin:{dock:"top",vis:true},topo:{dock:"top",vis:true},recherche:{dock:"top",vis:true},claude:{dock:"top",vis:true}}}
+let TBS=Object.assign(tbDefaut(),LS.get("tt_tb",{}));
+function saveTB(){LS.set("tt_tb",TBS)}
+const TBEL={};
+function creerBarres(){
+  const mb=document.createElement("div");TBEL.menu=mb;mb.className="menubar";mb.id="tb_menu";mb.innerHTML=`<span class="grip" title="${t("Déplacer la barre de menus")}">⋮⋮</span><span class="titre">TASSO'<b>Topo</b></span><div class="menus" id="menusZone"></div>`;rendreDeplacable(mb,"menu");
+  TB_DEF.forEach(d=>{const e=document.createElement("div");TBEL[d.id]=e;e.className="tb";e.id="tb_"+d.id;let h=`<span class="grip" title="${t("Déplacer la barre")}">⋮⋮</span><span class="tbn">${esc(t(d.nom))}</span>`;
+    if(d.rech)h+=champPt("rechTB",t("Chercher un point…"));else d.b.forEach((b,i)=>{h+=b==="|"?'<span class="tbsep"></span>':`<button class="ico" data-i="${i}" ${b[3]?`data-mode="${b[3]}"`:""} title="${esc(b[1])}">${b[0]}</button>`});
+    h+=`<button class="ico x" data-x="1" title="${t("Fermer la barre")}">✕</button>`;e.innerHTML=h;
+    e.addEventListener("click",ev=>{const b=ev.target.closest("button.ico");if(!b)return;if(b.dataset.x){TBS[d.id].vis=false;saveTB();placerBarres();buildMenus();toast(t("Barre fermée : rouvrez-la dans Affichage › Barres d'outils"));return}const def=d.b[+b.dataset.i];def&&def[2]()});
+    if(d.rech)rechPoints($(".rech",e),p=>{ETAT.sel.pt=p.id;VUE.cx=p.x;VUE.cy=p.y;if(VUE.s<2)VUE.s=4;render();status(p.n+" : E "+fm(p.x)+" N "+fm(p.y))});
+    rendreDeplacable(e,d.id)});
+  placerBarres()}
+function placerBarres(){const docks={top:$("#dockTop"),bottom:$("#dockBottom"),left:$("#dockLeft"),right:$("#dockRight")};
+  const mb=TBEL.menu;if(TBS.menu.dock==="bottom")docks.bottom.appendChild(mb);else docks.top.prepend(mb);mb.classList.remove("flottant");mb.style.left=mb.style.top="";
+  TB_DEF.forEach(d=>{const e=TBEL[d.id],s=TBS[d.id]||(TBS[d.id]={dock:"top",vis:true});e.style.display=s.vis?"":"none";if(s.dock==="float"){document.body.appendChild(e);e.classList.add("flottant");e.style.left=(s.x||100)+"px";e.style.top=(s.y||100)+"px"}else{e.classList.remove("flottant");e.style.left=e.style.top="";(docks[s.dock]||docks.top).appendChild(e)}});
+  ["top","bottom"].forEach(k=>{const dk=docks[k];const tbs=$$(".tb",dk);if(tbs.length){let row=dk.querySelector(".tbrow");if(!row){row=document.createElement("div");row.className="tbrow";row.style.cssText="display:flex;flex-wrap:wrap;align-items:center"}tbs.forEach(x=>row.appendChild(x));k==="top"?dk.appendChild(row):dk.prepend(row)}});
+  setTimeout(resizePlan,0)}
+function rendreDeplacable(el,id){const grip=$(".grip",el);grip.addEventListener("pointerdown",e=>{e.preventDefault();const r=el.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;const fant=el.cloneNode(true);fant.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;opacity:.75;z-index:400;pointer-events:none;width:${r.width}px`;document.body.appendChild(fant);
+    const zone=(x,y)=>x<70?"left":x>innerWidth-70?"right":y<90?"top":y>innerHeight-90?"bottom":"float";
+    const mv=ev=>{fant.style.left=ev.clientX-ox+"px";fant.style.top=ev.clientY-oy+"px";$$(".dock").forEach(d=>d.classList.remove("dropzone"));const z=zone(ev.clientX,ev.clientY);const dk={top:"#dockTop",bottom:"#dockBottom",left:"#dockLeft",right:"#dockRight"}[id==="menu"&&(z==="left"||z==="right"||z==="float")?(ev.clientY>innerHeight/2?"bottom":"top"):z];if(dk)$(dk).classList.add("dropzone")};
+    const up=ev=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);fant.remove();$$(".dock").forEach(d=>d.classList.remove("dropzone"));let z=zone(ev.clientX,ev.clientY);if(id==="menu"){TBS.menu.dock=ev.clientY>innerHeight/2?"bottom":"top"}else{TBS[id].dock=z;if(z==="float"){TBS[id].x=Math.max(0,ev.clientX-ox);TBS[id].y=Math.max(0,ev.clientY-oy)}}saveTB();placerBarres()};
+    addEventListener("pointermove",mv);addEventListener("pointerup",up)})}
+/* =====================================================================
+   FERMETURE : confirmation (fenêtres ouvertes, modifications, opérations)
+   ===================================================================== */
+async function demanderFermeture(){const ouvertes=Object.values(WINS),modif=ouvertes.filter(W=>W.dirty).map(W=>W.titre);if(ETAT.dirty)modif.unshift(t("Projet")+" « "+P.nom+" »");
+  const doitDemander=modif.length||(PREF.confirmFermeture&&(ouvertes.length||ETAT.operation));if(!doitDemander)return"quit";
+  let h="";if(ouvertes.length)h+=`<p><b>${ouvertes.length}</b> ${ouvertes.length>1?t("fenêtres ouvertes"):t("fenêtre ouverte")} : ${ouvertes.map(W=>esc(W.titre)).join(", ")}</p>`;if(modif.length)h+=`<p>${t("Modifications non enregistrées dans :")} <b>${modif.map(esc).join(", ")}</b></p>`;if(ETAT.operation)h+=`<p>${t("Opération en cours :")} ${esc(ETAT.operation)}</p>`;
+  return dialogue({titre:t("Fermer")+" "+APP.nom+" ?",html:h,boutons:[{t:t("Enregistrer et fermer"),v:"save",c:"pri"},{t:t("Fermer sans enregistrer"),v:"quit",c:"dan"},{t:t("Annuler"),v:null,focus:true}]})}
+async function quitter(){const r=await demanderFermeture();if(!r)return;if(r==="save"){for(const W of Object.values(WINS))if(W.dirty&&W.save&&W.save()===false)return;if(!enregistrer())return}
+  if(r==="quit"&&ETAT.dirty){/* on garde le brouillon (sécurité coupure) mais l'application se ferme */}
+  Object.keys(WINS).forEach(id=>fermerFenetre(id,true));ETAT.ferme=true;try{window.close()}catch(e){}setTimeout(()=>{$("#ferme").style.display="flex"},150)}
+addEventListener("beforeunload",e=>{if(ETAT.ferme)return;const modif=ETAT.dirty||Object.values(WINS).some(W=>W.dirty);if(modif||(PREF.confirmFermeture&&(Object.keys(WINS).length||ETAT.operation))){e.preventDefault();e.returnValue=""}});
+/* bouton Retour d'Android : ferme d'abord la fenêtre du dessus, puis demande pour l'application */
+history.pushState({tt:1},"");addEventListener("popstate",async()=>{const ws=Object.values(WINS).filter(W=>!W.el.classList.contains("min")).sort((a,b)=>+b.el.style.zIndex-+a.el.style.zIndex);if(ws.length){await fermerFenetre(ws[0].id);history.pushState({tt:1},"");return}history.pushState({tt:1},"");quitter()});
+addEventListener("keydown",e=>{if(e.target.matches("input,textarea,select")&&!e.ctrlKey)return;const k=e.key.toLowerCase();if(e.ctrlKey){const m={s:enregistrer,o:ouvrirProjets,n:nouveau,p:ouvrirImpression,q:quitter,z:annuler,y:retablir}[k];if(m){e.preventDefault();m()}}else if(k==="delete")supprimerSelection();else if(k==="f1"){e.preventDefault();ouvrirManuel()}else if(k==="escape")setMode("select")});
+/* =====================================================================
+   PROJETS, PARAMÈTRES, SAUVEGARDES
+   ===================================================================== */
+async function siModifie(){if(!ETAT.dirty)return true;const r=await dialogue({titre:t("Le projet en cours n'est pas enregistré"),html:`<p>${t("Modifications non enregistrées dans :")} <b>${esc(P.nom)}</b></p>`,boutons:[{t:t("Enregistrer"),v:"save",c:"pri"},{t:t("Ne pas enregistrer"),v:"no",c:"dan"},{t:t("Annuler"),v:null,focus:true}]});if(!r)return false;if(r==="save")return enregistrer();return true}
+function chargerProjet(p){P=Object.assign(nouveauProjet(),p);ETAT.undo=[];ETAT.redo=[];ETAT.sel={pt:null,parc:null};ETAT.tin=null;setDirty(false);LS.set("tt_courant",P.id);refreshWins();zoomTout();majStatus()}
+async function nouveau(){if(!await siModifie())return;chargerProjet(nouveauProjet());ouvrirParametres()}
+async function enregistrerSous(){const n=prompt(t("Nom du nouveau projet :"),P.nom+" (copie)");if(!n)return;P=JSON.parse(JSON.stringify(P));P.id=uid();P.nom=n;enregistrer();refreshWins()}
+function ouvrirProjets(){ouvrirFenetre("projets",t("Ouvrir un projet"),(c,W)=>{W.refresh=()=>{const all=Object.values(projets()).sort((a,b)=>(b.modifie||"").localeCompare(a.modifie||""));c.innerHTML=all.length?`<table class="t"><thead><tr><th>${t("Projet")}</th><th>${t("Lieu")}</th><th>${t("Points")}</th><th>${t("Modifié")}</th><th></th></tr></thead><tbody>${all.map(p=>`<tr><td><b>${esc(p.nom)}</b>${p.id===P.id?" ●":""}</td><td>${esc(p.lieu||"")}</td><td>${p.pts.length}</td><td>${new Date(p.modifie).toLocaleString("fr-FR")}</td><td><button data-o="${p.id}">${t("Ouvrir")}</button> <button data-d="${p.id}">🗑</button></td></tr>`).join("")}</tbody></table>`:`<p class="note">${t("Aucun projet enregistré pour l'instant.")}</p>`;
+  $$("[data-o]",c).forEach(b=>b.onclick=async()=>{if(!await siModifie())return;chargerProjet(projets()[b.dataset.o]);fermerFenetre("projets",true);toast(t("Projet ouvert"))});
+  $$("[data-d]",c).forEach(b=>b.onclick=async()=>{const all=projets(),p=all[b.dataset.d];if(await confirmer(t("Supprimer le projet ?"),`<p>${t("Le projet")} <b>${esc(p.nom)}</b> ${t("sera supprimé de cet appareil. Cette action est définitive.")}</p>`,t("Supprimer"),true)){delete all[p.id];LS.set("tt_projets",all);W.refresh()}})};W.refresh()},{w:640,h:380})}
+function ouvrirParametres(){ouvrirFenetre("param",t("Paramètres du projet"),(c,W)=>{W.refresh=()=>{if(W.dirty)return;c.innerHTML=`<div class="grid2">
+  <label>${t("Nom du projet")}<input id="pa_nom" value="${esc(P.nom)}"></label><label>${t("Lieu (ville, quartier)")}<input id="pa_lieu" value="${esc(P.lieu)}"></label>
+  <label>${t("Client / propriétaire")}<input id="pa_client" value="${esc(P.client)}"></label><label>${t("Opérateur / géomètre")}<input id="pa_op" value="${esc(P.operateur)}"></label>
+  <label>${t("Zone UTM")}<select id="pa_zone"><option value="32"${P.zone==32?" selected":""}>32 (${t("ouest de 12° E : Douala, Yaoundé, Bafoussam…")})</option><option value="33"${P.zone==33?" selected":""}>33 (${t("est de 12° E : Bertoua, Garoua…")})</option>${[28,29,30,31,34,35,36,37].map(z=>`<option${P.zone==z?" selected":""}>${z}</option>`).join("")}</select></label>
+  <label>${t("Hémisphère")}<select id="pa_hemi"><option value="N">${t("Nord")}</option><option value="S"${P.hemi==="S"?" selected":""}>${t("Sud")}</option></select></label>
+  <label>${t("Unité d'angle")}<select id="pa_ang"><option value="gr">${t("Grades (gon)")}</option><option value="deg"${P.angle==="deg"?" selected":""}>${t("Degrés")}</option></select></label>
+  <label>${t("Décimales affichées")}<select id="pa_dec">${[2,3,4].map(d=>`<option${P.dec==d?" selected":""}>${d}</option>`).join("")}</select></label>
+  <label>${t("Préfixe des nouveaux points")}<input id="pa_pref" value="${esc(P.prefixe)}"></label></div>
+  <p class="note">${t("Système : WGS84, projection UTM. Les coordonnées E (X) et N (Y) sont en mètres.")}</p><div class="row"><button class="pri" id="pa_ok">${t("Appliquer")}</button></div>`;
+  $("#pa_ok",c).onclick=()=>W.save()};
+  W.save=()=>{const g=id=>$("#"+id,c).value;commit(()=>{P.nom=g("pa_nom")||t("Projet sans nom");P.lieu=g("pa_lieu");P.client=g("pa_client");P.operateur=g("pa_op");P.zone=+g("pa_zone");P.hemi=g("pa_hemi");P.angle=g("pa_ang");P.dec=+g("pa_dec");P.prefixe=g("pa_pref")||"P"},t("Paramètres appliqués"));W.dirty=false;majTitre(W);return true};W.refresh()},{w:560,h:420,suivi:true})}
+async function exporterSauvegarde(){ETAT.operation=t("export de la sauvegarde");try{const res=await DB.all("ressources").catch(()=>[]);const s={app:APP.nom,version:APP.version,date:new Date().toISOString(),projets:projets(),courant:P,brouillonModifie:ETAT.dirty,pref:PREF,barres:TBS,ressources:res};telecharger("TASSO-Topo_sauvegarde_"+new Date().toISOString().slice(0,10)+".json",JSON.stringify(s),"application/json");toast(t("Sauvegarde exportée"))}finally{ETAT.operation=null}}
+async function importerSauvegarde(){const f=await choisirFichier(".json,application/json");if(!f)return;let s;try{s=JSON.parse(f.data);if(!s.projets)throw 0}catch(e){return toast(t("Ce fichier n'est pas une sauvegarde TASSO' Topo."))}
+  if(!await confirmer(t("Importer la sauvegarde ?"),`<p>${Object.keys(s.projets).length} ${t("projet(s) trouvés, datés du")} ${new Date(s.date).toLocaleString("fr-FR")}.</p><p>${t("Les projets de même identifiant seront remplacés ; les autres sont conservés.")}</p>`,t("Importer")))return;
+  if(!await siModifie())return;const all=Object.assign(projets(),s.projets);LS.set("tt_projets",all);for(const r of s.ressources||[])await DB.put("ressources",r).catch(()=>{});await chargerLogo();if(s.courant)chargerProjet(s.courant);toast(t("Sauvegarde importée"))}
+/* =====================================================================
+   POINTS : liste, saisie, import / export
+   ===================================================================== */
+function ouvrirPoints(){ouvrirFenetre("points",t("Points"),(c,W)=>{let edit=null,filtre="";
+  c.innerHTML=`<div class="row">${champPt("pf_rech",t("Chercher un point…"))}<button id="pf_new">＋ ${t("Nouveau point")}</button><button id="pf_imp">${t("Importer…")}</button><button id="pf_exp">${t("Exporter CSV")}</button></div>
+  <div class="res" id="pf_form" data-suivi="1"></div><div id="pf_liste"></div>`;
+  rechPoints($(".pf_rech",c),p=>{ETAT.sel.pt=p.id;VUE.cx=p.x;VUE.cy=p.y;edit=p.id;render();W.refresh()},{});
+  $(".pf_rech input",c).addEventListener("input",e=>{filtre=e.target.value;liste()});$(".pf_rech .vider",c).addEventListener("click",()=>{filtre="";liste()});
+  $("#pf_new",c).onclick=()=>{edit=null;ETAT.sel.pt=null;form();$("#pf_n",c).focus()};$("#pf_imp",c).onclick=importerPoints;$("#pf_exp",c).onclick=exporterCSV;
+  function form(){const p=edit?ptById(edit):null;$("#pf_form",c).innerHTML=`<div class="grid2"><label>${t("Nom")}<input id="pf_n" value="${esc(p?p.n:prochainNom())}"></label><label>X (E)<input id="pf_x" inputmode="decimal" value="${p?p.x:""}"></label><label>Y (N)<input id="pf_y" inputmode="decimal" value="${p?p.y:""}"></label><label>Z (${t("altitude")})<input id="pf_z" inputmode="decimal" value="${p&&p.z!=null?p.z:""}"></label><label>${t("Code / nature")}<input id="pf_c" value="${esc(p?p.c:"")}" placeholder="${t("borne, angle bâti…")}"></label></div>
+    <div class="row"><button class="pri" id="pf_ok">${p?t("Enregistrer le point"):t("Ajouter le point")}</button>${p?`<button class="dan" id="pf_del">${t("Supprimer")}</button>`:""}</div>`;
+    $("#pf_ok",c).onclick=()=>W.save();if(p)$("#pf_del",c).onclick=()=>supprimerPoint(p.id)}
+  W.save=()=>{const n=$("#pf_n",c).value.trim(),x=num($("#pf_x",c).value),y=num($("#pf_y",c).value),zz=$("#pf_z",c).value.trim(),z=zz===""?null:num(zz),cc=$("#pf_c",c).value.trim();if(!n||isNaN(x)||isNaN(y)||(zz!==""&&isNaN(z))){toast(t("Renseignez au moins un nom et des coordonnées X et Y valides."));return false}const dbl=P.pts.find(q=>q.n.toLowerCase()===n.toLowerCase()&&q.id!==edit);if(dbl){toast(t("Ce nom existe déjà : ")+n);return false}
+    commit(()=>{if(edit){const p=ptById(edit);Object.assign(p,{n,x,y,z,c:cc})}else{const p=ajouterPoint(x,y,z,n,cc);edit=p.id;ETAT.sel.pt=p.id}},t("Point enregistré"));W.dirty=false;majTitre(W);form();return true};
+  function liste(){let pts=P.pts;if(sansAccent(filtre).trim()){const r=classer(P.pts,filtre,p=>p.n,p=>p.c);pts=[...r.vrais,...r.approx]}
+    $("#pf_liste",c).innerHTML=`<table class="t"><thead><tr><th>${t("Nom")}</th><th>X (E)</th><th>Y (N)</th><th>Z</th><th>${t("Code")}</th></tr></thead><tbody>${pts.map(p=>`<tr data-id="${p.id}" class="${p.id===ETAT.sel.pt?"sel":""}"><td>${esc(p.n)}</td><td>${fm(p.x)}</td><td>${fm(p.y)}</td><td>${p.z!=null?fm(p.z):""}</td><td>${esc(p.c)}</td></tr>`).join("")}</tbody></table><p class="note">${P.pts.length} ${t("points")}</p>`;
+    $$("tbody tr",c).forEach(r=>r.onclick=()=>{edit=r.dataset.id;ETAT.sel.pt=edit;const p=ptById(edit);if(p){VUE.cx=p.x;VUE.cy=p.y}render();W.dirty=false;majTitre(W);form();liste()})}
+  W.refresh=()=>{if(!W.dirty){if(ETAT.sel.pt&&ptById(ETAT.sel.pt))edit=ETAT.sel.pt;else if(edit&&!ptById(edit))edit=null;form()}liste()};W.refresh()},{w:620,h:560,suivi:true})}
+async function supprimerPoint(id){const p=ptById(id);if(!p)return;const usage=P.parc.filter(q=>q.ids.includes(id)).map(q=>q.n).concat(P.lignes.filter(l=>l.ids.includes(id)).map(l=>l.n||t("ligne")));if(usage.length)return dialogue({titre:t("Suppression impossible"),html:`<p>${t("Le point")} <b>${esc(p.n)}</b> ${t("est utilisé par :")} ${usage.map(esc).join(", ")}.</p><p>${t("Supprimez d'abord ces éléments.")}</p>`,boutons:[{t:"OK",v:1,focus:true}]});
+  if(await confirmer(t("Supprimer le point ?"),`<p><b>${esc(p.n)}</b> (E ${fm(p.x)}, N ${fm(p.y)})</p>`,t("Supprimer"),true))commit(()=>{P.pts=P.pts.filter(q=>q.id!==id);if(ETAT.sel.pt===id)ETAT.sel.pt=null},t("Point supprimé"))}
+async function supprimerSelection(){if(ETAT.sel.parc){const q=parcById(ETAT.sel.parc);if(q&&await confirmer(t("Supprimer")+" « "+q.n+" » ?",`<p>${t("Les points (bornes) sont conservés.")}</p>`,t("Supprimer"),true))commit(()=>{P.parc=P.parc.filter(x=>x.id!==q.id);ETAT.sel.parc=null},t("Élément supprimé"))}else if(ETAT.sel.pt)supprimerPoint(ETAT.sel.pt);else toast(t("Rien n'est sélectionné."))}
+var importerPoints;
+/* la boîte de dialogue est retirée avant lecture : on mémorise les choix à la volée */
+document.addEventListener("change",e=>{if(e.target.id==="im_ord")importerPoints.ord=e.target.value;if(e.target.id==="im_dbl")importerPoints.dbl=e.target.value},true);
+importerPoints=async function(){const f=await choisirFichier(".csv,.txt,.xyz,.dat,text/*");if(!f)return;const lignes=f.data.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(!lignes.length)return toast(t("Fichier vide"));
+  const sep=[";","\t",","," "].find(s=>lignes.slice(0,5).every(l=>(s===" "?l.split(/\s+/):l.split(s)).length>=3))||";";
+  const cellules=lignes.map(l=>(sep===" "?l.split(/\s+/):l.split(sep)).map(x=>x.trim().replace(/^"|"$/g,"")));const entete=cellules[0].filter(x=>isNaN(num(x))).length>=2;const data=cellules.slice(entete?1:0);
+  importerPoints.ord="nxyzc";importerPoints.dbl="ren";
+  const r=await dialogue({titre:t("Importer des points"),html:`<p>${data.length} ${t("lignes")} · ${t("séparateur")} « ${sep==="\t"?"tab":sep==" "?"espace":sep} »${entete?" · "+t("ligne d'en-tête ignorée"):""}</p><p class="note">${data.slice(0,3).map(r=>esc(r.join(" | "))).join("<br>")}</p>
+    <div class="grid2"><label>${t("Ordre des colonnes")}<select id="im_ord"><option value="nxyzc">${t("Nom, X, Y, Z, Code")}</option><option value="nyxzc">${t("Nom, Y, X, Z, Code")}</option><option value="xyzn">${t("X, Y, Z, Nom")}</option><option value="nllzc">${t("Nom, Latitude, Longitude, Altitude (WGS84)")}</option></select></label>
+    <label>${t("Si un nom existe déjà")}<select id="im_dbl"><option value="ren">${t("Renommer le nouveau")}</option><option value="maj">${t("Mettre à jour le point existant")}</option></select></label></div>`,boutons:[{t:t("Annuler"),v:null,focus:true},{t:t("Importer"),v:"ok",c:"pri"}]});
+  if(!r)return;const ord=importerPoints.ord,dbl=importerPoints.dbl;let n=0,err=0;ETAT.operation=t("import de points");
+  try{commit(()=>{data.forEach(c=>{let nom,x,y,z,code;if(ord==="nxyzc"){[nom,x,y,z,code]=c}else if(ord==="nyxzc"){[nom,y,x,z,code]=c}else if(ord==="xyzn"){[x,y,z,nom]=c}else{let la,lo;[nom,la,lo,z,code]=c;const u=UTM.versUTM(parseDMS(la),parseDMS(lo),P.zone);x=u.x;y=u.y}
+      x=num(x);y=num(y);z=(z===undefined||z==="")?null:num(z);if(isNaN(x)||isNaN(y)){err++;return}if(z!=null&&isNaN(z))z=null;nom=(nom||"").trim()||prochainNom();const ex=ptByName(nom);
+      if(ex&&dbl==="maj"){Object.assign(ex,{x,y,z,c:code||ex.c})}else{if(ex)nom=nom+"_"+(P.pts.filter(p=>p.n.startsWith(nom+"_")).length+1);ajouterPoint(x,y,z,nom,code||"")}n++})},n+" "+t("points importés"))}finally{ETAT.operation=null}
+  toast(n+" "+t("points importés")+(err?" · "+err+" "+t("lignes ignorées"):""));zoomTout()};
+function exporterCSV(){const s=PREF.csvSep,d=PREF.csvDec,f=v=>v==null?"":String((+v).toFixed(4)).replace(".",d);const txt="Nom"+s+"X"+s+"Y"+s+"Z"+s+"Code\r\n"+P.pts.map(p=>[p.n,f(p.x),f(p.y),f(p.z),p.c].join(s)).join("\r\n");telecharger(nomFichier("points","csv"),"\ufeff"+txt,"text/csv")}
+const nomFichier=(q,ext)=>"TASSO-Topo_"+(P.nom||"projet").replace(/[^\w\-]+/g,"_")+"_"+q+"."+ext;
+/* =====================================================================
+   SURFACES ET BORNAGE
+   ===================================================================== */
+function ouvrirSurfaces(){ouvrirFenetre("surfaces",t("Surfaces et bornage"),(c,W)=>{W.refresh=()=>{const qs=P.parc;const sel=parcById(ETAT.sel.parc)||qs[0];
+  c.innerHTML=`<div class="row"><select id="su_sel">${qs.map(q=>`<option value="${q.id}"${sel&&q.id===sel.id?" selected":""}>${esc(q.n)} (${t(q.type)})</option>`).join("")||`<option>${t("(aucune surface)")}</option>`}</select><button id="su_tr">⬠ ${t("Tracer sur le plan")}</button></div>
+  <div class="row"><input id="su_liste" placeholder="${t("ou noms des bornes dans l'ordre : B1, B2, B3…")}" style="flex:1"><button id="su_cr">${t("Créer")}</button></div><div id="su_res"></div>`;
+  $("#su_tr",c).onclick=()=>setMode("parcelle");$("#su_cr",c).onclick=()=>{const noms=$("#su_liste",c).value.split(/[,;\s]+/).filter(Boolean);const pts=noms.map(ptByName);const ko=noms.filter((n,i)=>!pts[i]);if(ko.length)return toast(t("Point introuvable : ")+ko.join(", "));if(pts.length<3)return toast(t("Il faut au moins 3 points."));commit(()=>{const q={id:uid(),n:"Parcelle "+(P.parc.length+1),type:"parcelle",ids:pts.map(p=>p.id)};P.parc.push(q);ETAT.sel.parc=q.id},t("Parcelle créée"))};
+  $("#su_sel",c).onchange=e=>{ETAT.sel.parc=e.target.value;render();W.refresh()};
+  if(!sel)return;const pts=polyOf(sel),A=G.aire(pts);
+  $("#su_res",c).innerHTML=`<div class="res"><div class="row"><label>${t("Nom")}</label><input id="su_nom" value="${esc(sel.n)}"><button id="su_ren">${t("Renommer")}</button></div>
+   <div>${t("Surface")} : <b>${fS(A)}</b></div><div>${t("Périmètre")} : <b>${fm(G.perim(pts))} m</b> · ${pts.length} ${t("sommets")}</div></div>
+   <table class="t"><thead><tr><th>${t("Borne")}</th><th>X (E)</th><th>Y (N)</th><th>${t("Côté")}</th><th>${t("Distance")} (m)</th><th>${t("Gisement")}</th></tr></thead><tbody>${pts.map((p,i)=>{const s=pts[(i+1)%pts.length];return`<tr><td>${esc(p.n)}</td><td>${fm(p.x)}</td><td>${fm(p.y)}</td><td>${esc(p.n)}→${esc(s.n)}</td><td>${fm(G.d(p,s))}</td><td>${fA(G.gis(p,s))}</td></tr>`}).join("")}</tbody></table>
+   <div class="row"><button id="su_zoom">⛶ ${t("Voir sur le plan")}</button><button id="su_imp">🖨 ${t("Imprimer le plan de bornage")}</button><button class="dan" id="su_del">🗑 ${t("Supprimer")}</button></div>`;
+  $("#su_ren",c).onclick=()=>{const n=$("#su_nom",c).value.trim();if(n)commit(()=>{sel.n=n},t("Renommé"))};$("#su_zoom",c).onclick=()=>zoomTout(pts);$("#su_imp",c).onclick=()=>{ETAT.sel.parc=sel.id;ouvrirImpression(sel.id)};$("#su_del",c).onclick=()=>{ETAT.sel.parc=sel.id;supprimerSelection()}};W.refresh()},{w:640,h:520})}
+/* =====================================================================
+   CALCULS TOPOGRAPHIQUES (gisement, rayonnement, intersection, polygonale, implantation)
+   ===================================================================== */
+function ouvrirCalculs(onglet){const W=ouvrirFenetre("calculs",t("Calculs topographiques"),(c,W)=>{
+  c.innerHTML=`<div class="tabs">${[["gis",t("Gisement et distance")],["ray",t("Rayonnement")],["int",t("Intersection")],["poly",t("Cheminement")],["impl",t("Implantation (station)")]].map(([k,l])=>`<button data-tab="${k}">${l}</button>`).join("")}</div><div id="ca_c"></div>`;
+  $$("[data-tab]",c).forEach(b=>b.onclick=()=>montrer(b.dataset.tab));
+  function montrer(k){$$("[data-tab]",c).forEach(b=>b.classList.toggle("on",b.dataset.tab===k));const z=$("#ca_c",c);W.tab=k;const u=AU().n;
+   if(k==="gis"){z.innerHTML=`<div class="row"><label>${t("De")}</label>${champPt("g_a")}</div><div class="row"><label>${t("Vers")}</label>${champPt("g_b")}</div><button class="pri" id="g_ok">${t("Calculer")}</button><div id="g_r"></div>`;
+     $("#g_ok",z).onclick=()=>essai(()=>{const a=lirePt(z,"g_a"),b=lirePt(z,"g_b"),dz=(a.z!=null&&b.z!=null)?b.z-a.z:null,dh=G.d(a,b);$("#g_r",z).innerHTML=`<div class="res">${t("Distance horizontale")} : <b>${fm(dh)} m</b><br>${t("Gisement")} ${esc(a.n)}→${esc(b.n)} : <b>${fA(G.gis(a,b))}</b><br>${t("Gisement inverse")} : ${fA(G.gis(b,a))}<br>ΔE = ${fm(b.x-a.x)} · ΔN = ${fm(b.y-a.y)}${dz!=null?`<br>${t("Dénivelée")} : ${fm(dz)} m · ${t("pente")} ${(dz/dh*100).toFixed(2)} % · ${t("distance suivant la pente")} ${fm(Math.hypot(dh,dz))} m`:""}</div>`})}
+   else if(k==="ray"){z.innerHTML=`<p class="note">${t("Station sur un point connu, visée de référence sur un autre point connu, angle horizontal lu dans le sens des aiguilles d'une montre depuis la référence.")}</p><div class="row"><label>${t("Station")}</label>${champPt("r_s")}</div><div class="row"><label>${t("Référence")}</label>${champPt("r_r")}</div>
+     <div class="grid2"><label>${t("Angle horizontal")} (${u})<input id="r_a" inputmode="decimal"></label><label>${t("Distance horizontale")} (m)<input id="r_d" inputmode="decimal"></label><label>${t("Dénivelée")} (m, ${t("facultatif")})<input id="r_dz" inputmode="decimal"></label><label>${t("Nom du nouveau point")}<input id="r_n" value="${prochainNom()}"></label></div>
+     <div class="row"><button class="pri" id="r_ok">${t("Calculer et créer le point")}</button></div><div id="r_r2"></div>`;
+     $("#r_ok",z).onclick=()=>essai(()=>{const s=lirePt(z,"r_s"),r=lirePt(z,"r_r"),a=angIn($("#r_a",z).value),d=num($("#r_d",z).value),dz=num($("#r_dz",z).value);if(isNaN(a)||isNaN(d))throw new Error(t("Angle et distance obligatoires."));const g=G.gis(s,r)+a,x=s.x+d*Math.sin(g),y=s.y+d*Math.cos(g),zz=(!isNaN(dz)&&s.z!=null)?s.z+dz:null;let p;commit(()=>{p=ajouterPoint(x,y,zz,$("#r_n",z).value.trim()||prochainNom(),"rayonné");ETAT.sel.pt=p.id},t("Point rayonné créé"));$("#r_r2",z).innerHTML=`<div class="res"><b>${esc(p.n)}</b> : E ${fm(x)} · N ${fm(y)}${zz!=null?" · Z "+fm(zz):""}<br>${t("Gisement de la visée")} : ${fA(g)}</div>`;$("#r_n",z).value=prochainNom()})}
+   else if(k==="int"){z.innerHTML=`<p class="note">${t("Intersection : depuis deux points connus A et B, on vise le point cherché. Donnez les angles lus depuis une référence (ou directement les gisements si la référence est laissée vide).")}</p>
+     <div class="row"><label>A</label>${champPt("i_a")}<label style="min-width:0">${t("réf.")}</label>${champPt("i_ra",t("facultatif"))}<input id="i_ga" placeholder="${t("angle")} (${u})" inputmode="decimal" style="width:110px"></div>
+     <div class="row"><label>B</label>${champPt("i_b")}<label style="min-width:0">${t("réf.")}</label>${champPt("i_rb",t("facultatif"))}<input id="i_gb" placeholder="${t("angle")} (${u})" inputmode="decimal" style="width:110px"></div>
+     <div class="row"><label>${t("Nom du point")}</label><input id="i_n" value="${prochainNom()}"><button class="pri" id="i_ok">${t("Calculer et créer")}</button></div><div id="i_r"></div>`;
+     $("#i_ok",z).onclick=()=>essai(()=>{const A=lirePt(z,"i_a"),B=lirePt(z,"i_b");const gA=($(".i_ra input",z).value.trim()?G.gis(A,lirePt(z,"i_ra")):0)+angIn($("#i_ga",z).value),gB=($(".i_rb input",z).value.trim()?G.gis(B,lirePt(z,"i_rb")):0)+angIn($("#i_gb",z).value);if(isNaN(gA)||isNaN(gB))throw new Error(t("Angles obligatoires."));
+       const da={x:Math.sin(gA),y:Math.cos(gA)},db={x:Math.sin(gB),y:Math.cos(gB)},den=da.x*db.y-da.y*db.x;if(Math.abs(den)<1e-9)throw new Error(t("Visées parallèles : intersection impossible."));const k=((B.x-A.x)*db.y-(B.y-A.y)*db.x)/den,x=A.x+k*da.x,y=A.y+k*da.y;
+       const angle=Math.abs(((gB-gA)*AU().f%AU().tour+AU().tour)%AU().tour);let p;commit(()=>{p=ajouterPoint(x,y,null,$("#i_n",z).value.trim()||prochainNom(),"intersection");ETAT.sel.pt=p.id},t("Point d'intersection créé"));
+       $("#i_r",z).innerHTML=`<div class="res"><b>${esc(p.n)}</b> : E ${fm(x)} · N ${fm(y)}<br>${t("Distances")} : A→P ${fm(G.d(A,p))} m · B→P ${fm(G.d(B,p))} m<br>${t("Angle d'intersection")} : ${angle.toFixed(2)} ${AU().n} ${angle*(P.angle==="gr"?0.9:1)<25||angle*(P.angle==="gr"?0.9:1)>155?'<span class="ko">('+t("intersection rasante : précision faible")+")</span>":""}</div>`;$("#i_n",z).value=prochainNom()})}
+   else if(k==="poly"){polygonale(z)}
+   else if(k==="impl"){z.innerHTML=`<p class="note">${t("Calcule, depuis une station et une référence connues, l'angle à afficher sur l'appareil et la distance à mesurer pour chaque point à implanter.")}</p><div class="row"><label>${t("Station")}</label>${champPt("m_s")}</div><div class="row"><label>${t("Référence")}</label>${champPt("m_r")}</div>
+     <div class="row"><label>${t("Points à implanter")}</label><input id="m_l" style="flex:1" placeholder="${t("noms séparés par des virgules")}"><button id="m_sel">${t("Sommets de la sélection")}</button></div><button class="pri" id="m_ok">${t("Calculer")}</button><div id="m_r"></div>`;
+     $("#m_sel",z).onclick=()=>{const q=parcById(ETAT.sel.parc);if(!q)return toast(t("Sélectionnez d'abord une parcelle ou un bâtiment sur le plan."));$("#m_l",z).value=polyOf(q).map(p=>p.n).join(", ")};
+     $("#m_ok",z).onclick=()=>essai(()=>{const s=lirePt(z,"m_s"),r=lirePt(z,"m_r"),g0=G.gis(s,r);const noms=$("#m_l",z).value.split(/[,;]+/).map(x=>x.trim()).filter(Boolean);if(!noms.length)throw new Error(t("Indiquez les points à implanter."));const rows=noms.map(n=>{const p=ptByName(n);if(!p)throw new Error(t("Point introuvable : ")+n);return[p.n,fA(G.gis(s,p)-g0),fm(G.d(s,p)),fA(G.gis(s,p))]});
+       $("#m_r",z).innerHTML=`<table class="t"><thead><tr><th>${t("Point")}</th><th>${t("Angle à afficher")}</th><th>${t("Distance")} (m)</th><th>${t("Gisement")}</th></tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="note">${t("Station")} ${esc(s.n)}, ${t("référence")} ${esc(r.n)} ${t("affichée à 0")}. ${t("Angles dans le sens des aiguilles d'une montre.")}</p><button id="m_csv">${t("Exporter ce tableau (CSV)")}</button>`;
+       $("#m_csv",z).onclick=()=>telecharger(nomFichier("implantation_"+s.n,"csv"),"\ufeffPoint;Angle;Distance;Gisement\r\n"+rows.map(r=>r.join(";")).join("\r\n"),"text/csv")})}
+   activerChamps(z)}
+  W.montrer=montrer;montrer(onglet||"gis")},{w:640,h:560});if(onglet&&W.montrer)W.montrer(onglet)}
+function essai(f){try{f()}catch(e){toast(e.message||String(e),4000)}}
+/* Cheminement (polygonale) avec fermeture angulaire et compensation linéaire (Bowditch) */
+function polygonale(z){const u=AU().n;z.innerHTML=`<p class="note">${t("Départ sur un point connu avec une référence connue. À chaque station : angle horizontal lu depuis la station arrière (la référence pour la 1ʳᵉ) vers la station suivante, sens horaire, et distance horizontale vers la suivante. Pour un cheminement fermé ou encadré, terminez sur un point connu et indiquez la référence de fermeture.")}</p>
+  <div class="row"><label>${t("Référence de départ")}</label>${champPt("pl_r0")}</div><table class="t" id="pl_t"><thead><tr><th>${t("Station")}</th><th>${t("Angle")} (${u})</th><th>${t("Distance")} (m)</th></tr></thead><tbody></tbody></table>
+  <div class="row"><button id="pl_add">＋ ${t("Station")}</button><button id="pl_rm">－</button></div><div class="row"><label>${t("Référence de fermeture")}</label>${champPt("pl_rf",t("facultatif (point connu)"))}</div>
+  <p class="note">${t("La dernière ligne est la station d'arrivée : si son nom est celui d'un point connu, l'écart de fermeture est calculé et compensé ; son angle n'est utilisé que si la référence de fermeture est donnée.")}</p><button class="pri" id="pl_ok">${t("Calculer")}</button><div id="pl_r"></div>`;
+  const tb=$("#pl_t tbody",z);const ligne=(n="",a="",d="")=>{const tr=document.createElement("tr");tr.innerHTML=`<td>${champPt("pl_n",t("nom"))}</td><td><input class="pl_a" inputmode="decimal" style="width:110px" value="${a}"></td><td><input class="pl_d" inputmode="decimal" style="width:100px" value="${d}"></td>`;$(".pl_n input",tr).value=n;tb.appendChild(tr);activerChamps(tr)};
+  [0,1,2].forEach(()=>ligne());$("#pl_add",z).onclick=()=>ligne();$("#pl_rm",z).onclick=()=>{if(tb.rows.length>2)tb.lastChild.remove()};
+  $("#pl_ok",z).onclick=()=>essai(()=>{const rows=[...tb.rows].map(r=>({n:$(".pl_n input",r).value.trim(),a:angIn($(".pl_a",r).value),d:num($(".pl_d",r).value)}));const n=rows.length-1;if(n<1)throw new Error(t("Il faut au moins 2 stations."));
+    const S0=ptByName(rows[0].n);if(!S0)throw new Error(t("La station de départ doit être un point connu."));const R0=lirePt(z,"pl_r0");for(let i=0;i<n;i++){if(isNaN(rows[i].a)||isNaN(rows[i].d))throw new Error(t("Angle ou distance manquant à la station ")+(rows[i].n||i+1))}
+    const Sn=ptByName(rows[n].n),rfTxt=$(".pl_rf input",z).value.trim(),Rf=rfTxt?lirePt(z,"pl_rf"):null;
+    let G0=G.gis(S0,R0),gis=[];let g=G0+rows[0].a;gis.push(g);for(let i=1;i<n;i++){g=g+Math.PI+rows[i].a;gis.push(g)}
+    let fa=null;if(Sn&&Rf&&!isNaN(rows[n].a)){const gCalc=g+Math.PI+rows[n].a,gConnu=G.gis(Sn,Rf);fa=Math.atan2(Math.sin(gCalc-gConnu),Math.cos(gCalc-gConnu));gis=gis.map((x,i)=>x-fa*(i+1)/(n+1))}
+    const brut=[{x:S0.x,y:S0.y}];let L=0;const cum=[0];for(let i=0;i<n;i++){const p=brut[i];brut.push({x:p.x+rows[i].d*Math.sin(gis[i]),y:p.y+rows[i].d*Math.cos(gis[i])});L+=rows[i].d;cum.push(L)}
+    let fx=0,fy=0,comp=brut;if(Sn){fx=brut[n].x-Sn.x;fy=brut[n].y-Sn.y;comp=brut.map((p,i)=>({x:p.x-fx*cum[i]/L,y:p.y-fy*cum[i]/L}))}
+    const fl=Math.hypot(fx,fy);let html=`<div class="res">${t("Longueur du cheminement")} : <b>${fm(L)} m</b>`;
+    if(fa!=null){const mgr=fa*200/Math.PI*10000;html+=`<br>${t("Fermeture angulaire")} : <b>${(fa*AU().f).toFixed(4)} ${u}</b> (${mgr.toFixed(1)} dmgon) · ${t("tolérance indicative")} ±${(1.5*30*Math.sqrt(n+1)).toFixed(0)} dmgon ${Math.abs(mgr)<=1.5*30*Math.sqrt(n+1)?'<span class="ok">✓</span>':'<span class="ko">'+t("hors tolérance")+"</span>"}`}
+    if(Sn)html+=`<br>${t("Fermeture planimétrique")} : fx ${fm(fx)} · fy ${fm(fy)} · <b>${(fl*100).toFixed(1)} cm</b> ${fl>0?"(1/"+Math.round(L/fl)+")":""} ${L/Math.max(fl,1e-9)>=2000?'<span class="ok">✓</span>':'<span class="ko">'+t("précision insuffisante (< 1/2000)")+"</span>"}`;
+    else html+=`<br><span class="note">${t("Cheminement ouvert : aucun contrôle possible.")}</span>`;html+="</div>";
+    html+=`<table class="t"><thead><tr><th>${t("Station")}</th><th>${t("Gisement compensé")}</th><th>X ${t("compensé")}</th><th>Y ${t("compensé")}</th></tr></thead><tbody>${comp.map((p,i)=>`<tr><td>${esc(rows[i].n||"S"+i)}</td><td>${i<n?fA(gis[i]):""}</td><td>${fm(p.x)}</td><td>${fm(p.y)}</td></tr>`).join("")}</tbody></table><button class="pri" id="pl_cr">${t("Créer / mettre à jour les stations")}</button>`;
+    $("#pl_r",z).innerHTML=html;$("#pl_cr",z).onclick=()=>commit(()=>{comp.forEach((p,i)=>{if(i===0||(i===n&&Sn))return;const nom=rows[i].n||prochainNom("S");const ex=ptByName(nom);if(ex){ex.x=p.x;ex.y=p.y}else ajouterPoint(p.x,p.y,null,nom,"station")})},t("Stations du cheminement créées"))})}
+/* =====================================================================
+   CONVERSION DE COORDONNÉES
+   ===================================================================== */
+function ouvrirConversion(){ouvrirFenetre("conv",t("Conversion de coordonnées"),c=>{c.innerHTML=`<h3>WGS84 → UTM</h3><p class="note">${t("Latitude / longitude en degrés décimaux (3.8667) ou en degrés-minutes-secondes (3°52'00\"N).")}</p><div class="grid2"><label>${t("Latitude")}<input id="cv_la"></label><label>${t("Longitude")}<input id="cv_lo"></label><label>${t("Zone")}<select id="cv_z"><option value="">${t("automatique")}</option><option>32</option><option>33</option></select></label></div><div class="row"><button class="pri" id="cv_1">${t("Convertir")}</button><button id="cv_add">${t("Créer le point")}</button></div><div id="cv_r1"></div>
+  <h3>UTM → WGS84</h3><div class="grid2"><label>X (E)<input id="cv_x" inputmode="decimal"></label><label>Y (N)<input id="cv_y" inputmode="decimal"></label><label>${t("Zone")}<input id="cv_z2" value="${P.zone}"></label><label>${t("Hémisphère")}<select id="cv_h"><option>N</option><option${P.hemi==="S"?" selected":""}>S</option></select></label></div><button class="pri" id="cv_2">${t("Convertir")}</button><div id="cv_r2"></div>`;
+  let der=null;$("#cv_1",c).onclick=()=>essai(()=>{const la=parseDMS($("#cv_la",c).value),lo=parseDMS($("#cv_lo",c).value);if(isNaN(la)||isNaN(lo))throw new Error(t("Latitude ou longitude invalide."));const z=+$("#cv_z",c).value||P.zone;der=UTM.versUTM(la,lo,z);const auto=Math.floor((lo+180)/6)+1;$("#cv_r1",c).innerHTML=`<div class="res">UTM ${z}${der.hemi} : <b>E ${der.x.toFixed(3)}</b> · <b>N ${der.y.toFixed(3)}</b>${auto!==z?`<br><span class="ko">${t("Attention : ce point est normalement dans la zone")} ${auto}.</span>`:""}</div>`});
+  $("#cv_add",c).onclick=()=>{if(!der)return toast(t("Convertissez d'abord."));commit(()=>{const p=ajouterPoint(der.x,der.y,null,prochainNom(),"converti");ETAT.sel.pt=p.id},t("Point créé"))};
+  $("#cv_2",c).onclick=()=>essai(()=>{const x=num($("#cv_x",c).value),y=num($("#cv_y",c).value);if(isNaN(x)||isNaN(y))throw new Error(t("Coordonnées invalides."));const g=UTM.versGeo(x,y,+$("#cv_z2",c).value,$("#cv_h",c).value);const dms=v=>{const s=v<0?-1:1;v=Math.abs(v);const d=Math.floor(v),m=Math.floor((v-d)*60),se=((v-d)*60-m)*60;return(s<0?"-":"")+d+"°"+String(m).padStart(2,"0")+"'"+se.toFixed(3).padStart(6,"0")+'"'};$("#cv_r2",c).innerHTML=`<div class="res">${t("Latitude")} : <b>${g.lat.toFixed(8)}</b> (${dms(g.lat)})<br>${t("Longitude")} : <b>${g.lon.toFixed(8)}</b> (${dms(g.lon)})</div>`})},{w:560,h:520})}
+/* =====================================================================
+   GPS : relevé et guidage
+   ===================================================================== */
+function demarrerGPS(cb){if(!navigator.geolocation){toast(t("GPS non disponible sur cet appareil."));return null}return navigator.geolocation.watchPosition(pos=>{const c=pos.coords,u=UTM.versUTM(c.latitude,c.longitude,P.zone);ETAT.gpsPos={x:u.x,y:u.y,acc:c.accuracy,lat:c.latitude,lon:c.longitude,alt:c.altitude,altAcc:c.altitudeAccuracy};render();cb&&cb(ETAT.gpsPos)},err=>toast(t("GPS : ")+(err.code===1?t("autorisation refusée"):err.code===2?t("position indisponible (allez à découvert)"):t("délai dépassé")),4000),{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+function ouvrirGPS(){ouvrirFenetre("gps",t("Relever un point au GPS"),(c,W)=>{c.innerHTML=`<p class="note">${t("Le GPS du téléphone est précis à 3–5 m environ : suffisant pour repérer, pas pour un bornage officiel. Restez immobile, à découvert.")}</p><div id="gp_e" class="res">${t("Recherche du signal…")}</div>
+  <div class="grid2"><label>${t("Nom")}<input id="gp_n" value="${prochainNom()}"></label><label>${t("Code")}<input id="gp_c" value="GPS"></label><label>${t("Durée de la moyenne")}<select id="gp_t"><option value="5">5 s</option><option value="15" selected>15 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label></div>
+  <div class="row"><button class="pri" id="gp_ok">📍 ${t("Relever ce point")}</button></div>`;let mes=null;
+  W.watch=demarrerGPS(g=>{$("#gp_e",c).innerHTML=`E <b>${g.x.toFixed(2)}</b> · N <b>${g.y.toFixed(2)}</b>${g.alt!=null?" · Z ≈ "+g.alt.toFixed(1):""}<br>${t("Précision")} : <b class="${g.acc<=5?"ok":"ko"}">± ${g.acc.toFixed(1)} m</b> · ${g.lat.toFixed(7)}, ${g.lon.toFixed(7)}${mes?`<br>${t("Mesure en cours")} : ${mes.length} ${t("positions")}`:""}`;if(mes)mes.push(g)});
+  $("#gp_ok",c).onclick=()=>{if(!ETAT.gpsPos)return toast(t("Pas encore de position."));mes=[];ETAT.operation=t("relevé GPS");const d=+$("#gp_t",c).value;$("#gp_ok",c).disabled=true;setTimeout(()=>{ETAT.operation=null;$("#gp_ok",c).disabled=false;const m=mes;mes=null;if(!m.length)return toast(t("Aucune position reçue."));const w=m.map(g=>1/Math.max(g.acc,0.5)**2),sw=w.reduce((a,b)=>a+b,0);const x=m.reduce((s,g,i)=>s+g.x*w[i],0)/sw,y=m.reduce((s,g,i)=>s+g.y*w[i],0)/sw;const zs=m.filter(g=>g.alt!=null);const z=zs.length?zs.reduce((s,g)=>s+g.alt,0)/zs.length:null;
+    commit(()=>{const p=ajouterPoint(x,y,z,$("#gp_n",c).value.trim()||prochainNom(),$("#gp_c",c).value);ETAT.sel.pt=p.id},t("Point GPS relevé"));toast(t("Point relevé (moyenne de ")+m.length+" "+t("positions")+")");$("#gp_n",c).value=prochainNom()},d*1000)};
+  W.onClose=()=>{if(W.watch!=null)navigator.geolocation.clearWatch(W.watch);if(!WINS.guidage)ETAT.gpsPos=null;render()}},{w:480,h:420})}
+function ouvrirGuidage(){ouvrirFenetre("guidage",t("Guidage d'implantation (GPS)"),(c,W)=>{c.innerHTML=`<div class="row"><label>${t("Point à implanter")}</label>${champPt("gu_p")}</div><svg class="fleche" viewBox="-60 -60 120 120"><circle r="56" fill="none" stroke="currentColor" opacity=".25"/><text y="-44" text-anchor="middle" font-size="11" fill="currentColor" id="gu_nord">N</text><g id="gu_f"><path d="M0,-45 L14,10 L0,2 L-14,10 Z" fill="#C0392B"/></g></svg><div id="gu_i" class="res" style="text-align:center">${t("Choisissez un point, puis marchez en suivant la flèche.")}</div><p class="note" id="gu_b"></p>`;
+  let cible=null,cap=null;rechPoints($(".gu_p",c),p=>{cible=p;maj()});
+  const or=e=>{let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=360-e.alpha;if(h!=null){cap=h;maj()}};addEventListener("deviceorientationabsolute",or);addEventListener("deviceorientation",or);
+  function maj(){const g=ETAT.gpsPos;if(!cible||!g)return;const d=G.d(g,cible),gi=G.gis(g,cible)*180/Math.PI;const rot=cap!=null?gi-cap:gi;$("#gu_f",c).setAttribute("transform",`rotate(${rot})`);$("#gu_nord",c).setAttribute("transform",cap!=null?`rotate(${-cap})`:"");
+    const dE=cible.x-g.x,dN=cible.y-g.y;$("#gu_i",c).innerHTML=d<=Math.max(0.5,g.acc*0.5)?`<div class="big ok">✓ ${t("Vous êtes sur le point")} ${esc(cible.n)}</div>${t("à la précision du GPS près")} (± ${g.acc.toFixed(1)} m)`:`<div class="big">${d.toFixed(1)} m</div>${Math.abs(dN).toFixed(1)} m ${dN>=0?t("vers le Nord"):t("vers le Sud")} · ${Math.abs(dE).toFixed(1)} m ${dE>=0?t("vers l'Est"):t("vers l'Ouest")}<br>${t("Précision GPS")} ± ${g.acc.toFixed(1)} m`;$("#gu_b",c).textContent=cap!=null?t("Flèche orientée selon la boussole du téléphone (tenez-le à plat)."):t("Pas de boussole : la flèche est orientée par rapport au Nord (haut = Nord).")}
+  W.watch=demarrerGPS(maj);W.onClose=()=>{if(W.watch!=null)navigator.geolocation.clearWatch(W.watch);removeEventListener("deviceorientationabsolute",or);removeEventListener("deviceorientation",or);if(!WINS.gps)ETAT.gpsPos=null;render()}},{w:420,h:520})}
+/* =====================================================================
+   AMÉNAGEMENT : découpe, lotissement, implantation de bâtiment
+   ===================================================================== */
+const optParc=(sel,filtre)=>P.parc.filter(q=>!filtre||filtre(q)).map(q=>`<option value="${q.id}"${sel===q.id?" selected":""}>${esc(q.n)} — ${Math.abs(G.aire(polyOf(q))).toFixed(2)} m²</option>`).join("");
+const optCotes=q=>{const p=polyOf(q);return p.map((a,i)=>{const b=p[(i+1)%p.length];return`<option value="${i}">${esc(a.n)} → ${esc(b.n)} (${G.d(a,b).toFixed(2)} m)</option>`}).join("")};
+function normaleInt(pts,i){const a=pts[i],b=pts[(i+1)%pts.length],u=G.norm({x:b.x-a.x,y:b.y-a.y});return G.aire(pts)>0?{x:-u.y,y:u.x}:{x:u.y,y:-u.x}}
+const neg=v=>({x:-v.x,y:-v.y});
+function creerParc(coords,nom,type,pref){const ids=coords.map(p=>pointAt(p.x,p.y,pref,"borne").id);const q={id:uid(),n:nom,type,ids};P.parc.push(q);return q}
+function ouvrirDecoupe(){ouvrirFenetre("decoupe",t("Découper une surface"),(c,W)=>{W.refresh=()=>{if($("#dc_q",c)&&parcById($("#dc_q",c).value))return;const q0=parcById(ETAT.sel.parc)||P.parc.find(q=>q.type!=="batiment");if(!q0){c.innerHTML=`<p class="note">${t("Créez d'abord une parcelle (Surfaces et bornage).")}</p>`;return}
+  c.innerHTML=`<p class="note">${t("Détache de la parcelle une partie de surface donnée, par une ligne parallèle ou perpendiculaire à un côté choisi.")}</p><div class="grid2"><label>${t("Parcelle à découper")}<select id="dc_q">${optParc(q0.id,q=>q.type!=="batiment")}</select></label><label>${t("Côté de référence")}<select id="dc_c"></select></label>
+   <label>${t("Ligne de coupe")}<select id="dc_m"><option value="par">${t("parallèle au côté (bande le long du côté)")}</option><option value="perp">${t("perpendiculaire au côté (depuis son 1er sommet)")}</option></select></label><label>${t("Surface à détacher")} (m²)<input id="dc_s" inputmode="decimal"></label>
+   <label>${t("Nom de la partie détachée")}<input id="dc_n1" value="${esc(q0.n)} A"></label><label>${t("Nom du reste")}<input id="dc_n2" value="${esc(q0.n)} B"></label><label>${t("Préfixe des nouvelles bornes")}<input id="dc_p" value="D"></label></div>
+   <label class="row"><input type="checkbox" id="dc_r" checked> ${t("Remplacer la parcelle d'origine par les deux parties")}</label><div class="row"><button id="dc_ap">${t("Aperçu")}</button><button class="pri" id="dc_ok">${t("Appliquer la découpe")}</button></div><div id="dc_res"></div>`;
+  const majC=()=>{const q=parcById($("#dc_q",c).value);$("#dc_c",c).innerHTML=optCotes(q)};majC();$("#dc_q",c).onchange=()=>{majC();ETAT.sel.parc=$("#dc_q",c).value;render()};
+  const calc=()=>{const q=parcById($("#dc_q",c).value),pts=polyOf(q),i=+$("#dc_c",c).value,S=num($("#dc_s",c).value),A=Math.abs(G.aire(pts));if(!(S>0&&S<A))throw new Error(t("La surface doit être comprise entre 0 et ")+A.toFixed(2)+" m².");const a=pts[i],b=pts[(i+1)%pts.length];
+    const v=$("#dc_m",c).value==="par"?normaleInt(pts,i):G.norm({x:b.x-a.x,y:b.y-a.y});const tt=G.coupe(pts,v,S);const p1=G.clip(pts,v,tt),p2=G.clip(pts,neg(v),-tt);const ligne=p1.filter(p=>Math.abs(p.x*v.x+p.y*v.y-tt)<1e-6);return{q,p1,p2,ligne}};
+  $("#dc_ap",c).onclick=()=>essai(()=>{const r=calc();$("#dc_res",c).innerHTML=`<div class="res">${t("Partie détachée")} : <b>${Math.abs(G.aire(r.p1)).toFixed(2)} m²</b> (${r.p1.length} ${t("sommets")})<br>${t("Reste")} : <b>${Math.abs(G.aire(r.p2)).toFixed(2)} m²</b><br>${t("Ligne de coupe")} : ${r.ligne.map(p=>"E "+fm(p.x)+" N "+fm(p.y)).join(" → ")}${r.ligne.length===2?" ("+fm(G.d(r.ligne[0],r.ligne[1]))+" m)":""}</div>`});
+  $("#dc_ok",c).onclick=()=>essai(()=>{const r=calc(),pref=$("#dc_p",c).value||"D";commit(()=>{const a=creerParc(r.p1,$("#dc_n1",c).value,"parcelle",pref),b=creerParc(r.p2,$("#dc_n2",c).value,"parcelle",pref);if($("#dc_r",c).checked)P.parc=P.parc.filter(x=>x.id!==r.q.id);ETAT.sel.parc=a.id},t("Découpe appliquée"));toast(t("Découpe appliquée"));W.refresh()})};W.refresh()},{w:600,h:540})}
+function ouvrirLotissement(){ouvrirFenetre("lotiss",t("Plan de lotissement"),(c,W)=>{W.refresh=()=>{if($("#lo_q",c)&&parcById($("#lo_q",c).value))return;const q0=parcById(ETAT.sel.parc)||P.parc.find(q=>q.type==="parcelle");if(!q0){c.innerHTML=`<p class="note">${t("Créez d'abord la parcelle mère (Surfaces et bornage).")}</p>`;return}
+  c.innerHTML=`<p class="note">${t("Divise la parcelle mère en lots perpendiculaires à la façade, avec une voie d'accès facultative le long de la façade.")}</p><div class="grid2"><label>${t("Parcelle mère")}<select id="lo_q">${optParc(q0.id,q=>q.type==="parcelle")}</select></label><label>${t("Côté de façade")}<select id="lo_c"></select></label>
+   <label>${t("Largeur de la voie")} (m, 0 = ${t("aucune")})<input id="lo_v" inputmode="decimal" value="0"></label><label>${t("Mode")}<select id="lo_m"><option value="n">${t("nombre de lots égaux")}</option><option value="s">${t("surface de chaque lot")}</option></select></label>
+   <label>${t("Nombre de lots ou surface")} (m²)<input id="lo_x" inputmode="decimal" value="4"></label><label>${t("Préfixe des bornes")}<input id="lo_p" value="L"></label><label>${t("Premier numéro de lot")}<input id="lo_d" inputmode="numeric" value="1"></label></div>
+   <div class="row"><button id="lo_ap">${t("Aperçu")}</button><button class="pri" id="lo_ok">${t("Créer le lotissement")}</button></div><div id="lo_res"></div>`;
+  const majC=()=>{$("#lo_c",c).innerHTML=optCotes(parcById($("#lo_q",c).value))};majC();$("#lo_q",c).onchange=majC;
+  const calc=()=>{const q=parcById($("#lo_q",c).value),pts=polyOf(q),i=+$("#lo_c",c).value,a=pts[i],b=pts[(i+1)%pts.length],nIn=normaleInt(pts,i),u=G.norm({x:b.x-a.x,y:b.y-a.y}),w=num($("#lo_v",c).value)||0;
+    let reste=pts,voie=null;if(w>0){const t0=a.x*nIn.x+a.y*nIn.y;voie=G.clip(pts,nIn,t0+w);reste=G.clip(pts,neg(nIn),-(t0+w));if(reste.length<3)throw new Error(t("La voie occupe toute la parcelle."))}
+    const At=Math.abs(G.aire(reste)),x=num($("#lo_x",c).value);let cibles=[];if($("#lo_m",c).value==="n"){const n=Math.round(x);if(!(n>=2&&n<=500))throw new Error(t("Nombre de lots invalide (2 à 500)."));for(let k=1;k<n;k++)cibles.push(At*k/n)}else{if(!(x>0&&x<At))throw new Error(t("Surface de lot invalide."));for(let s=x;s<At-0.5;s+=x)cibles.push(s)}
+    const ts=cibles.map(s=>G.coupe(reste,u,s));const lots=[];let prev=null;ts.concat([null]).forEach(tk=>{let p=reste;if(tk!=null)p=G.clip(p,u,tk);if(prev!=null)p=G.clip(p,neg(u),-prev);if(p.length>=3)lots.push(p);prev=tk});return{q,voie,lots,u}};
+  $("#lo_ap",c).onclick=()=>essai(()=>{const r=calc(),d=+$("#lo_d",c).value||1;$("#lo_res",c).innerHTML=`<table class="t"><thead><tr><th>${t("Lot")}</th><th>${t("Surface")} (m²)</th><th>${t("Façade approx.")} (m)</th></tr></thead><tbody>${r.voie?`<tr><td>${t("Voie")}</td><td>${Math.abs(G.aire(r.voie)).toFixed(2)}</td><td></td></tr>`:""}${r.lots.map((p,k)=>{const ds=p.map(q=>q.x*r.u.x+q.y*r.u.y);return`<tr><td>Lot ${d+k}</td><td>${Math.abs(G.aire(p)).toFixed(2)}</td><td>${(Math.max(...ds)-Math.min(...ds)).toFixed(2)}</td></tr>`}).join("")}</tbody></table>`});
+  $("#lo_ok",c).onclick=()=>essai(()=>{const r=calc(),pref=$("#lo_p",c).value||"L",d=+$("#lo_d",c).value||1;commit(()=>{if(r.voie)creerParc(r.voie,t("Voie")+" "+r.q.n,"voie",pref);r.lots.forEach((p,k)=>creerParc(p,"Lot "+(d+k),"lot",pref))},r.lots.length+" "+t("lots créés"));toast(r.lots.length+" "+t("lots créés"));$("#lo_ap",c).click()})};W.refresh()},{w:600,h:600})}
+function distSeg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy;let k=l?((p.x-a.x)*dx+(p.y-a.y)*dy)/l:0;k=Math.max(0,Math.min(1,k));return Math.hypot(p.x-a.x-k*dx,p.y-a.y-k*dy)}
+function ouvrirBatiment(){ouvrirFenetre("batiment",t("Implanter un bâtiment"),(c,W)=>{c.innerHTML=`<p class="note">${t("Le bâtiment est placé par rapport à une ligne de base AB (par exemple la façade sur rue) : recul le long de AB depuis A, recul perpendiculaire, puis longueur (le long de AB) et largeur.")}</p>
+  <div class="row"><label>A</label>${champPt("bt_a")}</div><div class="row"><label>B</label>${champPt("bt_b")}</div>
+  <div class="grid2"><label>${t("Recul le long de AB depuis A")} (m)<input id="bt_d1" inputmode="decimal" value="2"></label><label>${t("Recul perpendiculaire à AB")} (m)<input id="bt_d2" inputmode="decimal" value="3"></label><label>${t("Côté du bâtiment")}<select id="bt_s"><option value="g">${t("à gauche de AB")}</option><option value="d">${t("à droite de AB")}</option></select></label>
+   <label>${t("Longueur (le long de AB)")} (m)<input id="bt_L" inputmode="decimal" value="10"></label><label>${t("Largeur")} (m)<input id="bt_l" inputmode="decimal" value="7"></label><label>${t("Rotation supplémentaire")} (${AU().n})<input id="bt_r" inputmode="decimal" value="0"></label>
+   <label>${t("Nom du bâtiment")}<input id="bt_n" value="${t("Bâtiment")} ${P.parc.filter(q=>q.type==="batiment").length+1}"></label><label>${t("Préfixe des angles")}<input id="bt_p" value="BT"></label><label>${t("Parcelle de contrôle")}<select id="bt_q"><option value="">${t("(aucune)")}</option>${optParc(ETAT.sel.parc,q=>q.type!=="batiment")}</select></label></div>
+  <div class="row"><button id="bt_ap">${t("Aperçu")}</button><button class="pri" id="bt_ok">${t("Créer le bâtiment")}</button></div><div id="bt_res"></div>`;
+  const calc=()=>{const A=lirePt(c,"bt_a"),B=lirePt(c,"bt_b"),g=id=>num($("#"+id,c).value);const d1=g("bt_d1")||0,d2=g("bt_d2")||0,L=g("bt_L"),l=g("bt_l"),rot=angIn($("#bt_r",c).value||0)||0;if(!(L>0&&l>0))throw new Error(t("Longueur et largeur obligatoires."));
+    const u=G.norm({x:B.x-A.x,y:B.y-A.y}),n=$("#bt_s",c).value==="g"?{x:-u.y,y:u.x}:{x:u.y,y:-u.x};const C1={x:A.x+d1*u.x+d2*n.x,y:A.y+d1*u.y+d2*n.y};const cr=Math.cos(-rot),sr=Math.sin(-rot);const ru={x:u.x*cr-u.y*sr,y:u.x*sr+u.y*cr},rn={x:n.x*cr-n.y*sr,y:n.x*sr+n.y*cr};
+    const C2={x:C1.x+L*ru.x,y:C1.y+L*ru.y},C3={x:C2.x+l*rn.x,y:C2.y+l*rn.y},C4={x:C1.x+l*rn.x,y:C1.y+l*rn.y};const coins=[C1,C2,C3,C4];let ctrl="";const q=parcById($("#bt_q",c).value);
+    if(q){const pp=polyOf(q);const dedans=coins.every(p=>G.dans(p,pp));const dmin=Math.min(...coins.map(p=>Math.min(...pp.map((a,i)=>distSeg(p,a,pp[(i+1)%pp.length])))));ctrl=`<br>${t("Contrôle parcelle")} « ${esc(q.n)} » : ${dedans?'<span class="ok">'+t("bâtiment entièrement dans la parcelle")+"</span>":'<span class="ko">'+t("le bâtiment dépasse de la parcelle !")+"</span>"} · ${t("plus petit recul aux limites")} : <b>${dmin.toFixed(2)} m</b>`}
+    return{coins,L,l,ctrl}};
+  $("#bt_ap",c).onclick=()=>essai(()=>{const r=calc();$("#bt_res",c).innerHTML=`<table class="t"><thead><tr><th>${t("Angle")}</th><th>X (E)</th><th>Y (N)</th></tr></thead><tbody>${r.coins.map((p,i)=>`<tr><td>${t("Angle")} ${i+1}</td><td>${fm(p.x)}</td><td>${fm(p.y)}</td></tr>`).join("")}</tbody></table><div class="res">${t("Surface au sol")} : <b>${(r.L*r.l).toFixed(2)} m²</b> · ${t("Diagonales de contrôle (à mesurer sur le terrain)")} : <b>${Math.hypot(r.L,r.l).toFixed(3)} m</b>${r.ctrl}</div>`});
+  $("#bt_ok",c).onclick=()=>essai(()=>{const r=calc();commit(()=>{const q=creerParc(r.coins,$("#bt_n",c).value||t("Bâtiment"),"batiment",$("#bt_p",c).value||"BT");ETAT.sel.parc=q.id},t("Bâtiment créé"));$("#bt_ap",c).click();toast(t("Bâtiment créé. Pour l'implanter : Terrain › Implantation depuis une station, puis « Sommets de la sélection »."),5000)})},{w:620,h:620})}
+/* =====================================================================
+   PROFILS ET CUBATURES
+   ===================================================================== */
+function ouvrirProfil(){ouvrirFenetre("profil",t("Profils en long et en travers"),(c,W)=>{c.innerHTML=`<p class="note">${t("Choisissez les points dans l'ordre du profil (ils doivent avoir une altitude Z). Le même outil sert au profil en long et aux profils en travers.")}</p>
+  <div class="row">${champPt("pr_aj",t("Ajouter un point…"))}<input id="pr_l" style="flex:1" placeholder="${t("ou noms séparés par des virgules")}"></div>
+  <div class="grid2"><label>${t("Ligne projet")}<select id="pr_m"><option value="0">${t("aucune (terrain seul)")}</option><option value="p">${t("pente constante")}</option><option value="h">${t("plateforme horizontale")}</option></select></label><label>${t("Altitude projet au départ")} (m)<input id="pr_z" inputmode="decimal"></label><label>${t("Pente")} (%)<input id="pr_s" inputmode="decimal" value="0"></label></div>
+  <div class="row"><button class="pri" id="pr_ok">${t("Tracer le profil")}</button><button id="pr_sv">${t("Garder la ligne sur le plan")}</button></div><canvas class="profil" id="pr_cv"></canvas><div id="pr_r"></div>`;
+  rechPoints($(".pr_aj",c),p=>{const v=$("#pr_l",c).value.trim();$("#pr_l",c).value=(v?v+", ":"")+p.n;$(".pr_aj input",c).value=""},{});
+  const pts=()=>$("#pr_l",c).value.split(/[,;]+/).map(x=>x.trim()).filter(Boolean).map(n=>{const p=ptByName(n);if(!p)throw new Error(t("Point introuvable : ")+n);return p});
+  $("#pr_sv",c).onclick=()=>essai(()=>{const l=pts();if(l.length<2)throw new Error(t("Au moins 2 points."));commit(()=>P.lignes.push({id:uid(),n:t("Profil")+" "+(P.lignes.length+1),type:"profil",ids:l.map(p=>p.id)}),t("Ligne de profil enregistrée"))});
+  const trace=()=>{const l=pts();if(l.length<2)throw new Error(t("Au moins 2 points."));const sansZ=l.filter(p=>p.z==null);if(sansZ.length)throw new Error(t("Points sans altitude : ")+sansZ.map(p=>p.n).join(", "));
+    let cum=0;const L=l.map((p,i)=>{if(i)cum+=G.d(l[i-1],p);return{p,d:cum}});const mode=$("#pr_m",c).value,z0=num($("#pr_z",c).value),s=num($("#pr_s",c).value)||0;if(mode!=="0"&&isNaN(z0))throw new Error(t("Indiquez l'altitude projet au départ."));
+    L.forEach(o=>{o.zp=mode==="0"?null:mode==="h"?z0:z0+s/100*o.d;o.h=o.zp==null?null:o.p.z-o.zp});
+    let aD=0,aR=0;for(let i=1;i<L.length;i++){if(L[i].h==null)break;const a=L[i-1],b=L[i],dx=b.d-a.d;if(a.h>=0&&b.h>=0)aD+=dx*(a.h+b.h)/2;else if(a.h<=0&&b.h<=0)aR+=-dx*(a.h+b.h)/2;else{const k=a.h/(a.h-b.h);const x0=dx*k;if(a.h>0){aD+=x0*a.h/2;aR+=-(dx-x0)*b.h/2}else{aR+=-x0*a.h/2;aD+=(dx-x0)*b.h/2}}}
+    dessinProfil($("#pr_cv",c),L);$("#pr_r",c).innerHTML=`<table class="t"><thead><tr><th>${t("Point")}</th><th>${t("Dist. partielle")}</th><th>${t("Dist. cumulée")}</th><th>Z TN</th><th>Z ${t("projet")}</th><th>${t("Déblai")}</th><th>${t("Remblai")}</th></tr></thead><tbody>${L.map((o,i)=>`<tr><td>${esc(o.p.n)}</td><td>${i?fm(o.d-L[i-1].d):""}</td><td>${fm(o.d)}</td><td>${fm(o.p.z)}</td><td>${o.zp!=null?fm(o.zp):""}</td><td>${o.h>0?fm(o.h):""}</td><td>${o.h<0?fm(-o.h):""}</td></tr>`).join("")}</tbody></table>${mode!=="0"?`<div class="res">${t("Surfaces sur le profil")} : ${t("déblai")} <b>${aD.toFixed(2)} m²</b> · ${t("remblai")} <b>${aR.toFixed(2)} m²</b><br><span class="note">${t("Pour un profil en travers, multipliez par la distance entre profils (moyenne des aires) pour obtenir un volume.")}</span></div>`:""}`};
+  $("#pr_ok",c).onclick=()=>essai(trace);W.onResize=()=>{try{trace()}catch(e){}}},{w:680,h:640})}
+function dessinProfil(cv,L){const r=cv.getBoundingClientRect(),d=window.devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);const w=r.width,h=r.height,m={l:46,r:10,t:14,b:26};
+  const zs=L.flatMap(o=>[o.p.z,o.zp].filter(v=>v!=null));let z0=Math.min(...zs),z1=Math.max(...zs);if(z1-z0<0.5){z0-=0.25;z1+=0.25}const pad=(z1-z0)*0.12;z0-=pad;z1+=pad;const D=L[L.length-1].d||1;
+  const X=v=>m.l+v/D*(w-m.l-m.r),Y=v=>h-m.b-(v-z0)/(z1-z0)*(h-m.t-m.b);g.fillStyle=css("--plan");g.fillRect(0,0,w,h);g.strokeStyle=css("--grille");g.fillStyle=css("--doux");g.font="10px system-ui";
+  for(let i=0;i<=4;i++){const z=z0+(z1-z0)*i/4;g.beginPath();g.moveTo(m.l,Y(z));g.lineTo(w-m.r,Y(z));g.stroke();g.fillText(z.toFixed(2),2,Y(z)+3)}
+  L.forEach(o=>{g.strokeStyle=css("--grille");g.beginPath();g.moveTo(X(o.d),m.t);g.lineTo(X(o.d),h-m.b);g.stroke();g.fillStyle=css("--texte");g.fillText(o.p.n,X(o.d)+2,h-m.b+12)});
+  if(L[0].zp!=null){g.fillStyle="rgba(192,57,43,.18)";g.beginPath();L.forEach((o,i)=>i?g.lineTo(X(o.d),Y(o.p.z)):g.moveTo(X(o.d),Y(o.p.z)));[...L].reverse().forEach(o=>g.lineTo(X(o.d),Y(o.zp)));g.closePath();g.fill();g.strokeStyle="#C0392B";g.lineWidth=2;g.beginPath();L.forEach((o,i)=>i?g.lineTo(X(o.d),Y(o.zp)):g.moveTo(X(o.d),Y(o.zp)));g.stroke()}
+  g.strokeStyle=css("--texte");g.lineWidth=2;g.beginPath();L.forEach((o,i)=>i?g.lineTo(X(o.d),Y(o.p.z)):g.moveTo(X(o.d),Y(o.p.z)));g.stroke();g.fillStyle=css("--doux");g.fillText(t("TN (noir) · projet (rouge) · exagération verticale automatique"),m.l,10)}
+function delaunay(src){const vu=new Map(),pts=[];src.forEach(p=>{const k=p.x.toFixed(4)+","+p.y.toFixed(4);if(!vu.has(k)){vu.set(k,1);pts.push(p)}});const n=pts.length;if(n<3)return{pts,tris:[]};
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;pts.forEach(p=>{x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)});const dm=Math.max(x1-x0,y1-y0)||1,mx=(x0+x1)/2,my=(y0+y1)/2,ox=mx,oy=my;
+  const V=pts.map(p=>({x:p.x-ox,y:p.y-oy}));V.push({x:-20*dm,y:-dm},{x:0,y:20*dm},{x:20*dm,y:-dm});
+  const mk=(a,b,c)=>{const A=V[a],B=V[b],C=V[c];const d=2*(A.x*(B.y-C.y)+B.x*(C.y-A.y)+C.x*(A.y-B.y));if(Math.abs(d)<1e-12)return{a,b,c,x:0,y:0,r:Infinity};const a2=A.x*A.x+A.y*A.y,b2=B.x*B.x+B.y*B.y,c2=C.x*C.x+C.y*C.y;const ux=(a2*(B.y-C.y)+b2*(C.y-A.y)+c2*(A.y-B.y))/d,uy=(a2*(C.x-B.x)+b2*(A.x-C.x)+c2*(B.x-A.x))/d;return{a,b,c,x:ux,y:uy,r:(A.x-ux)**2+(A.y-uy)**2}};
+  let tris=[mk(n,n+1,n+2)];for(let i=0;i<n;i++){const p=V[i],bad=[],good=[];tris.forEach(T=>((p.x-T.x)**2+(p.y-T.y)**2<=T.r?bad:good).push(T));const ed=new Map();bad.forEach(T=>[[T.a,T.b],[T.b,T.c],[T.c,T.a]].forEach(([u,v])=>{const k=u<v?u+"_"+v:v+"_"+u;ed.has(k)?ed.delete(k):ed.set(k,[u,v])}));tris=good;ed.forEach(([u,v])=>tris.push(mk(u,v,i)))}
+  return{pts,tris:tris.filter(T=>T.a<n&&T.b<n&&T.c<n).map(T=>[T.a,T.b,T.c])}}
+function calcTinTous(){ETAT.tin=delaunay(P.pts.filter(p=>p.z!=null));return ETAT.tin}
+function volumes(tin,zp){let cut=0,fill=0,surf=0;tin.tris.forEach(([i,j,k])=>{const A=tin.pts[i],B=tin.pts[j],C=tin.pts[k];const ar=Math.abs((B.x-A.x)*(C.y-A.y)-(C.x-A.x)*(B.y-A.y))/2;surf+=ar;const h=[A.z-zp,B.z-zp,C.z-zp],tot=ar*(h[0]+h[1]+h[2])/3;
+  if(h.every(v=>v>=0))cut+=tot;else if(h.every(v=>v<=0))fill-=tot;else{const pos=h.filter(v=>v>0).length;const lone=pos===1?h.findIndex(v=>v>0):h.findIndex(v=>v<0);const h1=h[lone],o=h.filter((_,x)=>x!==lone);const vl=ar*h1**3/(3*(h1-o[0])*(h1-o[1]));if(h1>0){cut+=vl;fill-=tot-vl}else{fill-=vl;cut+=tot-vl}}});return{cut,fill,surf}}
+function ouvrirCubature(){ouvrirFenetre("cubature",t("Cubatures (déblai / remblai)"),(c,W)=>{c.innerHTML=`<p class="note">${t("Calcule les volumes entre le terrain naturel (modèle triangulé à partir des points ayant une altitude Z) et une plateforme horizontale.")}</p>
+  <div class="grid2"><label>${t("Points utilisés")}<select id="cu_s"><option value="">${t("tous les points avec Z")}</option>${optParc("")}</select></label><label>${t("Altitude de la plateforme")} (m)<input id="cu_z" inputmode="decimal"></label><label>${t("Foisonnement des déblais")} (%)<input id="cu_f" inputmode="decimal" value="20"></label></div>
+  <div class="row"><button class="pri" id="cu_ok">${t("Calculer")}</button><button id="cu_eq">${t("Trouver l'altitude d'équilibre")}</button><label><input type="checkbox" id="cu_v"${ETAT.afficherTin?" checked":""}> ${t("afficher le modèle sur le plan")}</label></div><div id="cu_r"></div>`;
+  const tin=()=>{const s=$("#cu_s",c).value;let src=P.pts.filter(p=>p.z!=null);if(s){const pp=polyOf(parcById(s));src=src.filter(p=>G.dans(p,pp)||pp.some(q=>q.id===p.id))}if(src.length<3)throw new Error(t("Il faut au moins 3 points avec une altitude Z."));const T=delaunay(src);ETAT.tin=T;return T};
+  $("#cu_v",c).onchange=e=>{ETAT.afficherTin=e.target.checked;try{tin()}catch(er){}render();buildMenus()};
+  $("#cu_eq",c).onclick=()=>essai(()=>{const T=tin();const zs=T.pts.map(p=>p.z);let lo=Math.min(...zs),hi=Math.max(...zs);for(let i=0;i<60;i++){const m=(lo+hi)/2,v=volumes(T,m);if(v.cut>v.fill)lo=m;else hi=m}$("#cu_z",c).value=((lo+hi)/2).toFixed(3);$("#cu_ok",c).click()});
+  $("#cu_ok",c).onclick=()=>essai(()=>{const T=tin(),zp=num($("#cu_z",c).value);if(isNaN(zp))throw new Error(t("Indiquez l'altitude de la plateforme."));const v=volumes(T,zp),f=(num($("#cu_f",c).value)||0)/100;const zs=T.pts.map(p=>p.z);
+    $("#cu_r",c).innerHTML=`<div class="res">${t("Points")} : ${T.pts.length} · ${t("triangles")} : ${T.tris.length} · ${t("surface couverte")} : <b>${v.surf.toFixed(2)} m²</b><br>${t("Altitudes du terrain")} : ${Math.min(...zs).toFixed(2)} → ${Math.max(...zs).toFixed(2)} m<br>${t("Déblai")} : <b>${v.cut.toFixed(2)} m³</b> (${t("foisonné")} ${(v.cut*(1+f)).toFixed(2)} m³)<br>${t("Remblai")} : <b>${v.fill.toFixed(2)} m³</b><br>${t("Bilan")} : <b>${(v.cut-v.fill).toFixed(2)} m³</b> ${v.cut>=v.fill?t("(excédent de déblai à évacuer)"):t("(apport de terre nécessaire)")}</div><p class="note">${t("Le calcul couvre l'enveloppe des points relevés. Relevez aussi les limites de l'emprise pour un résultat fiable.")}</p>`;render()})},{w:600,h:520})}
+/* =====================================================================
+   EXPORTS DXF / KML
+   ===================================================================== */
+function exporterDXF(){const L=[];const e=(...a)=>L.push(...a);const f=v=>(+v).toFixed(4);const calque={parcelle:"PARCELLES",lot:"LOTS",voie:"VOIES",batiment:"BATIMENTS",decoupe:"PARCELLES"};const ht=Math.max(0.3,(etendue()?Math.max(etendue().x1-etendue().x0,etendue().y1-etendue().y0):100)/150);
+  e("0","SECTION","2","ENTITIES");P.pts.forEach(p=>{e("0","POINT","8","POINTS","10",f(p.x),"20",f(p.y),"30",f(p.z||0));e("0","TEXT","8","NOMS_POINTS","10",f(p.x+ht*0.4),"20",f(p.y+ht*0.4),"30",f(p.z||0),"40",f(ht),"1",p.n);if(p.z!=null)e("0","TEXT","8","ALTITUDES","10",f(p.x+ht*0.4),"20",f(p.y-ht*1.2),"30",f(p.z),"40",f(ht*0.8),"1",p.z.toFixed(2))});
+  const poly=(pts,lay,ferme)=>{e("0","POLYLINE","8",lay,"66","1","70",ferme?"1":"0","10","0","20","0","30","0");pts.forEach(p=>e("0","VERTEX","8",lay,"10",f(p.x),"20",f(p.y),"30","0"));e("0","SEQEND","8",lay)};
+  P.parc.forEach(q=>{const pts=polyOf(q);if(pts.length<3)return;const lay=calque[q.type]||"PARCELLES";poly(pts,lay,true);const ce=G.centre(pts);e("0","TEXT","8",lay+"_TEXTE","10",f(ce.x),"20",f(ce.y),"30","0","40",f(ht*1.2),"1",q.n);e("0","TEXT","8",lay+"_TEXTE","10",f(ce.x),"20",f(ce.y-ht*1.8),"30","0","40",f(ht),"1",Math.abs(G.aire(pts)).toFixed(2)+" m2")});
+  P.lignes.forEach(l=>poly(l.ids.map(ptById).filter(Boolean),"PROFILS",false));e("0","ENDSEC","0","EOF");telecharger(nomFichier("plan","dxf"),L.join("\r\n")+"\r\n","application/dxf");toast(t("Fichier DXF exporté (calques : POINTS, PARCELLES, LOTS, BATIMENTS…)"))}
+function exporterKML(){const g=p=>{const r=UTM.versGeo(p.x,p.y,P.zone,P.hemi);return r.lon.toFixed(8)+","+r.lat.toFixed(8)+",0"};const col={parcelle:"ffad4f0b",lot:"ff578b2e",voie:"ff988f8a",batiment:"ff2b39c0",decoupe:"ff048ed9"};
+  const k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(P.nom)}</name>${Object.entries(col).map(([n,c])=>`<Style id="${n}"><LineStyle><color>${c}</color><width>2</width></LineStyle><PolyStyle><color>40${c.slice(2)}</color></PolyStyle></Style>`).join("")}
+<Folder><name>Points</name>${P.pts.map(p=>`<Placemark><name>${esc(p.n)}</name><description>E ${p.x.toFixed(3)} N ${p.y.toFixed(3)}${p.z!=null?" Z "+p.z.toFixed(3):""} ${esc(p.c)}</description><Point><coordinates>${g(p)}</coordinates></Point></Placemark>`).join("")}</Folder>
+<Folder><name>Surfaces</name>${P.parc.map(q=>{const pts=polyOf(q);if(pts.length<3)return"";return`<Placemark><name>${esc(q.n)}</name><description>${Math.abs(G.aire(pts)).toFixed(2)} m²</description><styleUrl>#${q.type}</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${pts.concat([pts[0]]).map(g).join(" ")}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`}).join("")}</Folder></Document></kml>`;
+  telecharger(nomFichier("carte","kml"),k,"application/vnd.google-earth.kml+xml");toast(t("Fichier KML exporté : ouvrez-le avec Google Earth."))}
+/* =====================================================================
+   IMPRESSION DU PLAN (PDF par « Enregistrer en PDF »)
+   ===================================================================== */
+const ECHELLES=[50,100,200,250,500,1000,2000,2500,5000,10000,20000,25000,50000];
+function ouvrirImpression(parcId){ouvrirFenetre("impression",t("Imprimer le plan / PDF"),(c,W)=>{const sel=parcId||ETAT.sel.parc||"";c.innerHTML=`<div class="grid2"><label>${t("Contenu")}<select id="im_q"><option value="">${t("Tout le projet")}</option>${optParc(sel)}</select></label><label>${t("Titre du plan")}<input id="im_t" value="${t("PLAN DE SITUATION")}"></label>
+  <label>${t("Format")}<select id="im_f"><option value="A4">A4</option><option value="A3">A3</option></select></label><label>${t("Orientation")}<select id="im_o"><option value="p">${t("Portrait")}</option><option value="l">${t("Paysage")}</option></select></label>
+  <label>${t("Échelle")}<select id="im_e"><option value="">${t("automatique")}</option>${ECHELLES.map(e=>`<option value="${e}">1/${e}</option>`).join("")}</select></label><label>${t("Mention complémentaire")}<input id="im_m" placeholder="${t("ex. : TF n° …, lot n° …")}"></label></div>
+  <div class="row"><label><input type="checkbox" id="im_cot" checked> ${t("cotes des côtés")}</label><label><input type="checkbox" id="im_tab" checked> ${t("tableau des coordonnées")}</label><label><input type="checkbox" id="im_gri" checked> ${t("quadrillage")}</label></div>
+  <p class="note">${t("Le logo vient de Outils › Ressources. Dans la fenêtre d'impression, choisissez « Enregistrer en PDF » pour obtenir le fichier PDF.")}</p><div class="row"><button class="pri" id="im_ok">🖨 ${t("Aperçu et impression")}</button></div><div id="im_inf"></div>`;
+  $("#im_ok",c).onclick=()=>essai(()=>{const q=parcById($("#im_q",c).value);imprimer({q,titre:$("#im_t",c).value,format:$("#im_f",c).value,orient:$("#im_o",c).value,E:+$("#im_e",c).value||0,mention:$("#im_m",c).value,cotes:$("#im_cot",c).checked,tableau:$("#im_tab",c).checked,grille:$("#im_gri",c).checked})})},{w:560,h:440})}
+function imprimer(o){if(!P.pts.length)throw new Error(t("Le projet ne contient aucun point."));const [pw,ph]=o.format==="A3"?(o.orient==="l"?[420,297]:[297,420]):(o.orient==="l"?[297,210]:[210,297]);const mg=10,cart=42,W=pw-2*mg,H=ph-2*mg-cart-2;
+  const ref=o.q?polyOf(o.q):P.pts;const ex=etendue(ref);const dx=Math.max(ex.x1-ex.x0,1),dy=Math.max(ex.y1-ex.y0,1);let E=o.E;if(!E)E=ECHELLES.find(e=>dx*1000/e<=W*0.85&&dy*1000/e<=H*0.85)||ECHELLES[ECHELLES.length-1];
+  const k=1000/E,cx=(ex.x0+ex.x1)/2,cy=(ex.y0+ex.y1)/2,X=x=>(x-cx)*k+W/2,Y=y=>H/2-(y-cy)*k;const vis=p=>X(p.x)>-5&&X(p.x)<W+5&&Y(p.y)>-5&&Y(p.y)<H+5;let s=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" style="position:absolute;left:${mg}mm;top:${mg}mm;font-family:Arial,sans-serif"><defs><clipPath id="cp"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#cp)">`;
+  if(o.grille){let st=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].find(v=>v*k>=30)||5000;for(let x=Math.ceil((cx-W/2/k)/st)*st;x<=cx+W/2/k;x+=st){s+=`<line x1="${X(x)}" y1="0" x2="${X(x)}" y2="${H}" stroke="#bbb" stroke-width=".12"/><text x="${X(x)+.6}" y="2.6" font-size="1.8" fill="#777">${Math.round(x)}</text>`}for(let y=Math.ceil((cy-H/2/k)/st)*st;y<=cy+H/2/k;y+=st){s+=`<line x1="0" y1="${Y(y)}" x2="${W}" y2="${Y(y)}" stroke="#bbb" stroke-width=".12"/><text x=".6" y="${Y(y)-.6}" font-size="1.8" fill="#777">${Math.round(y)}</text>`}}
+  const ordre={parcelle:0,decoupe:1,voie:2,lot:3,batiment:4};[...P.parc].sort((a,b)=>(ordre[a.type]||0)-(ordre[b.type]||0)).forEach(q=>{const pts=polyOf(q);if(pts.length<3)return;const sel=o.q&&q.id===o.q.id;const c=COUL[q.type]||"#000";s+=`<polygon points="${pts.map(p=>X(p.x)+","+Y(p.y)).join(" ")}" fill="${q.type==="batiment"?"#f3c9c4":sel?"#e9f0fb":"none"}" stroke="${sel?"#000":c}" stroke-width="${sel?.5:.3}" ${q.type==="voie"?'stroke-dasharray="2 1"':""}/>`;
+    const ce=G.centre(pts);if(vis(ce))s+=`<text x="${X(ce.x)}" y="${Y(ce.y)}" font-size="${sel?3.2:2.4}" text-anchor="middle" font-weight="bold" fill="${c}">${esc(q.n)}</text><text x="${X(ce.x)}" y="${Y(ce.y)+3.4}" font-size="2.2" text-anchor="middle" fill="${c}">${Math.abs(G.aire(pts)).toFixed(2)} m²</text>`;
+    if(o.cotes&&(sel||!o.q))pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],L=G.d(a,b);if(L*k<8)return;let ang=Math.atan2(-(Y(b.y)-Y(a.y)),X(b.x)-X(a.x))*180/Math.PI;let rot=-ang;if(rot>90)rot-=180;if(rot<-90)rot+=180;const mx=(X(a.x)+X(b.x))/2,my=(Y(a.y)+Y(b.y))/2;s+=`<text transform="translate(${mx},${my}) rotate(${rot})" y="-0.8" font-size="2" text-anchor="middle" fill="#333">${L.toFixed(2)}</text>`})});
+  P.lignes.forEach(l=>{const pts=l.ids.map(ptById).filter(Boolean);s+=`<polyline points="${pts.map(p=>X(p.x)+","+Y(p.y)).join(" ")}" fill="none" stroke="#7B3FB5" stroke-width=".35" stroke-dasharray="3 1 .5 1"/>`});
+  P.pts.forEach(p=>{if(!vis(p))return;const x=X(p.x),y=Y(p.y);s+=`<circle cx="${x}" cy="${y}" r=".7" fill="#fff" stroke="#000" stroke-width=".25"/><text x="${x+1}" y="${y-1}" font-size="2.1">${esc(p.n)}</text>`});
+  s+=`</g><rect width="${W}" height="${H}" fill="none" stroke="#000" stroke-width=".5"/>`;
+  s+=`<g transform="translate(${W-12},14)"><circle r="7" fill="#fff" stroke="#000" stroke-width=".3"/><path d="M0,-6 L2.5,3 L0,1.5 L-2.5,3 Z" fill="#000"/><text y="-7.8" font-size="3" text-anchor="middle" font-weight="bold">N</text></g>`;
+  const sb=[1,2,5,10,20,25,50,100,200,250,500,1000,2000].find(v=>v*k>=25)||1000,lb=sb*k;s+=`<g transform="translate(6,${H-8})"><rect width="${lb}" height="1.6" fill="#fff" stroke="#000" stroke-width=".25"/><rect width="${lb/2}" height="1.6" fill="#000"/><text y="-1" font-size="2.2">0</text><text x="${lb}" y="-1" font-size="2.2" text-anchor="middle">${sb} m</text><text y="5" font-size="2.4">${t("Échelle")} 1/${E}</text></g></svg>`;
+  const surf=o.q?fS(G.aire(polyOf(o.q))):"";const cartH=`<div style="position:absolute;left:${mg}mm;top:${ph-mg-cart}mm;width:${W}mm;height:${cart}mm;border:.5mm solid #000;display:flex;font:9pt Arial,sans-serif;box-sizing:border-box">
+   <div style="width:38mm;border-right:.3mm solid #000;display:flex;align-items:center;justify-content:center;padding:2mm">${LOGO?`<img src="${LOGO}" style="max-width:34mm;max-height:36mm">`:""}</div>
+   <div style="flex:1;padding:2mm 3mm"><div style="font-size:13pt;font-weight:bold">${esc(o.titre)}</div><div><b>${esc(P.nom)}</b>${P.lieu?" — "+esc(P.lieu):""}</div>${P.client?`<div>${t("Propriétaire / client")} : ${esc(P.client)}</div>`:""}${o.q?`<div>${esc(o.q.n)} : <b>${surf}</b></div>`:""}${o.mention?`<div>${esc(o.mention)}</div>`:""}</div>
+   <div style="width:60mm;border-left:.3mm solid #000;padding:2mm 3mm;font-size:8pt"><div>${t("Échelle")} : <b>1/${E}</b></div><div>${t("Système")} : WGS84 / UTM ${P.zone}${P.hemi}</div><div>${t("Date")} : ${new Date().toLocaleDateString("fr-FR")}</div>${P.operateur?`<div>${t("Établi par")} : ${esc(P.operateur)}</div>`:""}<div style="margin-top:2mm">${t("Visa")} :</div><div style="position:absolute;bottom:1mm;right:2mm;font-size:6pt;color:#666">${t("Établi avec")} TASSO' Topo</div></div></div>`;
+  let html=`<div class="page" style="width:${pw}mm;height:${ph}mm">${s}${cartH}</div>`;
+  if(o.tableau){const pts=o.q?polyOf(o.q):P.pts;const lignes=pts.map((p,i)=>{const b=o.q?pts[(i+1)%pts.length]:null;return`<tr><td>${esc(p.n)}</td><td>${p.x.toFixed(3)}</td><td>${p.y.toFixed(3)}</td><td>${p.z!=null?p.z.toFixed(3):""}</td>${o.q?`<td>${esc(p.n)}–${esc(b.n)}</td><td>${G.d(p,b).toFixed(2)}</td><td>${fA(G.gis(p,b))}</td>`:`<td>${esc(p.c||"")}</td>`}</tr>`}).join("");
+    html+=`<div class="page" style="width:${pw}mm;padding:${mg}mm;box-sizing:border-box;font:10pt Arial,sans-serif"><div style="font-size:13pt;font-weight:bold">${esc(o.titre)} — ${t("Tableau des coordonnées")}</div><div>${esc(P.nom)}${o.q?" · "+esc(o.q.n)+" · "+surf:""} · WGS84 / UTM ${P.zone}${P.hemi}</div><table class="pt"><thead><tr><th>${o.q?t("Borne"):t("Point")}</th><th>X (E)</th><th>Y (N)</th><th>Z</th>${o.q?`<th>${t("Côté")}</th><th>${t("Distance")} (m)</th><th>${t("Gisement")}</th>`:`<th>${t("Code")}</th>`}</tr></thead><tbody>${lignes}</tbody></table>${o.q?`<p>${t("Périmètre")} : ${G.perim(pts).toFixed(2)} m · ${t("Surface")} : ${surf}</p>`:""}</div>`}
+  $("#printArea").innerHTML=html;let st=$("#pageStyle");if(!st){st=document.createElement("style");st.id="pageStyle";document.head.appendChild(st)}st.textContent=`@page{size:${o.format} ${o.orient==="l"?"landscape":"portrait"};margin:0}`;ETAT.operation=t("impression du plan");setTimeout(()=>{window.print();ETAT.operation=null},200)}
+/* =====================================================================
+   DOCUMENTS PRODUITS, RESSOURCES, OPTIONS
+   ===================================================================== */
+function ouvrirDocuments(){ouvrirFenetre("documents",t("Documents produits"),(c,W)=>{W.refresh=async()=>{const docs=(await DB.all("documents").catch(()=>[])).sort((a,b)=>b.date.localeCompare(a.date));c.innerHTML=`<p class="note">${t("Copie de chaque fichier exporté, gardée dans l'application : vous pouvez le retélécharger même si le fichier a été déplacé ou supprimé du téléphone.")}</p>${docs.length?`<table class="t"><tbody>${docs.map(d=>`<tr><td>${esc(d.nom)}</td><td>${new Date(d.date).toLocaleString("fr-FR")}</td><td><button data-g="${d.id}">⬇</button> <button data-d="${d.id}">🗑</button></td></tr>`).join("")}</tbody></table>`:`<p>${t("Aucun document pour l'instant.")}</p>`}`;
+  $$("[data-g]",c).forEach(b=>b.onclick=async()=>{const d=await DB.get("documents",b.dataset.g);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([d.contenu],{type:d.type}));a.download=d.nom;a.click()});$$("[data-d]",c).forEach(b=>b.onclick=async()=>{if(await confirmer(t("Retirer ce document de l'application ?"),"",t("Retirer"),true)){await DB.del("documents",b.dataset.d);W.refresh()}})};W.refresh()},{w:560,h:420})}
+function ouvrirRessources(){ouvrirFenetre("ressources",t("Ressources de production"),(c,W)=>{W.refresh=async()=>{const r=await DB.get("ressources","logo").catch(()=>null);c.innerHTML=`<p class="note">${t("Les ressources sont copiées dans la base protégée de l'application : le fichier d'origine peut ensuite être déplacé ou supprimé sans rien casser. Elles sont incluses dans la sauvegarde complète.")}</p>
+  <div class="res"><b>${t("Logo")}</b> — ${t("rôle : cartouche des plans imprimés")}<br>${r?`<img src="${r.data}" style="max-width:160px;max-height:100px;margin:6px 0;background:#fff"><br><span class="note">${esc(r.nom)} · ${t("importé le")} ${new Date(r.date).toLocaleString("fr-FR")}<br>SHA-256 : ${r.sha.slice(0,24)}…</span>`:t("aucun logo")}</div>
+  <div class="row"><button class="pri" id="rs_imp">${r?t("Remplacer le logo"):t("Importer un logo")}</button>${r?`<button id="rs_exp">${t("Exporter")}</button><button class="dan" id="rs_del">${t("Retirer")}</button>`:""}</div>`;
+  $("#rs_imp",c).onclick=async()=>{const f=await choisirFichier("image/*","url");if(!f)return;const sha=await sha256(f.data);await DB.put("ressources",{id:"logo",nom:f.nom,role:"logo des plans",date:new Date().toISOString(),sha,data:f.data});await chargerLogo();W.refresh();toast(t("Logo copié dans l'application"))};
+  if(r){$("#rs_exp",c).onclick=()=>{const a=document.createElement("a");a.href=r.data;a.download=r.nom;a.click()};$("#rs_del",c).onclick=async()=>{if(await confirmer(t("Retirer le logo ?"),`<p>${t("Utilisé par :")} ${t("Impression du plan (cartouche)")}.</p>`,t("Retirer"),true)){await DB.del("ressources","logo");LOGO=null;W.refresh()}}}};W.refresh()},{w:480,h:420})}
+function ouvrirOptions(){ouvrirFenetre("options",t("Options"),(c,W)=>{c.innerHTML=`<label class="row"><input type="checkbox" id="op_cf"${PREF.confirmFermeture?" checked":""}> ${t("Demander confirmation à la fermeture")}</label><p class="note">${t("Même décochée, la confirmation reste active s'il y a des modifications non enregistrées.")}</p>
+  <div class="grid2"><label>${t("Séparateur CSV")}<select id="op_s"><option value=";">${t("point-virgule (Excel français)")}</option><option value=","${PREF.csvSep===","?" selected":""}>${t("virgule")}</option></select></label><label>${t("Décimales CSV")}<select id="op_d"><option value=",">${t("virgule")}</option><option value="."${PREF.csvDec==="."?" selected":""}>${t("point")}</option></select></label><label>${t("Langue")}<select disabled><option>Français</option><option>English (${t("bientôt")})</option></select></label></div>
+  <div class="row"><button class="pri" id="op_ok">${t("Enregistrer les options")}</button></div>`;W.save=()=>{PREF.confirmFermeture=$("#op_cf",c).checked;PREF.csvSep=$("#op_s",c).value;PREF.csvDec=$("#op_d",c).value;savePref();W.dirty=false;majTitre(W);toast(t("Options enregistrées"));return true};$("#op_ok",c).onclick=()=>W.save()},{w:460,h:360,suivi:true})}
+/* =====================================================================
+   LEVÉ AU DÉCAMÈTRE : côtés + angles mesurés à la corde (méthode 3-4-5)
+   Compensation par moindres carrés de toutes les mesures.
+   ===================================================================== */
+function resoudre(A,b){const n=b.length;const M=A.map((r,i)=>[...r,b[i]]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];if(Math.abs(M[c][c])<1e-14)return null;for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/M[c][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k]}}return M.map((r,i)=>r[n]/r[i])}
+function angleEntre(V,i,n){const a=V[(i-1+n)%n],o=V[i],b=V[(i+1)%n];const u={x:a.x-o.x,y:a.y-o.y},v={x:b.x-o.x,y:b.y-o.y};const c=(u.x*v.x+u.y*v.y)/(Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y)||1);return Math.acos(Math.max(-1,Math.min(1,c)))}
+function angleInterieur(V,i,n){const a=V[(i-1+n)%n],o=V[i],b=V[(i+1)%n];let d=Math.atan2(a.y-o.y,a.x-o.x)-Math.atan2(b.y-o.y,b.x-o.x);d=((d%(2*Math.PI))+2*Math.PI)%(2*Math.PI);return d}
+/* obs : {t:"d",i,j,v,s} distance ; {t:"a",i,v,s} angle au sommet i (radians) */
+function compenserDecametre(n,cotes,angles,diags){const obs=[];cotes.forEach((L,i)=>obs.push({t:"d",i,j:(i+1)%n,v:L,s:0.01}));diags.forEach(d=>obs.push({t:"d",i:d.i,j:d.j,v:d.v,s:0.01}));angles.forEach((a,i)=>{if(a)obs.push({t:"a",i,v:a.v,s:a.s})});
+  const nInc=2*n-3,ddl=obs.length-nInc;if(ddl<0)return{erreur:t("Mesures insuffisantes : il manque")+" "+(-ddl)+" "+t("mesure(s) (un angle à la corde ou une diagonale). Pour un terrain à n côtés, il faut tous les côtés et au moins n − 3 angles ou diagonales.")};
+  /* construction initiale */
+  const mes=angles.filter(Boolean).reduce((s,a)=>s+a.v,0),nb=angles.filter(Boolean).length;const def=nb<n?((n-2)*Math.PI-mes)/(n-nb):Math.PI*(n-2)/n;
+  let V=[{x:0,y:0}],h=0;for(let i=1;i<n;i++){V.push({x:V[i-1].x+cotes[i-1]*Math.cos(h),y:V[i-1].y+cotes[i-1]*Math.sin(h)});const th=angles[i]?angles[i].v:Math.max(0.2,Math.min(Math.PI*1.8,def));h+=Math.PI-th}
+  const toP=V=>{const p=[V[1].x];for(let i=2;i<n;i++)p.push(V[i].x,V[i].y);return p},fromP=p=>{const W=[{x:0,y:0},{x:p[0],y:0}];for(let i=2;i<n;i++)W.push({x:p[2*i-3],y:p[2*i-2]});return W};
+  const modele=(W,o)=>o.t==="d"?Math.hypot(W[o.j].x-W[o.i].x,W[o.j].y-W[o.i].y):angleEntre(W,o.i,n);const res=p=>{const W=fromP(p);return obs.map(o=>(modele(W,o)-o.v)/o.s)};
+  let p=toP(V),r=res(p),lam=1e-3,cout=r.reduce((s,x)=>s+x*x,0);
+  for(let it=0;it<80;it++){const J=obs.map(()=>new Array(p.length).fill(0));p.forEach((_,k)=>{const q=p.slice();const hk=1e-6*Math.max(1,Math.abs(p[k]));q[k]+=hk;const r2=res(q);r2.forEach((v,m)=>J[m][k]=(v-r[m])/hk)});
+    const N=p.map((_,a)=>p.map((_,b)=>J.reduce((s,row)=>s+row[a]*row[b],0)+(a===b?lam*(1+J.reduce((s,row)=>s+row[a]*row[a],0)):0))),g=p.map((_,a)=>-J.reduce((s,row,m)=>s+row[a]*r[m],0));const dx=resoudre(N,g);if(!dx)break;
+    const q=p.map((v,k)=>v+dx[k]),r2=res(q),c2=r2.reduce((s,x)=>s+x*x,0);if(c2<cout){p=q;r=r2;const gain=cout-c2;cout=c2;lam=Math.max(lam/5,1e-9);if(gain<1e-10)break}else{lam*=10;if(lam>1e8)break}}
+  V=fromP(p);if((G.aire(V)<0)!==(compenserDecametre.sens==="horaire"))V=V.map(v=>({x:v.x,y:-v.y}));const W=V;const resid=obs.map(o=>({...o,calc:modele(W,o),ecart:modele(W,o)-o.v}));return{V:W,resid,ddl,s0:ddl>0?Math.sqrt(cout/ddl):null}}
+function ouvrirDecametre(){ouvrirFenetre("decametre",t("Levé au décamètre"),(c,W)=>{let n=4;
+  c.innerHTML=`<p class="note">${t("Mesurez tous les côtés. À certains sommets, reportez une distance a sur un côté et b sur l'autre (ex. 2 m et 2 m), puis mesurez la corde c entre ces deux repères (méthode 3-4-5). Il faut au moins n − 3 angles (ou des diagonales) ; chaque mesure en plus permet de contrôler et d'améliorer le résultat.")}</p>
+  <div class="grid2"><label>${t("Nombre de côtés")}<select id="dm_n">${[3,4,5,6,7,8,9,10,11,12].map(k=>`<option${k===4?" selected":""}>${k}</option>`).join("")}</select></label><label>${t("Préfixe des sommets")}<input id="dm_p" value="B"></label><label>${t("Repères a et b par défaut")} (m)<input id="dm_a" inputmode="decimal" value="2"></label><label>${t("Ordre des sommets")}<select id="dm_s"><option value="horaire">${t("sens des aiguilles d'une montre")}</option><option value="anti">${t("sens inverse")}</option></select></label></div>
+  <div id="dm_t"></div><h3>${t("Diagonales (facultatif, très utile)")}</h3><div id="dm_d"></div><div class="row"><button id="dm_dadd">＋ ${t("Diagonale")}</button></div>
+  <div class="row"><button class="pri" id="dm_ok">${t("Calculer le terrain")}</button></div><div id="dm_r"></div>`;
+  const nomS=i=>($("#dm_p",c).value||"B")+(i+1);
+  function table(){n=+$("#dm_n",c).value;const a0=$("#dm_a",c).value;$("#dm_t",c).innerHTML=`<table class="t"><thead><tr><th>${t("Côté")}</th><th>${t("Longueur")} (m)</th><th>${t("Angle au sommet")}</th><th>a (m)</th><th>b (m)</th><th>${t("Corde")} c (m)</th></tr></thead><tbody>${Array.from({length:n},(_,i)=>`<tr><td>${nomS(i)} → ${nomS((i+1)%n)}</td><td><input class="dm_L" inputmode="decimal" style="width:80px"></td><td>${nomS(i)}</td><td><input class="dm_aa" inputmode="decimal" style="width:52px" value="${a0}"></td><td><input class="dm_bb" inputmode="decimal" style="width:52px" value="${a0}"></td><td><input class="dm_c" inputmode="decimal" style="width:70px" placeholder="${t("vide = non mesuré")}"></td></tr>`).join("")}</tbody></table>`}
+  const diag=()=>{const d=document.createElement("div");d.className="row dm_dg";d.innerHTML=`${t("de")} <select class="dm_di">${Array.from({length:n},(_,i)=>`<option value="${i}">${nomS(i)}</option>`).join("")}</select> ${t("à")} <select class="dm_dj">${Array.from({length:n},(_,i)=>`<option value="${i}"${i===2?" selected":""}>${nomS(i)}</option>`).join("")}</select> <input class="dm_dv" inputmode="decimal" placeholder="${t("distance")} (m)" style="width:110px"> <button class="dm_dx">✕</button>`;$(".dm_dx",d).onclick=()=>d.remove();$("#dm_d",c).appendChild(d)};
+  table();$("#dm_n",c).onchange=()=>{table();$("#dm_d",c).innerHTML=""};$("#dm_p",c).oninput=table;$("#dm_dadd",c).onclick=diag;
+  $("#dm_ok",c).onclick=()=>essai(()=>{const rows=[...$$("#dm_t tbody tr",c)];const cotes=rows.map((r,i)=>{const v=num($(".dm_L",r).value);if(!(v>0))throw new Error(t("Longueur manquante pour le côté ")+nomS(i)+" → "+nomS((i+1)%n));return v});
+    const angles=rows.map((r,i)=>{const cc=$(".dm_c",r).value.trim();if(!cc)return null;const a=num($(".dm_aa",r).value),b=num($(".dm_bb",r).value),ch=num(cc);if(!(a>0&&b>0&&ch>0))throw new Error(t("Valeurs a, b ou corde invalides au sommet ")+nomS(i));if(ch>=a+b||ch<=Math.abs(a-b))throw new Error(t("Corde impossible au sommet ")+nomS(i)+" : "+t("elle doit être comprise entre")+" "+Math.abs(a-b).toFixed(2)+" "+t("et")+" "+(a+b).toFixed(2)+" m");const v=Math.acos((a*a+b*b-ch*ch)/(2*a*b));const s=0.01/(Math.min(a,b)*Math.max(0.3,Math.cos(v/2)));return{v,s,a,b,ch}});
+    const diags=$$(".dm_dg",c).map(d=>({i:+$(".dm_di",d).value,j:+$(".dm_dj",d).value,v:num($(".dm_dv",d).value)})).filter(d=>d.v>0&&d.i!==d.j);
+    compenserDecametre.sens=$("#dm_s",c).value;const R=compenserDecametre(n,cotes,angles,diags);if(R.erreur)throw new Error(R.erreur);const V=R.V,A=Math.abs(G.aire(V));W.R={V,n,nom:nomS};
+    const dr=R.resid.filter(o=>o.t==="d"),ar=R.resid.filter(o=>o.t==="a");const maxD=Math.max(...dr.map(o=>Math.abs(o.ecart))),maxA=ar.length?Math.max(...ar.map(o=>Math.abs(o.ecart)*Math.min(angles[o.i].a,angles[o.i].b))):0;
+    const qual=R.ddl===0?`<span class="note">${t("Aucune mesure en plus : le terrain est déterminé mais sans contrôle. Mesurez un angle ou une diagonale de plus pour vérifier.")}</span>`:(maxD<=0.03&&maxA<=0.03?`<span class="ok">✓ ${t("Mesures cohérentes")}</span> (${t("plus grand écart")} ${(Math.max(maxD,maxA)*100).toFixed(1)} cm)`:`<span class="ko">⚠ ${t("Mesures peu cohérentes")} : ${t("plus grand écart")} ${(Math.max(maxD,maxA)*100).toFixed(1)} cm. ${t("Vérifiez les valeurs marquées en rouge, puis remesurez si besoin.")}</span>`);
+    const svgW=300,ex=etendue(V),k=Math.min((svgW-40)/Math.max(ex.x1-ex.x0,1),(200-40)/Math.max(ex.y1-ex.y0,1)),X=x=>20+(x-ex.x0)*k,Y=y=>180-(y-ex.y0)*k;
+    const croquis=`<svg viewBox="0 0 ${svgW} 200" style="width:100%;max-width:420px;background:var(--plan);border:1px solid var(--bordure);border-radius:6px"><polygon points="${V.map(p=>X(p.x)+","+Y(p.y)).join(" ")}" fill="#0B4F9C22" stroke="#0B4F9C" stroke-width="2"/>${V.map((p,i)=>`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3" fill="#C0392B"/><text x="${X(p.x)+4}" y="${Y(p.y)-4}" font-size="11" fill="currentColor">${esc(nomS(i))}</text>`).join("")}${diags.map(d=>`<line x1="${X(V[d.i].x)}" y1="${Y(V[d.i].y)}" x2="${X(V[d.j].x)}" y2="${Y(V[d.j].y)}" stroke="#D98E04" stroke-dasharray="4 3"/>`).join("")}</svg>`;
+    const cl=e=>Math.abs(e)>0.03?"ko":"";
+    $("#dm_r",c).innerHTML=`<div class="res">${t("Surface du terrain")} : <b>${fS(A)}</b><br>${t("Périmètre")} : ${fm(G.perim(V))} m<br>${qual}</div>${croquis}
+    <table class="t"><thead><tr><th>${t("Côté / diagonale")}</th><th>${t("Mesuré")}</th><th>${t("Compensé")}</th><th>${t("Écart")} (cm)</th></tr></thead><tbody>${dr.map(o=>`<tr><td>${esc(nomS(o.i))}–${esc(nomS(o.j))}</td><td>${o.v.toFixed(3)}</td><td>${o.calc.toFixed(3)}</td><td class="${cl(o.ecart)}">${(o.ecart*100).toFixed(1)}</td></tr>`).join("")}</tbody></table>
+    <table class="t" style="margin-top:6px"><thead><tr><th>${t("Sommet")}</th><th>${t("Angle mesuré")}</th><th>${t("Angle retenu")}</th></tr></thead><tbody>${V.map((_,i)=>{const m=angles[i],ai=angleInterieur(V,i,n);return`<tr><td>${esc(nomS(i))}</td><td>${m?fA(m.v)+` <span class="note">(${t("corde")} ${m.ch} m)</span>`:'<span class="note">'+t("non mesuré")+"</span>"}</td><td class="${m&&cl((angleEntre(V,i,n)-m.v)*Math.min(m.a,m.b))}">${fA(ai)}</td></tr>`}).join("")}</tbody></table>
+    <h3>${t("Placer le terrain dans le projet")}</h3><div class="grid2"><label>${t("Sommet")} ${esc(nomS(0))} ${t("sur le point")}<span class="rech dm_o"><input placeholder="${t("vide = repère local 1000 / 1000")}" autocomplete="off"><button class="vider">✕</button></span></label>
+     <label>${t("Côté")} ${esc(nomS(0))}→${esc(nomS(1))} : ${t("gisement")} (${AU().n})<input id="dm_g" inputmode="decimal" value="${P.angle==="gr"?100:90}"></label><label>${t("ou en direction du point")}<span class="rech dm_v"><input placeholder="${t("facultatif")}" autocomplete="off"><button class="vider">✕</button></span></label></div>
+    <div class="row"><button class="pri" id="dm_cr">${t("Créer les bornes et la parcelle")}</button></div>`;activerChamps($("#dm_r",c));
+    $("#dm_cr",c).onclick=()=>essai(()=>{const oN=$(".dm_o input",c).value.trim(),vN=$(".dm_v input",c).value.trim();const O=oN?lirePt(c,"dm_o"):{x:1000,y:1000};let g=angIn($("#dm_g",c).value);if(vN){const Q=lirePt(c,"dm_v");g=G.gis(O,Q)}if(isNaN(g))throw new Error(t("Gisement invalide."));
+      const e1={x:Math.sin(g),y:Math.cos(g)},e2={x:-Math.cos(g),y:Math.sin(g)};const pts=V.map(v=>({x:O.x+v.x*e1.x+v.y*e2.x,y:O.y+v.x*e1.y+v.y*e2.y}));
+      commit(()=>{const ids=pts.map((p,i)=>{if(i===0&&oN)return ptByName(oN).id;let nm=nomS(i);if(ptByName(nm))nm=prochainNom($("#dm_p",c).value||"B");return ajouterPoint(p.x,p.y,null,nm,"borne (décamètre)").id});const q={id:uid(),n:t("Terrain levé au décamètre"),type:"parcelle",ids};P.parc.push(q);ETAT.sel.parc=q.id},t("Terrain créé à partir du levé au décamètre"));zoomTout(pts);toast(t("Terrain créé : surface ")+Math.abs(G.aire(pts)).toFixed(2)+" m²")})})},{w:660,h:640})}
+/* =====================================================================
+   ASSISTANT CLAUDE (mode connecté) : lecture de documents et remplissage
+   ===================================================================== */
+const MODELES=[["claude-sonnet-5-5","Claude Sonnet 5.5 (recommandé)"],["claude-haiku-5-5","Claude Haiku 5.5 (rapide, moins cher)"],["claude-opus-5-5","Claude Opus 5.5 (le plus puissant)"]];
+/* Clé partagée entre toutes les applications TASSO' publiées à la même adresse (même navigateur) */
+const CLE_TASSO="tasso_claude";
+function cleClaude(){const s=LS.get(CLE_TASSO,null);return{cle:PREF.claudeCle||(s&&s.cle)||"",modele:PREF.claudeModele||(s&&s.modele)||MODELES[0][0]}}
+function enregistrerCle(cle,modele,partager){PREF.claudeCle=cle;PREF.claudeModele=modele;savePref();if(partager&&cle)LS.set(CLE_TASSO,{cle,modele,app:APP.nom,date:new Date().toISOString()})}
+function retirerCle(){PREF.claudeCle="";savePref();try{localStorage.removeItem(CLE_TASSO)}catch(e){}}
+async function appelClaude(contenu,systeme){const K=cleClaude();if(!K.cle)throw new Error(t("Indiquez d'abord votre clé API Claude (Réglages de l'assistant)."));if(!navigator.onLine)throw new Error(t("Pas de connexion Internet : l'assistant Claude ne fonctionne qu'en mode connecté."));
+  ETAT.operation=t("échange avec Claude");try{const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"x-api-key":K.cle,"anthropic-version":"2023-06-01","content-type":"application/json","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:K.modele,max_tokens:8000,system:systeme,messages:[{role:"user",content:contenu}]})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Claude : "+((j.error&&j.error.message)||("erreur "+r.status)));return(j.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n")}finally{ETAT.operation=null}}
+function lireJSON(txt){const m=txt.match(/```(?:json)?\s*([\s\S]*?)```/);const s=m?m[1]:txt.slice(txt.indexOf("{"),txt.lastIndexOf("}")+1);return JSON.parse(s)}
+function fichiersVersContenu(files){return Promise.all([...files].map(f=>new Promise((res,rej)=>{const r=new FileReader();r.onerror=()=>rej(r.error);if(f.type.startsWith("image/")||f.type==="application/pdf"){r.onload=()=>{const b64=r.result.split(",")[1];res(f.type==="application/pdf"?{type:"document",source:{type:"base64",media_type:"application/pdf",data:b64}}:{type:"image",source:{type:"base64",media_type:f.type,data:b64}})};r.readAsDataURL(f)}else{r.onload=()=>res({type:"text",text:"Fichier "+f.name+" :\n"+r.result});r.readAsText(f)}})))}
+const SYS_TOPO="Tu es l'assistant de topographie intégré au logiciel TASSO' Topo (Cameroun, système WGS84 / UTM). Tu lis des documents (carnets de terrain, plans, titres fonciers, tableaux de coordonnées, fichiers d'appareils) et tu en extrais les données demandées. N'invente jamais une valeur : si un chiffre est illisible ou douteux, ne le mets pas et signale-le dans « remarques ». Réponds en français.";
+function ouvrirClaude(tache){ouvrirFenetre("claude",t("Assistant Claude (connecté)"),(c,W)=>{const K=cleClaude(),part=LS.get(CLE_TASSO,null);c.innerHTML=`<details${K.cle?"":" open"}><summary>⚙ ${t("Réglages de l'assistant")}</summary><div class="grid2"><label>${t("Clé API Claude")}<input id="cl_k" type="password" autocomplete="off" value="${esc(K.cle)}" placeholder="sk-ant-…"></label><label>${t("Modèle")}<select id="cl_m">${MODELES.map(([v,l])=>`<option value="${v}"${K.modele===v?" selected":""}>${l}</option>`).join("")}</select></label></div>
+  <label class="row"><input type="checkbox" id="cl_p" checked> ${t("Partager cette clé avec les autres applications TASSO' de ce navigateur")}</label>${part&&!PREF.claudeCle?`<p class="note ok">✓ ${t("Clé retrouvée depuis")} ${esc(part.app||"TASSO'")}.</p>`:""}
+  <p class="note">${t("La clé se crée sur console.anthropic.com (facturation à l'usage, distincte de l'abonnement Claude ; fixez une limite de dépenses). Elle reste enregistrée uniquement dans ce navigateur, jamais dans le code publié. Les documents envoyés sont transmis à Anthropic pour être lus.")}</p><div class="row"><button id="cl_sv">${t("Enregistrer les réglages")}</button><button class="dan" id="cl_rm">${t("Retirer la clé")}</button></div></details>
+  <div class="grid2" style="margin-top:8px"><label>${t("Ce que Claude doit faire")}<select id="cl_t"><option value="points">${t("Lire un document et remplir la liste des points")}</option><option value="poly">${t("Lire un carnet de terrain et remplir le cheminement")}</option><option value="question">${t("Répondre à une question sur le projet")}</option></select></label></div>
+  <div class="row"><label>${t("Documents")}</label><input type="file" id="cl_f" multiple accept="image/*,application/pdf,.txt,.csv"></div><textarea id="cl_q" rows="4" style="width:100%" placeholder="${t("Précisions, ou collez ici un texte (ex. : « les coordonnées sont en zone 33 », « ignorer la colonne Z »)…")}"></textarea>
+  <div class="row"><button class="pri" id="cl_go">✦ ${t("Envoyer à Claude")}</button><span id="cl_e" class="note"></span></div><div id="cl_r"></div>`;
+  if(tache)$("#cl_t",c).value=tache;
+  $("#cl_sv",c).onclick=()=>{enregistrerCle($("#cl_k",c).value.trim(),$("#cl_m",c).value,$("#cl_p",c).checked);toast(t("Réglages de l'assistant enregistrés")+($("#cl_p",c).checked?" · "+t("clé partagée avec les applications TASSO'"):""))};
+  $("#cl_rm",c).onclick=async()=>{if(await confirmer(t("Retirer la clé API ?"),`<p>${t("La clé sera effacée de TASSO' Topo et de l'espace partagé : les autres applications TASSO' de ce navigateur ne la trouveront plus.")}</p>`,t("Retirer"),true)){retirerCle();$("#cl_k",c).value="";toast(t("Clé retirée"))}};
+  $("#cl_go",c).onclick=async()=>{const k=$("#cl_k",c).value.trim();if(k&&(k!==PREF.claudeCle||$("#cl_m",c).value!==PREF.claudeModele))enregistrerCle(k,$("#cl_m",c).value,$("#cl_p",c).checked);const tache=$("#cl_t",c).value,files=$("#cl_f",c).files,q=$("#cl_q",c).value.trim();
+    if(tache!=="question"&&!files.length&&!q)return toast(t("Joignez un document ou collez un texte."));const go=$("#cl_go",c);go.disabled=true;$("#cl_e",c).textContent=t("Claude lit le document…");$("#cl_r",c).innerHTML="";
+    try{const contenu=await fichiersVersContenu(files);let consigne;
+      if(tache==="points")consigne=`Extrais tous les points avec leurs coordonnées. Le projet est en UTM zone ${P.zone}${P.hemi}. Réponds UNIQUEMENT par un bloc JSON : {"type":"xy" ou "latlon","points":[{"n":"nom","x":nombre,"y":nombre,"z":nombre ou null,"c":"code ou nature"}],"remarques":"texte"}. Pour "xy" : x = Est (X), y = Nord (Y), en mètres. Pour "latlon" : x = longitude, y = latitude, en degrés décimaux.`;
+      else if(tache==="poly")consigne=`Extrais le cheminement (polygonale) du carnet. Réponds UNIQUEMENT par un bloc JSON : {"reference":"nom du point de référence de départ","fermeture":"nom de la référence de fermeture ou null","unite":"gr" ou "deg","stations":[{"n":"nom de la station","angle":nombre (angle horizontal lu depuis la station arrière vers la suivante, sens horaire),"distance":nombre (distance horizontale vers la station suivante, null pour la dernière)}],"remarques":"texte"}. La première station est le point de départ connu, la dernière la station d'arrivée.`;
+      else consigne=`Voici le projet en cours (JSON résumé) : ${JSON.stringify({nom:P.nom,lieu:P.lieu,systeme:"UTM "+P.zone+P.hemi,unite_angle:P.angle,points:P.pts.slice(0,400).map(p=>[p.n,+p.x.toFixed(3),+p.y.toFixed(3),p.z,p.c]),surfaces:P.parc.map(q=>({nom:q.n,type:q.type,bornes:polyOf(q).map(p=>p.n),surface_m2:+Math.abs(G.aire(polyOf(q))).toFixed(2)}))})}\nRéponds à la question en français, simplement et précisément. Donne les calculs quand c'est utile.`;
+      contenu.push({type:"text",text:consigne+(q?"\n\nPrécisions de l'utilisateur : "+q:"")});const rep=await appelClaude(contenu,SYS_TOPO);$("#cl_e",c).textContent="";
+      if(tache==="question"){$("#cl_r",c).innerHTML=`<div class="res" style="white-space:pre-wrap">${esc(rep)}</div>`;return}
+      const j=lireJSON(rep);if(tache==="points")montrerPointsClaude(c,j);else remplirPolyClaude(c,j)}
+    catch(e){$("#cl_e",c).textContent="";$("#cl_r",c).innerHTML=`<div class="res ko">${esc(e.message||String(e))}</div>`}finally{go.disabled=false}}},{w:620,h:600})}
+function montrerPointsClaude(c,j){const pts=(j.points||[]).filter(p=>isFinite(num(p.x))&&isFinite(num(p.y)));const ll=j.type==="latlon";
+  $("#cl_r",c).innerHTML=`<div class="res">${pts.length} ${t("points lus")}${ll?" ("+t("latitude/longitude, convertis en UTM")+" "+P.zone+")":""}${j.remarques?`<br><b>${t("Remarques de Claude")} :</b> ${esc(j.remarques)}`:""}</div><p class="note">${t("Vérifiez chaque valeur avec le document avant d'importer : décochez les lignes douteuses.")}</p>
+  <table class="t"><thead><tr><th>✓</th><th>${t("Nom")}</th><th>${ll?t("Longitude"):"X (E)"}</th><th>${ll?t("Latitude"):"Y (N)"}</th><th>Z</th><th>${t("Code")}</th></tr></thead><tbody>${pts.map((p,i)=>`<tr><td><input type="checkbox" data-i="${i}" checked></td><td>${esc(p.n)}${ptByName(p.n)?' <span class="ko">('+t("existe")+")</span>":""}</td><td>${esc(p.x)}</td><td>${esc(p.y)}</td><td>${p.z??""}</td><td>${esc(p.c||"")}</td></tr>`).join("")}</tbody></table><div class="row"><button class="pri" id="cl_imp">${t("Importer les points cochés")}</button></div>`;
+  $("#cl_imp",c).onclick=()=>{const ok=$$("[data-i]:checked",c).map(x=>pts[+x.dataset.i]);commit(()=>ok.forEach(p=>{let x=num(p.x),y=num(p.y);if(ll){const u=UTM.versUTM(y,x,P.zone);x=u.x;y=u.y}let n=String(p.n||"").trim()||prochainNom();if(ptByName(n))n+="_c";ajouterPoint(x,y,p.z==null?null:num(p.z),n,p.c||"Claude")}),ok.length+" "+t("points importés par Claude"));zoomTout();toast(ok.length+" "+t("points importés"))}}
+function remplirPolyClaude(c,j){const st=j.stations||[];$("#cl_r",c).innerHTML=`<div class="res">${st.length} ${t("stations lues")}${j.remarques?`<br><b>${t("Remarques de Claude")} :</b> ${esc(j.remarques)}`:""}</div><button class="pri" id="cl_pl">${t("Remplir le cheminement")}</button>`;
+  $("#cl_pl",c).onclick=()=>{if(j.unite&&j.unite!==P.angle)toast(t("Attention : le carnet est en ")+j.unite+t(", le projet en ")+P.angle+t(". Changez l'unité dans les paramètres si besoin."),5000);ouvrirCalculs("poly");setTimeout(()=>{const z=$("#ca_c");if(!z)return;const tb=$("#pl_t tbody",z);while(tb.rows.length<st.length)$("#pl_add",z).click();while(tb.rows.length>st.length&&tb.rows.length>2)$("#pl_rm",z).click();
+    [...tb.rows].forEach((r,i)=>{const s=st[i]||{};$(".pl_n input",r).value=s.n||"";$(".pl_a",r).value=s.angle??"";$(".pl_d",r).value=s.distance??""});$(".pl_r0 input",z).value=j.reference||"";$(".pl_rf input",z).value=j.fermeture||"";toast(t("Cheminement rempli : vérifiez puis cliquez sur Calculer."))},100)}}
+/* =====================================================================
+   EXPLORATEUR DE PROJET, ACCUEIL, BARRE D'ÉTAT
+   ===================================================================== */
+function majExplorateur(){const e=$("#explorer .ex_c");if(!e)return;const grp=(titre,ic,items,ouvrir)=>`<details open><summary>${ic} ${esc(titre)} <span class="note">(${items.length})</span></summary>${items.map(q=>`<div class="ex_it${q.id===ETAT.sel.parc||q.id===ETAT.sel.pt?" sel":""}" data-id="${q.id}" data-k="${q.k}">${esc(q.n)}</div>`).join("")}</details>`;
+  const par=ty=>P.parc.filter(q=>q.type===ty).map(q=>({id:q.id,n:q.n+" · "+Math.abs(G.aire(polyOf(q))).toFixed(0)+" m²",k:"parc"}));
+  e.innerHTML=`<div class="ex_p">📁 <b>${esc(P.nom)}</b>${ETAT.dirty?" ●":""}</div>${grp(t("Points"),"⌖",P.pts.slice(0,300).map(p=>({id:p.id,n:p.n,k:"pt"})))}${grp(t("Parcelles"),"▱",par("parcelle").concat(par("decoupe")))}${grp(t("Lots"),"▦",par("lot"))}${grp(t("Voies"),"═",par("voie"))}${grp(t("Bâtiments"),"🏠",par("batiment"))}${grp(t("Profils"),"📈",P.lignes.map(l=>({id:l.id,n:l.n,k:"ligne"})))}`;
+  $$(".ex_it",e).forEach(d=>d.onclick=()=>{const k=d.dataset.k,id=d.dataset.id;if(k==="pt"){ETAT.sel.pt=id;const p=ptById(id);VUE.cx=p.x;VUE.cy=p.y;render()}else if(k==="parc"){ETAT.sel.parc=id;ETAT.sel.pt=null;zoomTout(polyOf(parcById(id)))}else{const l=P.lignes.find(x=>x.id===id);zoomTout(l.ids.map(ptById).filter(Boolean))}majExplorateur()});
+  $$(".ex_it",e).forEach(d=>d.ondblclick=()=>{d.dataset.k==="pt"?ouvrirPoints():d.dataset.k==="parc"?ouvrirSurfaces():ouvrirProfil()})}
+function basculerExplorateur(v){PREF.explorateur=v==null?!PREF.explorateur:v;savePref();$("#explorer").style.display=PREF.explorateur?"flex":"none";buildMenus();setTimeout(resizePlan,0)}
+function montrerAccueil(v){$("#accueil").style.display=v?"block":"none";$$("#ongletsPlan button").forEach(b=>b.classList.toggle("on",(b.dataset.o==="acc")===v));if(v)majAccueil();else setTimeout(resizePlan,0)}
+function majAccueil(){const all=Object.values(projets()).sort((a,b)=>(b.modifie||"").localeCompare(a.modifie||"")).slice(0,6);$("#accueil").innerHTML=`<div style="max-width:760px;margin:0 auto;padding:18px"><div class="big">TASSO' Topo</div><p class="note">${t("Géométrie et topographie : bornage, calculs, lotissement, implantation, profils et cubatures.")}</p>
+  <h3>${t("Commencer")}</h3><div class="row"><button class="pri" onclick="nouveau()">🗋 ${t("Nouveau projet")}</button><button onclick="importerPoints()">⇪ ${t("Importer des points")}</button><button onclick="ouvrirDecametre()">📐 ${t("Levé au décamètre")}</button><button onclick="ouvrirGPS()">🛰 ${t("Relever au GPS")}</button><button onclick="ouvrirClaude()">✦ ${t("Lire un document avec Claude")}</button><button onclick="chargerExemple()">${t("Projet d'exemple")}</button></div>
+  <h3>${t("Projets récents")}</h3>${all.length?all.map(p=>`<div class="row"><button data-o="${p.id}" style="flex:1;text-align:left"><b>${esc(p.nom)}</b> <span class="note">· ${esc(p.lieu||"")} · ${p.pts.length} ${t("points")} · ${new Date(p.modifie).toLocaleDateString("fr-FR")}</span></button></div>`).join(""):`<p class="note">${t("Aucun projet enregistré.")}</p>`}
+  <h3>${t("Projet en cours")}</h3><p><b>${esc(P.nom)}</b>${ETAT.dirty?" ● "+t("non enregistré"):""} · ${P.pts.length} ${t("points")} · ${P.parc.length} ${t("surfaces")} <button onclick="montrerAccueil(false)">${t("Aller au plan")} →</button></p></div>`;
+  $$("#accueil [data-o]").forEach(b=>b.onclick=async()=>{if(!await siModifie())return;chargerProjet(projets()[b.dataset.o]);montrerAccueil(false)})}
+/* =====================================================================
+   MANUEL, À PROPOS, EXEMPLE
+   ===================================================================== */
+function ouvrirManuel(){ouvrirFenetre("manuel",t("Manuel d'utilisation"),c=>{c.innerHTML=`<h3>1. ${t("Projet")}</h3><p>${t("Fichier › Nouveau projet, puis Projet › Paramètres : nom, lieu, client, zone UTM (32 à l'ouest de 12° E, 33 à l'est), unité d'angle (grades par défaut). Fichier › Enregistrer (Ctrl+S). Une sauvegarde automatique protège contre les coupures, mais seul « Enregistrer » valide le travail.")}</p>
+  <h3>2. ${t("Points")}</h3><p>${t("Point › Liste des points pour saisir X, Y, Z ; Fichier › Importer des points pour un CSV/TXT d'appareil ; Levé › Relever au GPS ; ou Outils › Assistant Claude pour lire une photo de carnet, un plan ou un PDF.")}</p>
+  <h3>3. ${t("Surfaces et bornage")}</h3><p>${t("Surface › Tracer une parcelle (touchez les bornes dans l'ordre, puis Terminer) ou tapez la liste des bornes. La fenêtre donne la surface (m² et ha-a-ca), le périmètre, les longueurs et gisements des côtés.")}</p>
+  <h3>3 bis. ${t("Levé au décamètre")}</h3><p>${t("Surface › Levé au décamètre : saisissez la longueur de chaque côté et, aux sommets choisis, les repères a et b (ex. 2 m) et la corde c mesurée entre eux. Le programme en déduit les angles, compense toutes les mesures, donne la surface et signale les mesures incohérentes. Au moins n − 3 angles (ou diagonales) sont nécessaires ; chaque mesure en plus sert de contrôle. Indiquez le sens de parcours des sommets.")}</p><h3>4. ${t("Calculs")}</h3><p>${t("Gisement et distance, rayonnement, intersection, cheminement (polygonale) avec fermetures angulaire et linéaire et compensation proportionnelle aux distances, et conversion WGS84 ↔ UTM.")}</p>
+  <h3>5. ${t("Aménagement")}</h3><p>${t("Découpe : détache une surface donnée parallèlement ou perpendiculairement à un côté. Lotissement : voie le long de la façade puis lots égaux ou de surface donnée. Bâtiment : placé par reculs depuis une ligne de base, avec contrôle des diagonales et des limites.")}</p>
+  <h3>6. ${t("Terrain")}</h3><p>${t("Implantation depuis une station : angles et distances à reporter. Guidage GPS : flèche et distance vers le point (précision du téléphone 3 à 5 m).")}</p>
+  <h3>7. ${t("Profils et cubatures")}</h3><p>${t("Profil : points dans l'ordre, ligne projet en pente ou en plateforme. Cubatures : modèle triangulé du terrain, volumes de déblai et de remblai, altitude d'équilibre.")}</p>
+  <h3>8. ${t("Sorties")}</h3><p>${t("Imprimer le plan / PDF (cartouche, échelle, nord, cotes, tableau des coordonnées), CSV pour Excel, DXF pour AutoCAD/Covadis, KML pour Google Earth. Copie de chaque fichier dans Fichier › Documents produits.")}</p>
+  <h3>9. ${t("Interface")}</h3><p>${t("Menus déroulés au survol (au toucher sur téléphone). Barres d'outils déplaçables par leur poignée ⋮⋮ vers un bord de l'écran, ou flottantes ; × pour les fermer, Affichage › Barres d'outils pour les rouvrir. Fenêtres déplaçables, redimensionnables, avec Réduire, Agrandir et Fermer. Trois thèmes et trois résolutions dans Affichage.")}</p>
+  <p class="note">${t("Le programme demande confirmation avant de fermer s'il reste des fenêtres ouvertes ou des modifications non enregistrées.")}</p>`},{w:640,h:560})}
+function ouvrirAPropos(){ouvrirFenetre("apropos",t("À propos"),c=>{c.innerHTML=`<div class="big">TASSO' Topo</div><p>${t("Version")} ${APP.version} — ${APP.date}</p><dl>
+  <dt><b>${t("Conçu, vérifié et approuvé par")}</b></dt><dd>NKENLIFACK Florent TASSO' NDOMBOU — ${t("idée, choix des fonctions (surfaces et bornage, levé au décamètre par la méthode de la corde, calculs topographiques, implantation et GPS, profils et cubatures, lotissement, implantation de bâtiment, découpes de surface, assistant Claude), modèle d'interface, essais et validation.")}</dd>
+  <dt><b>${t("Réalisé avec")}</b></dt><dd>Claude (Anthropic), ${t("assistant IA, pour l'écriture du code et des calculs.")}</dd>
+  <dt><b>${t("Fabriqué et distribué via")}</b></dt><dd>GitHub (${t("compte")} taflo062016-oss) — ${t("après validation de cette version de test.")}</dd>
+  <dt><b>${t("Bibliothèques tierces")}</b></dt><dd>${t("Aucune : tout le code est contenu dans ce fichier. L'assistant Claude utilise l'API d'Anthropic (en ligne, avec la clé de l'utilisateur).")}</dd>
+  <dt><b>${t("Licence")}</b></dt><dd>${t("à définir (MIT proposée)")}</dd></dl>
+  <p class="note">${t("Le programme demande confirmation avant de fermer s'il reste des fenêtres ouvertes ou des modifications non enregistrées. Les résultats sont des aides au calcul : un plan officiel de bornage doit être établi et signé par un géomètre assermenté.")}</p>`},{w:560,h:500})}
+async function chargerExemple(){if(!await siModifie())return;const p=nouveauProjet();p.nom="Exemple — Bertoua Tindamba";p.lieu="Bertoua";p.zone=33;p.client="Exemple";P=p;const o=UTM.versUTM(4.5775,13.6845,33);const x0=Math.round(o.x),y0=Math.round(o.y);
+  const B=[[0,0,702.40],[32.15,3.20,701.85],[29.80,41.60,700.30],[-2.40,38.90,700.95]];B.forEach((b,i)=>ajouterPoint(x0+b[0],y0+b[1],b[2],"B"+(i+1),"borne"));
+  [[10,10,701.9],[20,12,701.5],[12,25,701.0],[24,28,700.7],[6,32,700.9],[16,5,702.0]].forEach((b,i)=>ajouterPoint(x0+b[0],y0+b[1],b[2],"T"+(i+1),"terrain"));
+  ajouterPoint(x0-15,y0-12,703.1,"S1","station");ajouterPoint(x0+50,y0-8,702.6,"S2","station");P.parc.push({id:uid(),n:"Parcelle Tindamba",type:"parcelle",ids:P.pts.slice(0,4).map(q=>q.id)});
+  ETAT.undo=[];ETAT.redo=[];ETAT.sel={pt:null,parc:P.parc[0].id};setDirty(true);refreshWins();montrerAccueil(false);zoomTout();toast(t("Projet d'exemple chargé : essayez Surfaces, Découpe, Lotissement, Bâtiment, Cubatures…"),4500)}
+/* =====================================================================
+   DÉMARRAGE
+   ===================================================================== */
+const _refresh=refreshWins;refreshWins=function(){_refresh();majExplorateur();if($("#accueil").style.display==="block")majAccueil()};
+const _status=majStatus;majStatus=function(){_status();majExplorateur();const u=$("#st_u");if(u)u.textContent=t("Mètre")+" · UTM "+P.zone+P.hemi+" · "+(P.angle==="gr"?t("grades"):t("degrés"))};
+function init(){applyPref();creerBarres();buildMenus();
+  const b=LS.get("tt_brouillon",null),cur=projets()[LS.get("tt_courant","")];if(b&&b.P){P=Object.assign(nouveauProjet(),b.P);ETAT.dirty=!!b.dirty;if(b.dirty)setTimeout(()=>toast(t("Travail non enregistré récupéré (sauvegarde automatique)."),4500),600)}else if(cur)P=Object.assign(nouveauProjet(),cur);
+  if(PREF.explorateur==null)PREF.explorateur=innerWidth>760;basculerExplorateur(PREF.explorateur);
+  $("#st_snap").onclick=()=>{ETAT.snap=!ETAT.snap;$("#st_snap").classList.toggle("on",ETAT.snap)};$("#st_snap").classList.toggle("on",ETAT.snap);
+  chargerLogo();new ResizeObserver(()=>resizePlan()).observe($("#main"));resizePlan();zoomTout();majStatus();montrerAccueil(!P.pts.length)}
+ETAT.snap=true;
+init();
+
+</script>
+</body>
+</html>
+<script>/* TASSO' : installation hors ligne */if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
