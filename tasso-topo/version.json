@@ -1,7 +1,7 @@
 {
- "version": "0.4.3",
+ "version": "0.4.4",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Calepinage : porte (côté, distance à l'angle, largeur) ; départ possible depuis l'embrasure gauche, l'embrasure droite ou le milieu du pas de porte"
+  "Calepinage : le carrelage entre dans l'embrasure jusqu'à la moitié de l'épaisseur du mur ; le bord du carreau tombe sous la porte fermée et ne se voit pas depuis l'autre pièce"
  ]
 }
