@@ -1,7 +1,8 @@
 {
- "version": "0.4.4",
+ "version": "0.5.0",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Calepinage : le carrelage entre dans l'embrasure jusqu'à la moitié de l'épaisseur du mur ; le bord du carreau tombe sous la porte fermée et ne se voit pas depuis l'autre pièce"
+  "Calepinage selon les règles de l'art (par défaut) : coupes égales sur les deux bords opposés, jamais moins d'un demi-carreau (ou d'un tiers au choix) ; la porte ne sert qu'à départager",
+  "Contrôle des coupes en bordure affiché en cm avec alerte si une coupe est trop fine"
  ]
 }
