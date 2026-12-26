@@ -1,8 +1,10 @@
 {
- "version": "0.5.0",
+ "version": "0.6.0",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Calepinage selon les règles de l'art (par défaut) : coupes égales sur les deux bords opposés, jamais moins d'un demi-carreau (ou d'un tiers au choix) ; la porte ne sert qu'à départager",
-  "Contrôle des coupes en bordure affiché en cm avec alerte si une coupe est trop fine"
+  "Calepinage : carreaux de même forme de la même couleur, dimensions écrites sur un carreau de référence, tableau des carreaux à préparer",
+  "Pièce en fausse équerre : bouton « Mesurer la pièce au mètre » (côtés, angles à la corde, diagonales)",
+  "Surfaces à bord arrondi : un côté en arc (flèche) et angles arrondis (rayon)",
+  "Nouveau : Dessin › Calepinage des murs, crédence et paillasse (ouvertures, prises, évier ; rangée entière en bas, en haut ou coupes égales)"
  ]
 }
