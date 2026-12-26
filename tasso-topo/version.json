@@ -1,12 +1,8 @@
 {
- "version": "0.2.0",
+ "version": "0.2.1",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Mise à jour : bandeau « Nouvelle version disponible » et Aide › Rechercher une mise à jour",
-  "Paramètres : « Appliquer » confirme et ferme la fenêtre ; contrôle de la zone UTM selon la ville (Bertoua = zone 33)",
-  "Téléphone : barre de menus et barres d'outils sur une seule ligne qu'on fait défiler",
-  "GPS : message clair si le signal ne vient pas ou si l'autorisation est refusée",
-  "Icônes Nouveau et Importer lisibles sur tous les téléphones",
-  "Clé API Claude partagée entre les applications TASSO'"
+  "Plan : coordonnées de la grille avec décimales quand on zoome fort (plus de valeurs répétées)",
+  "Menus Aide et Fenêtre entièrement visibles sur téléphone"
  ]
 }

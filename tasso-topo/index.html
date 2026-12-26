@@ -329,7 +329,7 @@ function render(){if(!cv.width)return;const w=cv.width/DPR,h=cv.height/DPR;ctx.s
   /* grille */
   if(ETAT.grille){const st=pas(),a=S2W(0,h),b=S2W(w,0);ctx.strokeStyle=css("--grille");ctx.lineWidth=1;ctx.fillStyle=css("--doux");ctx.font="10px system-ui";ctx.beginPath();
     for(let x=Math.ceil(a.x/st)*st;x<=b.x;x+=st){const s=W2S(x,0).x;ctx.moveTo(s,0);ctx.lineTo(s,h)}for(let y=Math.ceil(a.y/st)*st;y<=b.y;y+=st){const s=W2S(0,y).y;ctx.moveTo(0,s);ctx.lineTo(w,s)}ctx.stroke();
-    for(let x=Math.ceil(a.x/st)*st;x<=b.x;x+=st){const s=W2S(x,0).x;ctx.fillText(fmtG(x),s+2,10)}for(let y=Math.ceil(a.y/st)*st;y<=b.y;y+=st){const s=W2S(0,y).y;ctx.fillText(fmtG(y),2,s-2)}}
+    const dg=Math.max(0,-Math.floor(Math.log10(st)+1e-9));for(let x=Math.ceil(a.x/st)*st;x<=b.x;x+=st){const s=W2S(x,0).x;ctx.fillText(x.toFixed(dg),s+2,10)}for(let y=Math.ceil(a.y/st)*st;y<=b.y;y+=st){const s=W2S(0,y).y;ctx.fillText(y.toFixed(dg),2,s-2)}}
   /* TIN */
   if(ETAT.afficherTin&&ETAT.tin){ctx.strokeStyle="rgba(120,120,120,.5)";ctx.lineWidth=.7;ctx.beginPath();ETAT.tin.tris.forEach(([i,j,k])=>{const A=W2S(ETAT.tin.pts[i].x,ETAT.tin.pts[i].y),B=W2S(ETAT.tin.pts[j].x,ETAT.tin.pts[j].y),C=W2S(ETAT.tin.pts[k].x,ETAT.tin.pts[k].y);ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.lineTo(C.x,C.y);ctx.closePath()});ctx.stroke()}
   /* polygones : parcelles d'abord, bâtiments à la fin */
@@ -792,6 +792,7 @@ function ouvrirDecametre(){ouvrirFenetre("decametre",t("Levé au décamètre"),(
    MISE À JOUR (modèle TASSO' DOC/SCAN) : automatique, bandeau, menu
    ===================================================================== */
 const JOURNAL=[
+ {v:"0.2.1",d:"26 décembre 2026",n:["Plan : coordonnées de la grille avec décimales quand on zoome fort (plus de valeurs répétées)","Menus Aide et Fenêtre entièrement visibles sur téléphone"]},
  {v:"0.2.0",d:"26 décembre 2026",n:["Mise à jour : bandeau « Nouvelle version disponible » et Aide › Rechercher une mise à jour","Paramètres : « Appliquer » confirme et ferme la fenêtre ; contrôle de la zone UTM selon la ville (Bertoua = zone 33)","Téléphone : barre de menus et barres d'outils sur une seule ligne qu'on fait défiler","GPS : message clair si le signal ne vient pas ou si l'autorisation est refusée","Icônes Nouveau et Importer lisibles sur tous les téléphones","Clé API Claude partagée entre les applications TASSO'"]},
  {v:"0.1.0",d:"26 décembre 2026",n:["Première version : levé au décamètre, surfaces et bornage, calculs, découpe, lotissement, bâtiment, GPS, profils, cubatures, plan PDF, DXF, KML, assistant Claude"]}];
 APP.version=JOURNAL[0].v;APP.date=JOURNAL[0].d;
