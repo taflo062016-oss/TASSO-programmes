@@ -1,7 +1,7 @@
 {
- "version": "0.4.2",
+ "version": "0.4.3",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Calepinage : angles, milieux des côtés et centre de la pièce interactifs sur le dessin pour choisir où poser le premier carreau entier (affiché en vert)"
+  "Calepinage : porte (côté, distance à l'angle, largeur) ; départ possible depuis l'embrasure gauche, l'embrasure droite ou le milieu du pas de porte"
  ]
 }
