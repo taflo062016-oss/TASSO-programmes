@@ -1,7 +1,7 @@
 {
- "version": "0.2.2",
+ "version": "0.3.0",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Téléphone : la barre de menus défile du doigt pour atteindre Ligne, Surface, Dessin, Levé, Rapports, Outils, Fenêtre et Aide"
+  "Nouveau : Projet › Géoréférencer le plan (2 bornes ou plus, vraies coordonnées UTM ou latitude/longitude, bouton GPS 📍, contrôle des écarts et de l'échelle, transformation de tout le projet)"
  ]
 }
