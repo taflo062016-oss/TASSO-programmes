@@ -1,7 +1,8 @@
 {
- "version": "0.3.0",
+ "version": "0.4.0",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Nouveau : Projet › Géoréférencer le plan (2 bornes ou plus, vraies coordonnées UTM ou latitude/longitude, bouton GPS 📍, contrôle des écarts et de l'échelle, transformation de tout le projet)"
+  "Nouveau : Dessin › Calepinage (carreaux, joint, pose droite / décalée / diagonale, départ coin ou centré, entiers et coupés, cartons, colle, joint, impression)",
+  "Nouveau : Dessin › Découpe de vitres (plateau, types de carreaux, carreaux par plateau, nombre de plateaux, plan de coupe de chaque plateau, impression)"
  ]
 }
