@@ -19,7 +19,8 @@ body{font:var(--fs)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;bac
 #dockTop{grid-area:dt}#dockTop2{grid-area:dt2;display:none}#dockLeft{grid-area:dl}#dockRight{grid-area:dr}#dockBottom{grid-area:db}#taskbar{grid-area:task}
 .dock{display:flex;flex-wrap:wrap;gap:2px;background:var(--surface2);min-height:0}
 #dockLeft,#dockRight{flex-direction:column}
-#dockTop,#dockBottom{flex-direction:column}
+#dockTop,#dockBottom{flex-direction:column;flex-wrap:nowrap;min-width:0}
+#dockTop>*,#dockBottom>*{max-width:100%;min-width:0}
 main{grid-area:main;position:relative;overflow:hidden;background:var(--plan);display:flex;flex-direction:column}
 #planWrap{position:relative;flex:1;min-height:0}
 #ongletsPlan{display:flex;gap:2px;background:var(--surface2);border-bottom:1px solid var(--bordure);padding:2px 4px 0}
@@ -792,6 +793,7 @@ function ouvrirDecametre(){ouvrirFenetre("decametre",t("Levé au décamètre"),(
    MISE À JOUR (modèle TASSO' DOC/SCAN) : automatique, bandeau, menu
    ===================================================================== */
 const JOURNAL=[
+ {v:"0.2.2",d:"26 décembre 2026",n:["Téléphone : la barre de menus défile du doigt pour atteindre Ligne, Surface, Dessin, Levé, Rapports, Outils, Fenêtre et Aide"]},
  {v:"0.2.1",d:"26 décembre 2026",n:["Plan : coordonnées de la grille avec décimales quand on zoome fort (plus de valeurs répétées)","Menus Aide et Fenêtre entièrement visibles sur téléphone"]},
  {v:"0.2.0",d:"26 décembre 2026",n:["Mise à jour : bandeau « Nouvelle version disponible » et Aide › Rechercher une mise à jour","Paramètres : « Appliquer » confirme et ferme la fenêtre ; contrôle de la zone UTM selon la ville (Bertoua = zone 33)","Téléphone : barre de menus et barres d'outils sur une seule ligne qu'on fait défiler","GPS : message clair si le signal ne vient pas ou si l'autorisation est refusée","Icônes Nouveau et Importer lisibles sur tous les téléphones","Clé API Claude partagée entre les applications TASSO'"]},
  {v:"0.1.0",d:"26 décembre 2026",n:["Première version : levé au décamètre, surfaces et bornage, calculs, découpe, lotissement, bâtiment, GPS, profils, cubatures, plan PDF, DXF, KML, assistant Claude"]}];
@@ -800,7 +802,7 @@ function cmpV(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".
 function bandeauMaj(v,nouv){let b=$("#bandeauMaj");if(!b){b=document.createElement("div");b.id="bandeauMaj";b.style.cssText="position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:800;background:var(--succes);color:#fff;border-radius:10px;padding:8px 12px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:96vw";document.body.appendChild(b)}
   b.innerHTML=`<span>⬆ ${t("Nouvelle version disponible")}${v?" ("+esc(v)+")":""}</span><button class="pri" id="bm_ok" style="background:#fff;color:var(--succes);border-color:#fff">${t("Mettre à jour")}</button><button id="bm_pl" style="background:transparent;color:#fff;border-color:#fff">${t("Plus tard")}</button>`;
   $("#bm_ok").onclick=appliquerMaj;$("#bm_pl").onclick=()=>b.remove();if(nouv&&nouv.length)b.title=nouv.join("\n")}
-async function verifierMaj(manuel){if(!navigator.onLine){if(manuel)toast(t("Pas de connexion : vérification impossible."));return}
+async function verifierMaj(manuel){if(location.protocol==="file:"){if(manuel)toast(t("Fichier de test : la recherche de mise à jour fonctionne dans la version installée ou en ligne."));return}if(!navigator.onLine){if(manuel)toast(t("Pas de connexion : vérification impossible."));return}
   try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();if(cmpV(j.version,APP.version)>0){bandeauMaj(j.version,j.nouveautes);if(manuel)toast(t("Nouvelle version disponible : ")+j.version)}else if(manuel)toast(t("Vous avez la dernière version")+" ("+APP.version+")")}
   catch(e){if(manuel)toast(t("Vérification impossible (pas de connexion ou site inaccessible)."),4000)}}
 async function appliquerMaj(){const modif=ETAT.dirty||Object.values(WINS).some(W=>W.dirty);if(modif){const r=await dialogue({titre:t("Mettre à jour TASSO' Topo ?"),html:`<p>${t("Modifications non enregistrées dans :")} <b>${[ETAT.dirty?t("Projet")+" « "+esc(P.nom)+" »":"",...Object.values(WINS).filter(W=>W.dirty).map(W=>esc(W.titre))].filter(Boolean).join(", ")}</b></p><p class="note">${t("Vos données restent dans l'application : la mise à jour ne les efface pas.")}</p>`,boutons:[{t:t("Enregistrer et mettre à jour"),v:"save",c:"pri"},{t:t("Mettre à jour sans enregistrer"),v:"go",c:"dan"},{t:t("Annuler"),v:null,focus:true}]});if(!r)return;if(r==="save"){for(const W of Object.values(WINS))if(W.dirty&&W.save&&W.save()===false)return;if(!enregistrer())return}}

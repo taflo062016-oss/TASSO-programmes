@@ -1,8 +1,7 @@
 {
- "version": "0.2.1",
+ "version": "0.2.2",
  "date": "26 décembre 2026",
  "nouveautes": [
-  "Plan : coordonnées de la grille avec décimales quand on zoome fort (plus de valeurs répétées)",
-  "Menus Aide et Fenêtre entièrement visibles sur téléphone"
+  "Téléphone : la barre de menus défile du doigt pour atteindre Ligne, Surface, Dessin, Levé, Rapports, Outils, Fenêtre et Aide"
  ]
 }
