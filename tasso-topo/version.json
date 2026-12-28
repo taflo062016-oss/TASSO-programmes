@@ -1,9 +1,9 @@
 {
- "version": "0.7.2",
+ "version": "0.8.0",
  "date": "28 décembre 2026",
  "nouveautes": [
-  "Croquis coté : option « les deux derniers côtés » (n−2 côtés + n−1 angles)",
-  "Croquis coté : contrôle des mesures ; la mesure qui contredit les autres est désignée et écartée, ou une liste de mesures douteuses est proposée quand on ne peut pas savoir laquelle est fausse",
-  "Croquis coté : écarts expliqués, en cm et en degrés pour les angles ; un angle non mesuré est retrouvé grâce à une diagonale"
+  "Croquis coté : choix de la figure au départ (triangle quelconque, rectangle, isocèle, équilatéral ; carré, rectangle, losange, parallélogramme, trapèze, trapèze rectangle, quadrilatère ; angle coupé, pentagone, hexagone, L, T, U ; dessin libre) : la forme est imposée au calcul",
+  "Côtés fictifs : tout côté laissé vide est calculé, où qu'il soit dans la figure",
+  "Le logiciel indique combien de mesures manquent quand la figure n'est pas entièrement définie"
  ]
 }
