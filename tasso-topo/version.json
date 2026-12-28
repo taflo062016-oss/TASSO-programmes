@@ -1,9 +1,8 @@
 {
- "version": "0.7.0",
+ "version": "0.7.1",
  "date": "28 décembre 2026",
  "nouveautes": [
-  "Nouveau : Croquis coté (menu Dessin, bouton ✎) : dessin libre de la figure au doigt, longueurs mesurées au mètre, angles directs ou à la corde, fermeture automatique du dernier côté, surface en m² et en ares",
-  "Mesures en plus (dernier côté, diagonales) : ajustement par moindres carrés et écarts affichés",
-  "Adresse de la Claude Console mise à jour (platform.claude.com)"
+  "Croquis coté : outils ✏ Dessiner, ☝ Sélection (aller à la ligne du tableau sans rien modifier) et ✋ Déplacer un sommet",
+  "Croquis coté : zoom (＋, －, ajuster, deux doigts, molette) et déplacement de la vue au doigt"
  ]
 }
