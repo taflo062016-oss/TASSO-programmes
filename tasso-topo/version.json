@@ -1,8 +1,9 @@
 {
- "version": "0.7.1",
+ "version": "0.7.2",
  "date": "28 décembre 2026",
  "nouveautes": [
-  "Croquis coté : outils ✏ Dessiner, ☝ Sélection (aller à la ligne du tableau sans rien modifier) et ✋ Déplacer un sommet",
-  "Croquis coté : zoom (＋, －, ajuster, deux doigts, molette) et déplacement de la vue au doigt"
+  "Croquis coté : option « les deux derniers côtés » (n−2 côtés + n−1 angles)",
+  "Croquis coté : contrôle des mesures ; la mesure qui contredit les autres est désignée et écartée, ou une liste de mesures douteuses est proposée quand on ne peut pas savoir laquelle est fausse",
+  "Croquis coté : écarts expliqués, en cm et en degrés pour les angles ; un angle non mesuré est retrouvé grâce à une diagonale"
  ]
 }
