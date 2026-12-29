@@ -1,7 +1,8 @@
 {
- "version": "0.14.2",
+ "version": "0.15.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan automatique : vos repères (éléments nommés des plans enregistrés, ex. École publique de Tindamba) sont retenus et proposés en priorité dans les plans suivants, même s'ils sont absents d'OpenStreetMap"
+  "Plan de localisation : amorces des rues transversales (courts morceaux aux embranchements, toutes les rues ou les importantes seulement, longueur réglable), supprimables une à une",
+  "Autres accès à la destination : les rues qui partent de l'arrivée et rejoignent le chemin tracé sont dessinées (sans flèches)"
  ]
 }
