@@ -1,9 +1,9 @@
 {
- "version": "0.9.0",
+ "version": "0.10.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Nouveau : Carte, surface d'une zone (menu Dessin, bouton 🗺) : points placés sur le fond de carte (plan, satellite, satellite + noms), surface quand la zone se referme",
-  "Nouveau : Carte, distance d'un parcours (bouton 📐) : distance de chaque tronçon et cumul jusqu'au dernier point",
-  "Points déplaçables (outil ✋), sélection sans modification (☝), tableau des mesures et des coordonnées, ma position GPS, export KML et CSV, création dans le projet"
+  "Nouveau : Plan de localisation (menu Dessin, bouton 🧭) : départ, arrivée avec son repère, éléments (maison, école, église, mosquée, bureaux, station-service, garage, hôpital, centre de santé, pharmacie, hôtel, marché, étang, cours d'eau, pont… et vos propres images), itinéraire au tracé libre, textes",
+  "Finaliser : bordures des rues d'après OpenStreetMap le long des traits (sinon d'après vos traits) et flèches de direction vers l'arrivée",
+  "Plans enregistrés dans le projet ; exports PNG, SVG, impression et fichier, sans le fond de carte"
  ]
 }
