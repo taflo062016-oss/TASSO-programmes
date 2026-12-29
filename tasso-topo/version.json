@@ -1,7 +1,7 @@
 {
- "version": "0.14.1",
+ "version": "0.14.2",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Flèches de défilement ▲ ▼ : font descendre ou remonter la fenêtre au premier plan (ou la page) ; appui maintenu pour défiler en continu ; déplaçables par leur poignée"
+  "Plan automatique : vos repères (éléments nommés des plans enregistrés, ex. École publique de Tindamba) sont retenus et proposés en priorité dans les plans suivants, même s'ils sont absents d'OpenStreetMap"
  ]
 }
