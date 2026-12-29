@@ -1,9 +1,7 @@
 {
- "version": "0.14.0",
+ "version": "0.14.1",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan de localisation : plus d'amorces de rues parasites aux raccords ; seule la rue que l'on quitte à un embranchement est prolongée (bout ouvert)",
-  "Plan finalisé : rues découpées aux carrefours et à chaque courbe, chaque morceau se sélectionne (☝, surligné) ; outils ✂ Couper une rue, 🔗 Relier deux rues, et suppression d'un morceau (⌫ Gomme ou ☝ puis Supprimer)",
-  "« Venant de … » écrit le long du début de chaque départ, et « ICI » à côté de la destination (désactivables)"
+  "Flèches de défilement ▲ ▼ : font descendre ou remonter la fenêtre au premier plan (ou la page) ; appui maintenu pour défiler en continu ; déplaçables par leur poignée"
  ]
 }
