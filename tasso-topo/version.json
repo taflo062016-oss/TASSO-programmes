@@ -1,9 +1,8 @@
 {
- "version": "0.10.0",
+ "version": "0.10.1",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Nouveau : Plan de localisation (menu Dessin, bouton 🧭) : départ, arrivée avec son repère, éléments (maison, école, église, mosquée, bureaux, station-service, garage, hôpital, centre de santé, pharmacie, hôtel, marché, étang, cours d'eau, pont… et vos propres images), itinéraire au tracé libre, textes",
-  "Finaliser : bordures des rues d'après OpenStreetMap le long des traits (sinon d'après vos traits) et flèches de direction vers l'arrivée",
-  "Plans enregistrés dans le projet ; exports PNG, SVG, impression et fichier, sans le fond de carte"
+  "Cartes et plan de localisation : barre de recherche de lieu avec suggestions (quartier et ville via OpenStreetMap, villes du Cameroun hors ligne, coordonnées), « Ma position », lieux enregistrés ⭐ et récents",
+  "La carte s'ouvre sur le dernier endroit consulté ; le lieu du plan est écrit sous son titre à l'export"
  ]
 }
