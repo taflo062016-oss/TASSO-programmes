@@ -1,8 +1,8 @@
 {
- "version": "0.19.0",
+ "version": "0.19.1",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Passerelle avec l'application Claude, sans clé API : le bouton « Sans clé : passer par l'application Claude » copie la demande et partage le fichier vers Claude ; on colle ensuite la réponse de Claude dans TASSO' Topo, qui l'utilise comme une analyse directe.",
-  "Disponible pour l'analyse d'un levé (Importer un levé) et dans l'Assistant Claude (lire un document de points, un carnet de terrain, ou poser une question sur le projet)."
+  "Lecteur de PDF : téléchargé une seule fois et gardé même après les mises à jour, sans limite de temps sur une connexion lente (il échouait au bout de 10 secondes) ; nouvel essai automatique en cas d'échec.",
+  "Si le lecteur de PDF ne se charge pas, le fichier reste utilisable avec la passerelle vers l'application Claude."
  ]
 }
