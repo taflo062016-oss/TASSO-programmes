@@ -1,9 +1,7 @@
 {
- "version": "0.12.0",
+ "version": "0.13.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan de localisation : plusieurs points de départ, chacun nommé (ex. depuis Pokolota, depuis le CENAJES, depuis Bakombo)",
-  "Point de jonction (🔶) : les itinéraires des différents départs s'y rejoignent, puis un seul chemin mène à la destination ; les chemins qui se rejoignent avant ne sont pas doublés",
-  "Distance de chaque départ jusqu'à l'arrivée affichée à la finalisation"
+  "Plan de localisation automatique (🪄) : avec seulement le ou les départs et l'arrivée, l'application trouve le chemin sur les rues d'OpenStreetMap, dessine les rues par type, les flèches, puis propose les points focaux (carrefours où l'on tourne, écoles, églises, stations, pharmacies… le long du chemin) à cocher et à nommer"
  ]
 }
