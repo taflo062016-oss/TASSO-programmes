@@ -1,11 +1,9 @@
 {
- "version": "0.11.0",
+ "version": "0.12.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan de localisation : rues tracées par type (route principale, secondaire, servitude) avec une largeur réglable pour chacune",
-  "Flèches : un seul itinéraire, du départ à l'arrivée par le plus court chemin sur les rues tracées ; plus de flèches doubles ni à contresens ; épaisseur des flèches égale à celle des rues",
-  "Rues prolongées et ouvertes aux bouts (embranchements)",
-  "Éléments : rotation, taille (poignées ⟳ et ⤡ avec ✋), opacité, position du nom ; placement à ma position ou aux coordonnées",
-  "Fonds de carte : rues, topographique, relief en plus du plan et du satellite ; export KML pour la vue 3D dans Google Earth"
+  "Plan de localisation : plusieurs points de départ, chacun nommé (ex. depuis Pokolota, depuis le CENAJES, depuis Bakombo)",
+  "Point de jonction (🔶) : les itinéraires des différents départs s'y rejoignent, puis un seul chemin mène à la destination ; les chemins qui se rejoignent avant ne sont pas doublés",
+  "Distance de chaque départ jusqu'à l'arrivée affichée à la finalisation"
  ]
 }
