@@ -1,8 +1,11 @@
 {
- "version": "0.10.1",
+ "version": "0.11.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Cartes et plan de localisation : barre de recherche de lieu avec suggestions (quartier et ville via OpenStreetMap, villes du Cameroun hors ligne, coordonnées), « Ma position », lieux enregistrés ⭐ et récents",
-  "La carte s'ouvre sur le dernier endroit consulté ; le lieu du plan est écrit sous son titre à l'export"
+  "Plan de localisation : rues tracées par type (route principale, secondaire, servitude) avec une largeur réglable pour chacune",
+  "Flèches : un seul itinéraire, du départ à l'arrivée par le plus court chemin sur les rues tracées ; plus de flèches doubles ni à contresens ; épaisseur des flèches égale à celle des rues",
+  "Rues prolongées et ouvertes aux bouts (embranchements)",
+  "Éléments : rotation, taille (poignées ⟳ et ⤡ avec ✋), opacité, position du nom ; placement à ma position ou aux coordonnées",
+  "Fonds de carte : rues, topographique, relief en plus du plan et du satellite ; export KML pour la vue 3D dans Google Earth"
  ]
 }
