@@ -1,9 +1,8 @@
 {
- "version": "0.18.1",
+ "version": "0.19.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Analyse du levé par Claude : le bouton affiche désormais un compteur pendant l'attente et un message clair en cas de problème (clé absente, pas de connexion, erreur de Claude) au lieu de ne rien faire.",
-  "Levé scanné ou tourné : Claude reçoit la page entière et quatre agrandissements pour mieux lire les petits chiffres du tableau des coordonnées.",
-  "Toute action qui échoue en arrière-plan affiche maintenant son message d'erreur."
+  "Passerelle avec l'application Claude, sans clé API : le bouton « Sans clé : passer par l'application Claude » copie la demande et partage le fichier vers Claude ; on colle ensuite la réponse de Claude dans TASSO' Topo, qui l'utilise comme une analyse directe.",
+  "Disponible pour l'analyse d'un levé (Importer un levé) et dans l'Assistant Claude (lire un document de points, un carnet de terrain, ou poser une question sur le projet)."
  ]
 }
