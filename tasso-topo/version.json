@@ -1,8 +1,9 @@
 {
- "version": "0.16.0",
+ "version": "0.17.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan de localisation : mise en page officielle A4 paysage avec double cadre, bandeau de titre et logo, cartouche (établissement, adresse, boîte postale, téléphone, e-mail, NIU, lieu, coordonnées du lieu, échelle, date, établi par) et légende",
-  "Aperçu de la page, enregistrement direct en PDF, impression, PNG et SVG"
+  "Plan finalisé : ⤳ Prolonger / raccorder une rue (jusqu'à un point ou sur l'axe d'une autre rue) ; ✏ ajoute une rue sans revenir au brouillon",
+  "Flèches de direction tracées à la main (type de trait « flèches de direction »)",
+  "🔢 Rues numérotées : liste des rues avec, pour chacune, flèches vers l'arrivée, dans l'autre sens ou aucune ; flèches de l'itinéraire calculé désactivables ; largeur et flèches modifiables par ☝ Modifier"
  ]
 }
