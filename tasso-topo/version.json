@@ -1,7 +1,9 @@
 {
- "version": "0.13.1",
+ "version": "0.14.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Flèches de l'itinéraire en trait fin (1, 1,5 ou 2 points, réglable), pointe proportionnée"
+  "Plan de localisation : plus d'amorces de rues parasites aux raccords ; seule la rue que l'on quitte à un embranchement est prolongée (bout ouvert)",
+  "Plan finalisé : rues découpées aux carrefours et à chaque courbe, chaque morceau se sélectionne (☝, surligné) ; outils ✂ Couper une rue, 🔗 Relier deux rues, et suppression d'un morceau (⌫ Gomme ou ☝ puis Supprimer)",
+  "« Venant de … » écrit le long du début de chaque départ, et « ICI » à côté de la destination (désactivables)"
  ]
 }
