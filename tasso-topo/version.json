@@ -1,7 +1,7 @@
 {
- "version": "0.13.0",
+ "version": "0.13.1",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan de localisation automatique (🪄) : avec seulement le ou les départs et l'arrivée, l'application trouve le chemin sur les rues d'OpenStreetMap, dessine les rues par type, les flèches, puis propose les points focaux (carrefours où l'on tourne, écoles, églises, stations, pharmacies… le long du chemin) à cocher et à nommer"
+  "Flèches de l'itinéraire en trait fin (1, 1,5 ou 2 points, réglable), pointe proportionnée"
  ]
 }
