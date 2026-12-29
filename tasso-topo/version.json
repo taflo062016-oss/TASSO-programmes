@@ -1,9 +1,9 @@
 {
- "version": "0.8.0",
- "date": "28 décembre 2026",
+ "version": "0.9.0",
+ "date": "29 décembre 2026",
  "nouveautes": [
-  "Croquis coté : choix de la figure au départ (triangle quelconque, rectangle, isocèle, équilatéral ; carré, rectangle, losange, parallélogramme, trapèze, trapèze rectangle, quadrilatère ; angle coupé, pentagone, hexagone, L, T, U ; dessin libre) : la forme est imposée au calcul",
-  "Côtés fictifs : tout côté laissé vide est calculé, où qu'il soit dans la figure",
-  "Le logiciel indique combien de mesures manquent quand la figure n'est pas entièrement définie"
+  "Nouveau : Carte, surface d'une zone (menu Dessin, bouton 🗺) : points placés sur le fond de carte (plan, satellite, satellite + noms), surface quand la zone se referme",
+  "Nouveau : Carte, distance d'un parcours (bouton 📐) : distance de chaque tronçon et cumul jusqu'au dernier point",
+  "Points déplaçables (outil ✋), sélection sans modification (☝), tableau des mesures et des coordonnées, ma position GPS, export KML et CSV, création dans le projet"
  ]
 }
