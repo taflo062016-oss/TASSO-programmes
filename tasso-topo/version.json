@@ -1,8 +1,8 @@
 {
- "version": "0.15.0",
+ "version": "0.16.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan de localisation : amorces des rues transversales (courts morceaux aux embranchements, toutes les rues ou les importantes seulement, longueur réglable), supprimables une à une",
-  "Autres accès à la destination : les rues qui partent de l'arrivée et rejoignent le chemin tracé sont dessinées (sans flèches)"
+  "Plan de localisation : mise en page officielle A4 paysage avec double cadre, bandeau de titre et logo, cartouche (établissement, adresse, boîte postale, téléphone, e-mail, NIU, lieu, coordonnées du lieu, échelle, date, établi par) et légende",
+  "Aperçu de la page, enregistrement direct en PDF, impression, PNG et SVG"
  ]
 }
