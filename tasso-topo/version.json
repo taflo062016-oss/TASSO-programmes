@@ -1,9 +1,9 @@
 {
- "version": "0.18.0",
+ "version": "0.18.1",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Importer un levé (PDF ou image) — Fichier et Lotissement : lecture directe du tableau des bornes d'un PDF (sans Internet), contrôle avec la superficie écrite, création de la parcelle",
-  "Analyse du levé par Claude : bornes, cotes, superficie, voies, voisins, constructions, références du titre ; voies et constructions dessinées si leurs coordonnées sont lisibles",
-  "Levé en fond de plan, calé sur 2 ou 3 points connus (affichage réglable dans Affichage › Fonds de plan), pour redessiner la parcelle et le lotissement par-dessus"
+  "Analyse du levé par Claude : le bouton affiche désormais un compteur pendant l'attente et un message clair en cas de problème (clé absente, pas de connexion, erreur de Claude) au lieu de ne rien faire.",
+  "Levé scanné ou tourné : Claude reçoit la page entière et quatre agrandissements pour mieux lire les petits chiffres du tableau des coordonnées.",
+  "Toute action qui échoue en arrière-plan affiche maintenant son message d'erreur."
  ]
 }
