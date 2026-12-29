@@ -1,9 +1,9 @@
 {
- "version": "0.17.0",
+ "version": "0.18.0",
  "date": "29 décembre 2026",
  "nouveautes": [
-  "Plan finalisé : ⤳ Prolonger / raccorder une rue (jusqu'à un point ou sur l'axe d'une autre rue) ; ✏ ajoute une rue sans revenir au brouillon",
-  "Flèches de direction tracées à la main (type de trait « flèches de direction »)",
-  "🔢 Rues numérotées : liste des rues avec, pour chacune, flèches vers l'arrivée, dans l'autre sens ou aucune ; flèches de l'itinéraire calculé désactivables ; largeur et flèches modifiables par ☝ Modifier"
+  "Importer un levé (PDF ou image) — Fichier et Lotissement : lecture directe du tableau des bornes d'un PDF (sans Internet), contrôle avec la superficie écrite, création de la parcelle",
+  "Analyse du levé par Claude : bornes, cotes, superficie, voies, voisins, constructions, références du titre ; voies et constructions dessinées si leurs coordonnées sont lisibles",
+  "Levé en fond de plan, calé sur 2 ou 3 points connus (affichage réglable dans Affichage › Fonds de plan), pour redessiner la parcelle et le lotissement par-dessus"
  ]
 }
