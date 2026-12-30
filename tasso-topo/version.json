@@ -1,8 +1,9 @@
 {
- "version": "0.21.0",
+ "version": "0.21.1",
  "date": "30 décembre 2026",
  "nouveautes": [
-  "Sélection multiple (outil ⬚, menu Sélection) : touchez les points et les surfaces un par un pour les ajouter ou les retirer ; appui long puis glisser le doigt pour sélectionner tout ce qui est dans une zone (depuis l'outil de sélection aussi).",
-  "Sur la sélection : Copier, Couper, Coller avec décalage, Glisser au doigt, Déplacer (décalage et rotation), Supprimer (en gardant les bornes encore utilisées ailleurs), Tout sélectionner. Raccourcis Ctrl+A, C, X, V et Suppr. Les coordonnées copiées vont aussi dans le presse-papiers pour un tableur."
+  "Lotissement optimisé : nouvelle organisation « îlots fermés » (blocs de 2 rangées entourés de voies, nombre de lots par rangée au choix, voies transversales automatiques).",
+  "Correction : les voies sont réparties sur toute la longueur du terrain, et plus seulement sur la longueur du côté choisi (sur les terrains longs, la fin du terrain était découpée en bandes très étroites).",
+  "Correction : bilan exact aussi sur les terrains à contour rentrant (un petit morceau pouvait manquer) ; pas de pan coupé sur un angle rentrant."
  ]
 }
