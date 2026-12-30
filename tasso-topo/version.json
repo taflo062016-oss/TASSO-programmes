@@ -1,9 +1,8 @@
 {
- "version": "0.20.0",
+ "version": "0.21.0",
  "date": "30 décembre 2026",
  "nouveautes": [
-  "Lotissement optimisé (urbaniste, géomètre, VRD) : voies de desserte et voies secondaires, raquettes en bout d'impasse, pans coupés déduits des lots d'angle, servitude de drainage ou de réseaux, cession pour élargir la voie existante, espaces communs.",
-  "Plusieurs organisations comparées automatiquement (nombre de voies, voies transversales) avec la meilleure en tête ; surface et façade minimales, rapport profondeur/façade, angles aigus et reliquats contrôlés.",
-  "Bilan des surfaces avec pourcentages, tableau des lots par îlot, description à transmettre au géomètre, vérification mathématique au centimètre carré, recommandations techniques, rapport à imprimer ou en PDF, avis de Claude (avec ou sans clé)."
+  "Sélection multiple (outil ⬚, menu Sélection) : touchez les points et les surfaces un par un pour les ajouter ou les retirer ; appui long puis glisser le doigt pour sélectionner tout ce qui est dans une zone (depuis l'outil de sélection aussi).",
+  "Sur la sélection : Copier, Couper, Coller avec décalage, Glisser au doigt, Déplacer (décalage et rotation), Supprimer (en gardant les bornes encore utilisées ailleurs), Tout sélectionner. Raccourcis Ctrl+A, C, X, V et Suppr. Les coordonnées copiées vont aussi dans le presse-papiers pour un tableur."
  ]
 }
