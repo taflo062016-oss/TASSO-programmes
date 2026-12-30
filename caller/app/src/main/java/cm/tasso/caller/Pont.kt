@@ -206,6 +206,11 @@ class Pont(private val a: MainActivity) {
         "ok"
     }
 
+    // ---------- Journal des incidents ----------
+    @JavascriptInterface fun incidents(): String = Plantages.lire(a)
+    @JavascriptInterface fun effacerIncidents() = Plantages.effacer(a)
+    @JavascriptInterface fun noterErreur(texte: String) = Plantages.noter(a, "Erreur de l'interface : " + texte.take(1500))
+
     // ---------- Sonnerie et animation propres à un contact ----------
     /** Ouvre le sélecteur de sonneries d'Android pour ce contact (réponse : évènement « sonnerieContact »). */
     @JavascriptInterface fun choisirSonnerie(id: String) = ui(Unit) { a.choisirSonnerie(id) }

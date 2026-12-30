@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Plantages.installer(this)
         lireIntent(intent)
         majEcranVerrouille()
         web = WebView(this)
@@ -34,6 +35,12 @@ class MainActivity : Activity() {
         web.settings.mediaPlaybackRequiresUserGesture = false
         web.addJavascriptInterface(Pont(this), "Android")
         web.webViewClient = object : WebViewClient() {
+            // si le moteur web s'arrête (mémoire, plantage interne), on le note et on relance l'écran au lieu de fermer l'application
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                Plantages.noter(this@MainActivity, if (detail.didCrash()) "Le moteur web de l'interface a planté ; écran relancé." else "Le moteur web a été fermé par Android (mémoire) ; écran relancé.")
+                try { (view.parent as? android.view.ViewGroup)?.removeView(view); view.destroy() } catch (_: Exception) { }
+                recreate(); return true
+            }
             override fun onPageFinished(view: WebView, url: String?) {
                 Telephonie.ecouteur = { json ->
                     web.evaluateJavascript("window.tasso && tasso.evenement($json)", null)

@@ -199,6 +199,7 @@ object Telephonie {
 
 /** Service appelé par Android pour chaque appel quand TASSO' caller est l'application Téléphone. */
 class AppelService : InCallService() {
+    override fun onCreate() { super.onCreate(); Plantages.installer(this) }
     private val rappel = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) { Telephonie.changement(this@AppelService, call); majProximite() }
     }

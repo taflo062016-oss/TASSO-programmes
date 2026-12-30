@@ -581,7 +581,27 @@ const fmtDate = t => new Date(t).toLocaleString("fr-FR",{day:"2-digit",month:"2-
 const initiales = n => n.replace(/[^A-Za-zÀ-ÿ0-9 ]/g,"").split(" ").filter(Boolean).slice(0,2).map(m=>m[0]).join("").toUpperCase()||"#";
 const chiffres = n => (n||"").replace(/\D/g,"");
 const memeNumero = (a,b) => { const x=chiffres(a), y=chiffres(b); return x.length>5 && y.length>5 && (x.endsWith(y.slice(-9)) || y.endsWith(x.slice(-9))); };
-const contactParNum = num => etat.contacts.find(k=>memeNumero(k.num,num));
+/* Recherche d'un contact par numéro : index construit une fois par affichage (au lieu de parcourir tous les contacts
+   pour chaque ligne du journal, ce qui figeait l'application avec un gros journal) */
+let _idxC = null;
+function indexContacts(){
+  if(_idxC) return _idxC;
+  const par9=new Map(), courts=[], res=new Map();
+  etat.contacts.forEach((k,i)=>{ const x=chiffres(k.num); if(x.length<=5) return; if(x.length>=9){ const c=x.slice(-9); if(!par9.has(c)) par9.set(c,i); } else courts.push(i); });
+  _idxC={par9,courts,res}; setTimeout(()=>{ _idxC=null; },0);   // valable le temps d'un affichage : toute modification est prise en compte ensuite
+  return _idxC;
+}
+const contactParNum = num => {
+  const y=chiffres(num); if(y.length<=5) return undefined;
+  const I=indexContacts(); if(I.res.has(y)) return I.res.get(y);
+  let k;
+  if(y.length>=9){
+    let best=I.par9.has(y.slice(-9)) ? I.par9.get(y.slice(-9)) : -1;
+    I.courts.forEach(i=>{ if((best<0||i<best) && memeNumero(etat.contacts[i].num,num)) best=i; });
+    k = best>=0 ? etat.contacts[best] : undefined;
+  } else k = etat.contacts.find(c=>memeNumero(c.num,num));   // numéro court : cas rare, recherche complète
+  I.res.set(y,k); return k;
+};
 const arnaquePour = num => etat.arnaques.find(a=>memeNumero(a.num,num));
 
 /* ===================== Photos et avatars des contacts ===================== */
@@ -827,6 +847,7 @@ function construireMenus(){
       ["🎤 Assistant vocal", ()=>ouvrirAssistant(true)],
       ["Mode d'emploi", aideDlg],
       ["Rechercher une mise à jour", ()=>verifierMaj(true)],
+      ["🩺 Journal des incidents", dlgIncidents],
       ["À propos", ()=>ouvrir("apropos")]
     ]]
   ];
@@ -859,7 +880,9 @@ function fermerMenus(){ document.querySelectorAll(".menu.ouvert").forEach(m=>m.c
 $("#btnAssistantFixe").addEventListener("click",()=>ouvrirAssistant(true));
 $("#btnParamsFixe").addEventListener("click",()=>ouvrir("params"));
 $("#btnMenu").addEventListener("click",e=>{ e.stopPropagation(); const o=$("#listeMenus").classList.contains("on"); fermerMenus(); if(!o) $("#listeMenus").classList.add("on"); });
-addEventListener("resize",()=>appliquerAffichage());
+// l'arrivée du clavier ne change que la hauteur : on ne redessine que si la largeur change (rotation), et une seule fois
+{ let largeurPrec=innerWidth, tRes=null;
+  addEventListener("resize",()=>{ if(innerWidth===largeurPrec) return; clearTimeout(tRes); tRes=setTimeout(()=>{ largeurPrec=innerWidth; appliquerAffichage(); },150); }); }
 setInterval(()=>{ const hh=$("#heure"); if(hh) hh.textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); },1000);
 document.addEventListener("click", fermerMenus);
 const NOMS_THEMES = {clair:"Clair", sombre:"Sombre", bleu:"Bleu professionnel", noel:"Noël 🎄"};
@@ -1377,6 +1400,8 @@ function correspond(texte, saisie){
   const t = normRech(texte);
   if((" "+t).includes(" "+q)) return 3;
   if(t.includes(q)) return 2;
+  const mq=q.split(" ").filter(w=>w.length>=2);
+  if(mq.length>1) return t.split(" ").some(m=>mq.some(w=>m.startsWith(w) || (m.length>=2 && m.slice(0,2)===w.slice(0,2)))) ? 1 : 0;   // plusieurs mots : approchant si l'un d'eux est retrouvé
   // approchant : un même mot commence par au moins les 2 premières lettres saisies (jamais des lettres éparpillées sur plusieurs mots)
   const qs = q.replace(/ /g,"");
   return t.split(" ").some(m=>m.length>=2 && qs.length>=2 && m.slice(0,2)===qs.slice(0,2)) ? 1 : 0;
@@ -1385,6 +1410,8 @@ function correspond(texte, saisie){
    6 le nom commence par la saisie · 5 il commence par les 2 premières lettres saisies · 4 un mot commence par la saisie
    3 un mot commence par les 2 premières lettres · 2 la saisie est dans le nom · 1 au moins deux lettres saisies s'y suivent dans l'ordre */
 function scoreSuggestion(nom, saisie){
+  const mq = normRech(saisie).split(" ").filter(Boolean);
+  if(mq.length>1) return scoreMots(normRech(nom), mq);   // plusieurs mots saisis : « Armand Bekalé »
   const q = normRech(saisie).replace(/ /g,""); if(q.length<2) return 0;
   const t = normRech(nom), mots = t.split(" "), q2 = q.slice(0,2);
   // 1) le mot entier saisi passe toujours en premier
@@ -1411,12 +1438,38 @@ function pertinenceJournal(q, nom, num){
   return scoreSuggestion(nom||"", q) || 1;   // même classement que les suggestions
 }
 /* Surligne les lettres trouvées */
+/* Plusieurs mots saisis : l'expression entière d'abord, puis le nom qui contient le plus de mots saisis */
+function scoreMots(t, mq){
+  const phrase = mq.join(" "), mots = t.split(" ");
+  if(t.startsWith(phrase)) return 700;                         // « Armand Bekalé … »
+  if((" "+t).includes(" "+phrase)) return 650;                 // « Mengue Armand Bekalé », « M.ISSA Chef service contentieux »
+  if(t.includes(phrase)) return 620;
+  // chaque mot saisi retrouvé au début d'un mot du nom (dans n'importe quel ordre)
+  const trouves = mq.filter(w=>w.length>=2 && mots.some(m=>m.startsWith(w)));
+  const exacts = mq.filter(w=>mots.includes(w)).length;
+  if(trouves.length===mq.length){
+    const pos = mq.map(w=>mots.findIndex(m=>m.startsWith(w)));
+    const dansOrdre = pos.every((x,i)=>i===0 || x>pos[i-1]);
+    return 550 + (dansOrdre?20:0) + Math.min(exacts,5)*3;
+  }
+  // approchants : plus il y a de mots saisis retrouvés, plus haut (« Armand Joël », « Bekalé Jacques » : 1 mot sur 2)
+  if(trouves.length) return Math.min(390, 200 + trouves.length*30 + Math.min(exacts,5)*3 + (mots[0].startsWith(trouves[0])?2:0));
+  // sinon, les premières lettres communes d'un mot
+  let meilleur=0;
+  mq.forEach(w=>mots.forEach((m,k)=>{ let n=0; while(n<m.length && n<w.length && m[n]===w[n]) n++; if(n>=2) meilleur=Math.max(meilleur, Math.min(190, 100+n*10+(k===0?5:0))); }));
+  return meilleur;
+}
 function surligner(texte, saisie){
   const q = normRech(saisie), base = sansAccent(texte);
   const el = h("span");
   if(!q){ el.textContent=texte; return el; }
   let pos = base.indexOf(q);
   if(pos>=0){ el.append(texte.slice(0,pos), h("mark",{},texte.slice(pos,pos+q.length)), texte.slice(pos+q.length)); return el; }
+  const mq=q.split(" ").filter(w=>w.length>=2);
+  if(mq.length>1){   // plusieurs mots : on surligne le début de chaque mot retrouvé
+    const zones=[]; base.replace(/[a-z0-9]+/g,(m,off)=>{ const w=mq.filter(x=>m.startsWith(x)).sort((a,b)=>b.length-a.length)[0]; if(w) zones.push([off,off+w.length]); return m; });
+    if(zones.length){ let i=0; zones.forEach(([a,b])=>{ el.append(texte.slice(i,a), h("mark",{},texte.slice(a,b))); i=b; }); el.append(texte.slice(i)); return el; }
+  }
   // sinon : on surligne seulement le début commun d'un même mot (« Bidrami » pour « bidima » → « Bid »)
   const qs=q.replace(/ /g,""); let meilleur={pos:-1,n:0};
   base.replace(/[^\s]+/g,(m,off)=>{ let n=0; const ml=m.toLowerCase(); while(n<ml.length && n<qs.length && ml[n]===qs[n]) n++; if(n>=2 && n>meilleur.n) meilleur={pos:off,n}; return m; });
@@ -1856,6 +1909,9 @@ function vJournal(c){
   }
   if(groupes){ dessinerCompact(c, groupes, q); return; }
   if(l.length>300 && !q) l.length=300;
+  if(q){ // résultats exacts (300 au plus), puis 100 approchants au plus : un affichage léger même avec un gros journal
+    const forts=l.filter(j=>pertJ(j)>=400), faibles=l.filter(j=>pertJ(j)<400);
+    l.length=0; l.push(...forts.slice(0,300), ...faibles.slice(0,100)); }
   let sep=false;
   l.forEach(j=>{
     if(q && !sep && pertJ(j)<400 && pertJ(l[0])>=400){ sep=true; c.append(h("div",{class:"sepResultats"},"Résultats approchants")); }
@@ -2241,7 +2297,7 @@ function blocMessages(){
 function vApropos(c){
   c.append(h("div",{html:`
     <h3 style="margin-top:0;color:var(--accent)">📞 TASSO' caller</h3>
-    <p><b>Version :</b> ${NATIF ? "1.74 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
+    <p><b>Version :</b> ${NATIF ? "1.76 (Android, français)" : "maquette de test 1.0 (HTML)"} – 4 décembre 2026</p>
     <p>Application Android d'appels avec enregistrement à la demande : l'enregistrement s'active et se coupe pendant l'appel, puis on choisit de conserver ou de supprimer.</p>
     <p><b>Conçu, vérifié et approuvé par :</b> NKENLIFACK Florent TASSO' NDOMBOU.</p>
     <p><b>Réalisé avec :</b> Claude (Anthropic), assistant IA, pour l'écriture du code.</p>
@@ -2301,6 +2357,31 @@ function appelEntrant(num){
       incognitoActif() ? (()=>{ const g=grilleSchema({surFin:async seq=>{ if(await schemaJuste(seq)){ prochainIncognito=false; decrocherNormal(); } else g.erreur(); }}); g.classList.add("petit"); return g; })() : "",
       h("button",{class:"btnRefusMsg",onclick:()=>refuserAvecMessage(num)},"💬 Refuser avec un message")));
 }
+/* ===================== Journal des incidents (plantages, blocages, erreurs) ===================== */
+function noterErreurUI(texte){
+  try{ if(NATIF && A.noterErreur) return A.noterErreur(texte);
+    const l=JSON.parse(localStorage.getItem("tassoIncidents")||"[]"); l.push(new Date().toLocaleString("fr-FR")+" · "+texte); localStorage.setItem("tassoIncidents", JSON.stringify(l.slice(-40))); }catch(e){}
+}
+window.addEventListener("error", e=>noterErreurUI((e.message||"erreur")+" (ligne "+(e.lineno||"?")+")"+(e.error&&e.error.stack?"\n"+String(e.error.stack).slice(0,600):"")));
+window.addEventListener("unhandledrejection", e=>noterErreurUI("Promesse rejetée : "+String(e.reason&&e.reason.message||e.reason).slice(0,400)));
+function lireIncidents(){ try{ return NATIF && A.incidents ? A.incidents() : JSON.parse(localStorage.getItem("tassoIncidents")||"[]").join("\n\n"); }catch(e){ return ""; } }
+function dlgIncidents(){
+  const t=lireIncidents().trim();
+  const zone=h("pre",{style:"max-height:50vh;overflow:auto;white-space:pre-wrap;font-size:12px;background:var(--fond2,#f6f1ec);padding:8px;border-radius:8px"}, t||"Aucun incident enregistré. 👍");
+  etat.vuIncidents=Date.now(); sauver();
+  dialogue(h("h3",{},"🩺 Journal des incidents"),
+    h("p",{class:"astuce"},"Plantages, blocages et arrêts de l'application relevés sur ce téléphone. Envoyez-les pour qu'on trouve la cause."),
+    zone,
+    h("div",{class:"rangee",style:"justify-content:flex-end;flex-wrap:wrap;gap:6px"},
+      t ? h("button",{class:"btn",style:"color:var(--danger)",onclick:()=>confirmer("Effacer le journal ?","Les incidents notés seront supprimés.",()=>{ if(NATIF&&A.effacerIncidents) A.effacerIncidents(); localStorage.removeItem("tassoIncidents"); toast("Journal effacé"); })},"🗑️ Effacer") : "",
+      t ? h("button",{class:"btn",onclick:()=>{ if(NATIF) A.partagerTexte("Incidents TASSO' caller\n\n"+t, "Incidents TASSO' caller"); else { copier(t); toast("📋 Copié"); } }},"📤 Envoyer") : "",
+      h("button",{class:"btn p",onclick:fermerDlg},"Fermer")));
+}
+/* Au démarrage : signaler discrètement un arrêt anormal depuis la dernière consultation */
+setTimeout(()=>{ try{ const t=lireIncidents(); const m=t.match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/g); if(!m) return;
+  const d=m.map(x=>{ const [j,mo,a,hh,mi]=x.match(/\d+/g).map(Number); return new Date(a,mo-1,j,hh,mi).getTime(); }).reduce((a,b)=>Math.max(a,b),0);
+  if(d>(etat.vuIncidents||0)+60000) toast("🩺 Un arrêt de l'application a été noté. Menu › Aide › Journal des incidents"); }catch(e){} }, 4000);
+
 /* ===================== Sonnerie et animation propres à un contact ===================== */
 const cleContact = k => k ? (k.sysId!=null ? "s"+k.sysId : "n"+sansAccent(k.nom||"").toLowerCase()) : "";
 let SONS_TEST = {}, sonTest = null;   // aperçu navigateur seulement (le téléphone utilise la sonnerie du contact)
