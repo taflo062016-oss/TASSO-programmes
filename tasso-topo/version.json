@@ -1,7 +1,9 @@
 {
- "version": "0.22.1",
+ "version": "0.22.2",
  "date": "30 décembre 2026",
  "nouveautes": [
-  "Téléphone : un appui long sur un bouton, un menu, une barre d'outils ou le bandeau de sélection ne sélectionne plus le texte et n'ouvre plus le menu « Copier / Tout sélectionner ». Les champs de saisie et les résultats restent copiables."
+  "Lotir par les rues : les voies existantes cochées sont dessinées sur le croquis et dans le rapport, avec leur largeur (à saisir à côté de chaque côté).",
+  "Les bandes de lots vont jusqu'à la limite du terrain au bout de chaque façade (le petit espace devant le premier lot n'est plus laissé de côté).",
+  "On peut lotir le long des voies existantes sans tracer de rue."
  ]
 }
