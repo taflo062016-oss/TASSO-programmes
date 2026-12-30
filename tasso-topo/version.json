@@ -1,9 +1,9 @@
 {
- "version": "0.21.1",
+ "version": "0.22.0",
  "date": "30 décembre 2026",
  "nouveautes": [
-  "Lotissement optimisé : nouvelle organisation « îlots fermés » (blocs de 2 rangées entourés de voies, nombre de lots par rangée au choix, voies transversales automatiques).",
-  "Correction : les voies sont réparties sur toute la longueur du terrain, et plus seulement sur la longueur du côté choisi (sur les terrains longs, la fin du terrain était découpée en bandes très étroites).",
-  "Correction : bilan exact aussi sur les terrains à contour rentrant (un petit morceau pouvait manquer) ; pas de pan coupé sur un angle rentrant."
+  "Lotir par les rues (terrains irréguliers) : on trace l'axe de chaque rue sur le plan (droite ou courbe, largeur au choix) ; l'application forme les îlots entre les rues et les limites, coupe les angles aux carrefours, place une placette ronde au bout de chaque impasse.",
+  "Chaque îlot est découpé en bandes le long de ses rues (lots dos à dos), puis en lots perpendiculaires à la rue, de surface égale dans chaque bande ; les côtés longés par une voie existante peuvent aussi servir de façade.",
+  "Les cœurs d'îlot trop loin d'une rue sont signalés (espace commun ou rue à ajouter) ; bilan exact, tableau des lots, rapport imprimable, création sur le plan."
  ]
 }
