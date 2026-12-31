@@ -1,7 +1,7 @@
 {
- "version": "0.23.2",
+ "version": "0.23.3",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Rues tracées : touchez une rue sur la Vue en plan (outil 🖐) pour la sélectionner et la supprimer ; la fenêtre Lotir par les rues liste toutes les rues du projet, et une rue est prise en compte pour toute parcelle qu'elle traverse."
+  "Rues tracées : position de la rue par rapport au trait (centrée, à gauche ou à droite du trait dans le sens du tracé), pour une rue alignée sur une limite sans empiéter de l'autre côté ; réglable dans le bandeau de la rue sélectionnée ou dans la fenêtre Lotir par les rues."
  ]
 }
