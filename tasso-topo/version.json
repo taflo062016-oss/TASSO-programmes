@@ -1,7 +1,8 @@
 {
- "version": "0.22.9",
+ "version": "0.23.0",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Vue en plan : dimensions entre les bornes écrites le long de chaque côté (surface sélectionnée par défaut, ou toutes les surfaces, ou aucune : menu Affichage)."
+  "Carte : le plan du projet (surfaces, bornes et fonds de plan calés) s'affiche sur la carte satellite ou OpenStreetMap (case « Plan du projet sur la carte »).",
+  "Carte : « Placer un plan (image ou PDF) » : on fait glisser le plan sur la carte, on règle sa taille, sa rotation et sa transparence, puis on l'enregistre comme fond de plan du projet, visible aussi dans la Vue en plan."
  ]
 }
