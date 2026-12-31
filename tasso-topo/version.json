@@ -1,7 +1,7 @@
 {
- "version": "0.22.8",
+ "version": "0.22.9",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Sélection multiple : bouton 📐 Superficie (et Sélection › Superficie des points sélectionnés) : surface, périmètre, ordre des points et incertitude GPS des points choisis sur le plan, avec création de la surface."
+  "Vue en plan : dimensions entre les bornes écrites le long de chaque côté (surface sélectionnée par défaut, ou toutes les surfaces, ou aucune : menu Affichage)."
  ]
 }
