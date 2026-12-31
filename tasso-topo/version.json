@@ -1,7 +1,8 @@
 {
- "version": "0.22.5",
+ "version": "0.22.6",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Relever un point au GPS : la fenêtre affiche le tableau des points relevés (E, N, Z, précision de la moyenne), avec Copier les coordonnées, Voir sur le plan et Liste des points ; le message de confirmation donne les coordonnées du point."
+  "Points relevés au GPS : bouton 🗑 pour supprimer chaque point ; « Voir sur le plan » réduit la fenêtre et cadre les points sur la Vue en plan.",
+  "Superficie des points cochés : surface, périmètre, ordre des points (rangés automatiquement autour du centre au besoin), incertitude due au GPS, et création de la surface dans le projet."
  ]
 }
