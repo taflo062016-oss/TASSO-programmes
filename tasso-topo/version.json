@@ -1,8 +1,7 @@
 {
- "version": "0.23.0",
+ "version": "0.23.1",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Carte : le plan du projet (surfaces, bornes et fonds de plan calés) s'affiche sur la carte satellite ou OpenStreetMap (case « Plan du projet sur la carte »).",
-  "Carte : « Placer un plan (image ou PDF) » : on fait glisser le plan sur la carte, on règle sa taille, sa rotation et sa transparence, puis on l'enregistre comme fond de plan du projet, visible aussi dans la Vue en plan."
+  "Surfaces créées depuis des points : nom court (« Surface 1 », « Surface 2 »…) au lieu de la liste des bornes ; les noms trop longs sont abrégés sur le plan ; Affichage › Noms et superficies des surfaces pour les masquer."
  ]
 }
