@@ -1,7 +1,7 @@
 {
- "version": "0.22.7",
+ "version": "0.22.8",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Vue en plan : seuls les noms des points (bornes) sont affichés ; l'altitude entre parenthèses ne s'affiche plus que si on l'active dans Affichage › Altitudes à côté des noms de points."
+  "Sélection multiple : bouton 📐 Superficie (et Sélection › Superficie des points sélectionnés) : surface, périmètre, ordre des points et incertitude GPS des points choisis sur le plan, avec création de la surface."
  ]
 }
