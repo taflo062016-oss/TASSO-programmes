@@ -1,7 +1,8 @@
 {
- "version": "0.23.3",
+ "version": "0.23.4",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Rues tracées : position de la rue par rapport au trait (centrée, à gauche ou à droite du trait dans le sens du tracé), pour une rue alignée sur une limite sans empiéter de l'autre côté ; réglable dans le bandeau de la rue sélectionnée ou dans la fenêtre Lotir par les rues."
+  "Surface › Pan coupé sur un sommet : coupe l'angle d'une surface à la longueur voulue sur chaque côté (deux nouvelles bornes), avec la longueur du pan et la surface retirée ; le triangle peut être créé comme voie.",
+  "Lotir par les rues : une rue tracée exactement sur une limite du terrain compte bien comme façade des lots, et les pans coupés automatiques s'appliquent à sa rencontre avec une autre rue."
  ]
 }
