@@ -1,7 +1,7 @@
 {
- "version": "0.22.4",
+ "version": "0.22.5",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Carte et plan de localisation : quand le fond satellite (Esri) n'a pas d'image à ce niveau de zoom (« Map data not yet available »), l'application le détecte et agrandit l'image du niveau inférieur au lieu d'afficher des cases grises."
+  "Relever un point au GPS : la fenêtre affiche le tableau des points relevés (E, N, Z, précision de la moyenne), avec Copier les coordonnées, Voir sur le plan et Liste des points ; le message de confirmation donne les coordonnées du point."
  ]
 }
