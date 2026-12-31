@@ -1,8 +1,7 @@
 {
- "version": "0.24.0",
+ "version": "0.24.1",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Claude : passerelle pour tous les modules (Outils, Surface, et bouton dans Lotir par les rues) : on choisit la tâche (lire un levé, préparer le lotissement, vérifier le projet, repérer le terrain, demande libre), on joint le plan, la demande part dans l'application Claude avec les données du projet ; la réponse collée est montrée action par action puis appliquée (points, surfaces, rues, côtés du terrain, règles), annulable. Avec une clé API, envoi direct.",
-  "Habillage du plan : voies existantes dessinées hors du terrain avec leur nom, noms des voisins le long des côtés, emprises non constructibles, flèche du nord (Affichage › Habillage)."
+  "Habillage : les voies existantes et emprises de chaque parcelle sont gardées séparément (plusieurs terrains dans un même projet)."
  ]
 }
