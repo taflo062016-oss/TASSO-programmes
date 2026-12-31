@@ -1,8 +1,8 @@
 {
- "version": "0.23.4",
+ "version": "0.24.0",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Surface › Pan coupé sur un sommet : coupe l'angle d'une surface à la longueur voulue sur chaque côté (deux nouvelles bornes), avec la longueur du pan et la surface retirée ; le triangle peut être créé comme voie.",
-  "Lotir par les rues : une rue tracée exactement sur une limite du terrain compte bien comme façade des lots, et les pans coupés automatiques s'appliquent à sa rencontre avec une autre rue."
+  "Claude : passerelle pour tous les modules (Outils, Surface, et bouton dans Lotir par les rues) : on choisit la tâche (lire un levé, préparer le lotissement, vérifier le projet, repérer le terrain, demande libre), on joint le plan, la demande part dans l'application Claude avec les données du projet ; la réponse collée est montrée action par action puis appliquée (points, surfaces, rues, côtés du terrain, règles), annulable. Avec une clé API, envoi direct.",
+  "Habillage du plan : voies existantes dessinées hors du terrain avec leur nom, noms des voisins le long des côtés, emprises non constructibles, flèche du nord (Affichage › Habillage)."
  ]
 }
