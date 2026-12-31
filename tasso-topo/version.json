@@ -1,7 +1,7 @@
 {
- "version": "0.22.3",
- "date": "30 décembre 2026",
+ "version": "0.22.4",
+ "date": "31 décembre 2026",
  "nouveautes": [
-  "Lotir par les rues : pour chaque côté du terrain, on choisit ce qui le longe : voisin, voie existante (hors terrain), route à créer sur le terrain (voie de ceinture, par exemple le long d'un marécage, qui dessert les lots) ou emprise non constructible (bande de recul le long d'un marécage ou d'un cours d'eau), avec sa largeur."
+  "Carte et plan de localisation : quand le fond satellite (Esri) n'a pas d'image à ce niveau de zoom (« Map data not yet available »), l'application le détecte et agrandit l'image du niveau inférieur au lieu d'afficher des cases grises."
  ]
 }
