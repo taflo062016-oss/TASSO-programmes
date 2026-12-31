@@ -1,8 +1,7 @@
 {
- "version": "0.22.6",
+ "version": "0.22.7",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Points relevés au GPS : bouton 🗑 pour supprimer chaque point ; « Voir sur le plan » réduit la fenêtre et cadre les points sur la Vue en plan.",
-  "Superficie des points cochés : surface, périmètre, ordre des points (rangés automatiquement autour du centre au besoin), incertitude due au GPS, et création de la surface dans le projet."
+  "Vue en plan : seuls les noms des points (bornes) sont affichés ; l'altitude entre parenthèses ne s'affiche plus que si on l'active dans Affichage › Altitudes à côté des noms de points."
  ]
 }
