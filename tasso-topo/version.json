@@ -1,7 +1,7 @@
 {
- "version": "0.23.1",
+ "version": "0.23.2",
  "date": "31 décembre 2026",
  "nouveautes": [
-  "Surfaces créées depuis des points : nom court (« Surface 1 », « Surface 2 »…) au lieu de la liste des bornes ; les noms trop longs sont abrégés sur le plan ; Affichage › Noms et superficies des surfaces pour les masquer."
+  "Rues tracées : touchez une rue sur la Vue en plan (outil 🖐) pour la sélectionner et la supprimer ; la fenêtre Lotir par les rues liste toutes les rues du projet, et une rue est prise en compte pour toute parcelle qu'elle traverse."
  ]
 }
