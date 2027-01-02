@@ -1,7 +1,14 @@
 {
- "version": "0.24.1",
- "date": "31 décembre 2026",
+ "version": "0.25.0",
+ "date": "2 janvier 2027",
  "nouveautes": [
-  "Habillage : les voies existantes et emprises de chaque parcelle sont gardées séparément (plusieurs terrains dans un même projet)."
+  "🧭 Guide pas à pas (Aide, page d'accueil, barre « Étapes ») : « Que voulez-vous faire ? » puis chaque étape ouvre le bon outil",
+  "Barre « Étapes » : 1. Terrain, 2. Lotissement, 3. Habillage, 4. VRD",
+  "▦ Trame automatique des voies : orientation selon un côté (+ rotation), largeurs principale / secondaires / dessertes, desserte après N lots d'affilée, marge au bord, voie en bordure, boulevard à terre-plein central, giratoire ; enchaîne îlots et lots",
+  "⭕ Giratoire sur un carrefour (au toucher), avec îlot central ; ↔ Décaler une rue",
+  "Coter et numéroter les lots (rangée par rangée, en serpentin)",
+  "📁 Dossier d'un lot : fiche A4 (croquis coté, bornes, côtés, riverains, surface, situation GPS), pour un lot ou tous",
+  "Lots en couleurs ; 🌳 arbres isolés ou en alignement le long des rues",
+  "🚰 Étude VRD : chaussées, trottoirs, caniveaux, eau potable, eaux usées et regards, éclairage, profils en long et sens d'écoulement, métré et devis avec vos prix unitaires, réseaux affichés sur le plan"
  ]
 }
